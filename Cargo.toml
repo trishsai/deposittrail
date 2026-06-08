@@ -1,0 +1,52 @@
+[workspace]
+resolver = "3"
+members = ["crates/dt-core", "crates/dt-sample", "crates/dt-bridge", "crates/dt-cli", "app/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.90"
+publish = false
+
+# Some dependencies are pinned here ahead of the package that will use them.
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+
+[workspace.dependencies]
+dt-core = { path = "crates/dt-core" }
+dt-sample = { path = "crates/dt-sample" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+rusqlite = { version = "0.44", features = ["bundled", "backup", "hooks", "limits"] }
+ts-rs = "12"
+jiff = "1"
+sha2 = "0.11"
+base64 = "0.23"
+csv = "1.4"
+encoding_rs = "0.8"
+strsim = "0.11"
+ureq = "3"
+argon2 = "0.6"
+chacha20poly1305 = "0.11"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+getrandom = "0.4"
+tiny_http = "0.12"
+tempfile = "3"
+
+# Tuned for download size and startup; the data-heavy crates keep full optimisation.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.release.package.dt-core]
+opt-level = 3
+
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
+
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2

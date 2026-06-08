@@ -1,0 +1,15 @@
+target/
+node_modules/
+dist/
+.brief/
+.DS_Store
+._*
+*.log
+.env*
+*.p12
+*.pfx
+*.key
+*.pem
+/tmp/
+.vercel/
+app/src-tauri/gen/
