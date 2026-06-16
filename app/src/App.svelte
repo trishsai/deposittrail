@@ -1,24 +1,106 @@
-<!-- Placeholder. The UI package replaces this; it only proves the transport works. -->
 <script lang="ts">
-  import { call } from './lib/api/client';
+  import Sheet from './lib/stage/Sheet.svelte';
+  import Stage from './lib/stage/Stage.svelte';
+  import { stage } from './lib/stage/geometry.svelte';
+  import { layers } from './lib/stage/layers.svelte';
+  import { current, goto, nav, warm } from './lib/stage/navigate.svelte';
+  import { app, boot } from './lib/state/app.svelte';
+  import Rail from './lib/ui/Rail.svelte';
+  import Toast from './lib/ui/Toast.svelte';
+  import Welcome from './sections/welcome/Welcome.svelte';
 
-  const info = call('app_info', {});
+  const receded = $derived(layers.list.some((l) => !l.closing));
+  const Section = $derived(current.view);
+  void boot();
+  $effect(() => {
+    if (app.phase === 'ready' && !nav.id) void goto('home');
+  });
 </script>
 
-<main data-tauri-drag-region>
-  <h1>DepositTrail</h1>
-  {#await info}
-    <p>Connecting…</p>
-  {:then value}
-    <p>Version {value.version}, schema {value.schema_version}</p>
-  {:catch error}
-    <p role="alert">{error.message}</p>
-  {/await}
-</main>
+<div class="win" style:--cat={stage.tint ?? 'transparent'}>
+  <div class="drag" data-tauri-drag-region></div>
+  <div class="frame">
+    {#if app.phase === 'ready'}
+      <div class={['deck', receded && 'back']} inert={layers.list.length > 0}>
+        <Rail active={nav.id || 'home'} business={app.business?.name} onselect={goto} onwarm={warm} />
+        <div class="room">
+          <main class="main">
+            <Stage />{#key nav.id}{#if Section}<Section />{/if}{/key}
+          </main>
+        </div>
+      </div>
+      {#each layers.list as l, i (l.id)}<Sheet layer={l} depth={i} />{/each}
+    {:else if app.phase !== 'loading'}<Welcome />{/if}
+  </div>
+  <Toast />
+</div>
 
 <style>
-  main {
-    font-family: system-ui, sans-serif;
-    padding: 3rem;
+  .win {
+    height: 100%;
+    padding: 34px 14px 14px;
+    position: relative;
+  }
+  .drag {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 34px;
+  }
+  .frame {
+    position: relative;
+    height: 100%;
+    border-radius: var(--r-frame);
+    background: var(--frame);
+    box-shadow:
+      var(--sh-frame),
+      inset 0 0 0 1.5px var(--ring);
+  }
+  .deck {
+    position: absolute;
+    inset: 0;
+    padding: 18px 14px 14px 20px;
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    gap: 18px;
+    transform-origin: 50% 46%;
+    transition:
+      transform var(--d-open) var(--drawer),
+      opacity var(--d-open) ease;
+  }
+  .deck.back {
+    transform: scale(0.972);
+    opacity: 0.38;
+  }
+  .room {
+    container: room/size;
+    min-width: 0;
+    min-height: 0;
+  }
+  .main {
+    height: 100%;
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    grid-template: 'hero aside' minmax(0, 1fr) / minmax(0, 1fr) clamp(380px, 32.5cqw, 470px);
+    column-gap: 16px;
+  }
+  /* Small windows: the stage takes the full width and the right column becomes a second scene below it. */
+  @container room (max-width:1090px) {
+    .main {
+      grid-template: 'hero' 780px 'aside' auto / minmax(0, 1fr);
+      row-gap: 18px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-radius: 52px;
+      scrollbar-width: none;
+    }
+  }
+  @container room (min-width:1090.1px) and (max-height:745px) {
+    .main {
+      grid-template-rows: 745px;
+      overflow-y: auto;
+      border-radius: 52px;
+      scrollbar-width: none;
+    }
   }
 </style>

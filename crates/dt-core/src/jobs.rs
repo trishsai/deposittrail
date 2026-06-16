@@ -86,8 +86,8 @@ impl Jobs {
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&job_ctx, &handle)))
                     .unwrap_or_else(|_| Err(ApiError::internal("the task stopped unexpectedly")));
             let (status, result, error) = match outcome {
-                _ if handle.is_canceled() => ("canceled", None, None),
                 Ok(v) => ("succeeded", Some(v.to_string()), None),
+                Err(_) if handle.is_canceled() => ("canceled", None, None),
                 Err(e) => ("failed", None, Some(e.to_string())),
             };
             let saved = handle.db.write(|tx| {
@@ -103,7 +103,7 @@ impl Jobs {
                 eprintln!("job {}: could not record the outcome: {e}", handle.id);
             }
         })?;
-        running.retain(|_, r| r.thread.as_ref().is_some_and(|t| !t.is_finished()));
+        running.retain(|_, r| r.thread.as_ref().is_none_or(|t| !t.is_finished()));
         running.insert(id, Running { cancel, thread: Some(thread) });
         Ok(id)
     }

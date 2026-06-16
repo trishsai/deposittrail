@@ -160,3 +160,52 @@ fn file_paths_stay_inside_the_data_directory() {
         assert!(resolve(bad).is_none(), "{bad}");
     }
 }
+
+#[test]
+fn rows_trace_to_their_file_and_undo_cascades() {
+    let (_dir, ctx) = open();
+    let id = new_business(&ctx);
+    ctx.db
+        .write(|tx| {
+            tx.execute_batch(&format!(
+                "INSERT INTO source_files (id, business_id, name, sha256, size_bytes,
+                     media_type, imported_at)
+                 VALUES (1, {id}, 'bank.csv', '{sha}', 1, 'text/csv', 'now');
+                 INSERT INTO import_batches (id, business_id, source_file_id, source_kind,
+                     status, created_at) VALUES (1, {id}, 1, 'bank_csv', 'committed', 'now');
+                 INSERT INTO source_rows (id, business_id, source_file_id, import_batch_id,
+                     row_number, raw_json, row_hash, outcome)
+                 VALUES (1, {id}, 1, 1, 2, '[]', 'h', 'accepted');
+                 INSERT INTO accounts (id, business_id, kind, name, currency)
+                 VALUES (1, {id}, 'checking', 'Main', 'USD');
+                 INSERT INTO bank_transactions (business_id, account_id, posted_on,
+                     amount_minor, currency, description_raw, dedupe_key, source_row_id)
+                 VALUES ({id}, 1, '2026-12-01', 500, 'USD', 'DEPOSIT', 'k', 1);",
+                sha = "0".repeat(64)
+            ))?;
+            Ok(())
+        })
+        .unwrap();
+    let refs = ctx.db.read(|c| dt_core::shared::source_refs(c, &[1])).unwrap();
+    assert_eq!((refs[&1].file_name.as_str(), refs[&1].row_number), ("bank.csv", 2));
+
+    let count = |ctx: &Ctx| -> i64 {
+        ctx.db
+            .read(
+                |c| Ok(c.query_row("SELECT count(*) FROM v_bank_transactions", [], |r| r.get(0))?),
+            )
+            .unwrap()
+    };
+    assert_eq!(count(&ctx), 1);
+    ctx.db
+        .write(|tx| Ok(tx.execute("DELETE FROM source_rows WHERE import_batch_id = 1", [])?))
+        .unwrap();
+    assert_eq!(count(&ctx), 0);
+    ctx.db.write(|tx| Ok(tx.execute("DELETE FROM businesses WHERE id = ?1", [id])?)).unwrap();
+    ctx.db
+        .read(|c| {
+            integrity(c);
+            Ok(())
+        })
+        .unwrap();
+}

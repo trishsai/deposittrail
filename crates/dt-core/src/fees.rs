@@ -80,3 +80,12 @@ pub fn offers_compare(_ctx: &Ctx, _req: OffersCompareReq) -> ApiResult<Avail<Off
 pub fn review_export(_ctx: &Ctx, _req: FeeExportReq) -> ApiResult<ExportResult> {
     Err(ApiError::NotImplemented("fees_review_export"))
 }
+
+/// Rows for the Fees and CardVolume row sets, called by `transactions::rows_query`. Keeping this next to
+/// the figure it explains keeps the two equal.
+pub fn rows(
+    _conn: &rusqlite::Connection,
+    _req: &crate::api::types::RowsQueryReq,
+) -> ApiResult<crate::api::types::RowPage> {
+    Err(ApiError::NotImplemented("fees.rows"))
+}

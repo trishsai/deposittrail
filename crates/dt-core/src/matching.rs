@@ -65,3 +65,12 @@ pub fn forget_records(
 ) -> ApiResult<usize> {
     Err(ApiError::NotImplemented("matching.forget_records"))
 }
+
+/// Rows for the Unexplained, Explained and Payout row sets, called by `transactions::rows_query`. Keeping this next to
+/// the figure it explains keeps the two equal.
+pub fn rows(
+    _conn: &rusqlite::Connection,
+    _req: &crate::api::types::RowsQueryReq,
+) -> ApiResult<crate::api::types::RowPage> {
+    Err(ApiError::NotImplemented("matching.rows"))
+}

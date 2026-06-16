@@ -1,0 +1,94 @@
+/* Satin: a soft base with broad arcs of light. Painted once, never animated. */
+.m-champagne {
+  --mb: #e6e2d4;
+  background:
+    radial-gradient(circle at -18% 118%, transparent 58%, rgba(255, 255, 255, 0.62) 64%, transparent 71%),
+    radial-gradient(circle at 128% 128%, transparent 46%, rgba(255, 255, 255, 0.7) 51%, transparent 57%),
+    radial-gradient(70% 50% at 62% 4%, rgba(255, 255, 255, 0.75), transparent 72%),
+    linear-gradient(150deg, #efebe1 10%, #e4e0d2 48%, #d3d0bf 100%);
+}
+.m-iris {
+  --mb: #e9e8f4;
+  background:
+    linear-gradient(
+      158deg,
+      transparent 40%,
+      rgba(203, 232, 238, 0.95) 49%,
+      rgba(207, 196, 240, 0.95) 59%,
+      rgba(252, 214, 196, 0.98) 72%,
+      rgba(255, 232, 214, 0.9) 82%,
+      rgba(238, 236, 246, 0.6) 96%
+    ),
+    linear-gradient(160deg, #f8f8fc 10%, #eeeff8 60%, #f3eef6);
+}
+.m-tide {
+  --mb: #dfe4f4;
+  background:
+    linear-gradient(
+      154deg,
+      transparent 26%,
+      rgba(236, 220, 242, 0.95) 37%,
+      rgba(193, 203, 242, 0.95) 48%,
+      rgba(212, 237, 240, 0.95) 59%,
+      rgba(246, 246, 253, 0.9) 68%,
+      rgba(190, 199, 240, 0.95) 86%,
+      rgba(214, 219, 247, 0.9)
+    ),
+    linear-gradient(160deg, #fafafd, #e8eaf7);
+}
+.m-pearl {
+  --mb: #dde2e4;
+  background:
+    radial-gradient(circle at 130% 130%, transparent 52%, rgba(255, 255, 255, 0.6) 57%, transparent 64%),
+    radial-gradient(80% 40% at 60% 26%, rgba(255, 255, 255, 0.85), transparent 75%),
+    linear-gradient(165deg, #e9edee 5%, #d8dfe1 46%, #c6ced1 100%);
+}
+.m-row-gold {
+  background:
+    linear-gradient(168deg, transparent 30%, rgba(255, 255, 255, 0.5) 44%, transparent 58%),
+    radial-gradient(60% 120% at 88% 8%, rgba(255, 255, 255, 0.55), transparent 70%),
+    linear-gradient(175deg, #e9e4da, #dcd7c9 60%, #d6d1c0);
+}
+.m-row-mist {
+  background:
+    linear-gradient(166deg, transparent 34%, rgba(255, 255, 255, 0.95) 50%, transparent 62%),
+    radial-gradient(60% 120% at 92% 0%, rgba(255, 255, 255, 0.8), transparent 70%),
+    linear-gradient(175deg, #e3e5ea, #dcdde3 60%, #e2e3ea);
+}
+.m-row-graphite {
+  background:
+    linear-gradient(166deg, transparent 34%, rgba(255, 255, 255, 0.17) 50%, transparent 63%),
+    linear-gradient(175deg, #4b4b4c, #3b3b3c 65%, #414142);
+}
+.m-wide-iris {
+  background:
+    linear-gradient(
+      165deg,
+      transparent 20%,
+      rgba(203, 232, 238, 0.9) 40%,
+      rgba(207, 196, 240, 0.9) 54%,
+      rgba(252, 218, 200, 0.95) 70%,
+      transparent 90%
+    ),
+    linear-gradient(170deg, #f8f8fc, #ecebf6);
+}
+.m-metal {
+  background: conic-gradient(
+    from 210deg at 50% 50%,
+    #f4f4f5,
+    #cfcfd2 18%,
+    #f7f7f8 32%,
+    #d6d6d9 50%,
+    #fdfdfd 66%,
+    #c9c9cd 84%,
+    #f4f4f5
+  );
+}
+:root[data-theme='dark'] :is(.m-champagne, .m-iris, .m-tide, .m-pearl, .m-row-gold, .m-row-mist, .m-wide-iris) {
+  filter: brightness(0.86) saturate(1.06);
+}
+:root[data-theme='dark'] .m-row-graphite {
+  background:
+    linear-gradient(166deg, transparent 34%, rgba(255, 255, 255, 0.1) 50%, transparent 63%),
+    linear-gradient(175deg, #1b1b1d, #141416);
+}

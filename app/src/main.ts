@@ -1,6 +1,14 @@
+import './lib/design/fonts.css';
+import './lib/design/tokens.css';
+import './lib/design/base.css';
+import './lib/design/materials.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { installTabOrder } from './lib/design/keyboard';
+import { applyTheme } from './lib/design/theme.svelte';
 
+applyTheme();
+installTabOrder();
 const target = document.getElementById('app');
 if (!target) throw new Error('missing #app');
 

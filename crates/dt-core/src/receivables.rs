@@ -60,3 +60,12 @@ pub fn promise_update(_ctx: &Ctx, _req: PromiseUpdateReq) -> ApiResult<Promise> 
 pub fn late_payment_effect(_ctx: &Ctx, _req: LatePaymentReq) -> ApiResult<Avail<ScenarioResult>> {
     Err(ApiError::NotImplemented("late_payment_effect"))
 }
+
+/// Rows for the ReceivablesBucket and CustomerInvoices row sets, called by `transactions::rows_query`. Keeping this next to
+/// the figure it explains keeps the two equal.
+pub fn rows(
+    _conn: &rusqlite::Connection,
+    _req: &crate::api::types::RowsQueryReq,
+) -> ApiResult<crate::api::types::RowPage> {
+    Err(ApiError::NotImplemented("receivables.rows"))
+}

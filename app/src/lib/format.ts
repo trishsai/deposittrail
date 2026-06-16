@@ -1,0 +1,79 @@
+import type { FigureValue, Money } from './api/types';
+
+/** Display only. Amounts are computed in Rust and arrive as integer minor units. */
+const MINUS = '\u2212';
+
+/** Building an Intl formatter is slow in WebKit, so each one is made once. */
+function once<T>(make: (key: string) => T) {
+  const made = new Map<string, T>();
+  return (key: string): T => {
+    let v = made.get(key);
+    if (v === undefined) made.set(key, (v = make(key)));
+    return v;
+  };
+}
+const exponent = once(
+  (currency) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2,
+);
+const amounts = once((key) => {
+  const [currency, digits] = key.split(':') as [string, string];
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: +digits,
+    maximumFractionDigits: +digits,
+  });
+});
+const dates = once((key) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...JSON.parse(key) }));
+const stamps = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** `$2,119.12`. With `whole`, cents are dropped only for display in small tiles. */
+export function money(m: Money, o: { whole?: boolean; sign?: boolean } = {}): string {
+  const digits = exponent(m.currency);
+  const text = amounts(`${m.currency}:${o.whole ? 0 : digits}`).format(Math.abs(m.minor) / 10 ** digits);
+  return (m.minor < 0 ? MINUS : o.sign && m.minor > 0 ? '+' : '') + text;
+}
+/** Axis label in thousands: `45k`, `2.5k`, `0`. */
+export function axis(minor: number, currency = 'USD'): string {
+  const v = minor / 10 ** exponent(currency);
+  if (Math.abs(v) < 1000) return String(Math.round(v));
+  const k = v / 1000;
+  return (Math.abs(k) >= 10 ? Math.round(k) : +k.toFixed(1)) + 'k';
+}
+/** Parts per million as a percentage: 30800 is `3.08%`. */
+export const percent = (ppm: number, digits = 2) => (ppm / 1e4).toFixed(digits).replace(/^-/, MINUS) + '%';
+const whole = new Intl.NumberFormat('en-US');
+export const count = (n: number) => whole.format(n);
+export const plural = (n: number, one: string, many = one + 's') => `${count(n)} ${n === 1 ? one : many}`;
+
+const parse = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z');
+const dateParts = (key: string) => (iso: string) => dates(key).format(parse(iso));
+const short = dateParts('{"month":"short","day":"numeric"}'),
+  long = dateParts('{"month":"short","day":"numeric","year":"numeric"}');
+/** `Dec 14`, or `Dec 14, 2025` when the year differs from the reference date. */
+export const day = (iso: string, asOf?: string) =>
+  asOf && asOf.slice(0, 4) !== iso.slice(0, 4) ? long(iso) : short(iso);
+export const weekday = dateParts('{"weekday":"long"}');
+export const monthName = dateParts('{"month":"long"}');
+export const days = (from: string, to: string) => Math.round((parse(to).getTime() - parse(from).getTime()) / 864e5);
+/** `Dec 28 – Jan 3`, `Dec 14 – 20`. */
+export const span = (a: string, b: string) =>
+  a.slice(0, 7) === b.slice(0, 7) ? `${day(a)} – ${+b.slice(8, 10)}` : `${day(a)} – ${day(b)}`;
+/** A UTC timestamp in the viewer's own time zone. */
+export const stamp = (utc: string) => stamps.format(new Date(utc));
+
+export function figure(v: FigureValue): string {
+  switch (v.type) {
+    case 'money':
+      return money(v.money, { whole: v.money.minor % 100 === 0 || Math.abs(v.money.minor) >= 100_000 });
+    case 'text':
+      return v.text;
+    case 'ppm':
+      return percent(v.ppm);
+    case 'count':
+      return count(v.count);
+    case 'date':
+      return day(v.date);
+  }
+}

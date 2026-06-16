@@ -64,3 +64,12 @@ pub fn product_impact(_ctx: &Ctx, _req: ProductImpactReq) -> ApiResult<Avail<Vec
 pub fn reorder_view(_ctx: &Ctx, _req: BusinessIdReq) -> ApiResult<Avail<Vec<ReorderRow>>> {
     Err(ApiError::NotImplemented("reorder_view"))
 }
+
+/// Rows for the VendorBills row sets, called by `transactions::rows_query`. Keeping this next to
+/// the figure it explains keeps the two equal.
+pub fn rows(
+    _conn: &rusqlite::Connection,
+    _req: &crate::api::types::RowsQueryReq,
+) -> ApiResult<crate::api::types::RowPage> {
+    Err(ApiError::NotImplemented("payables.rows"))
+}

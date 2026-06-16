@@ -60,3 +60,12 @@ pub fn rule_delete(_ctx: &Ctx, _req: IdReq) -> ApiResult<Ok> {
 pub fn apply_rules(_conn: &rusqlite::Connection, _business_id: i64) -> ApiResult<usize> {
     Err(ApiError::NotImplemented("categories.apply_rules"))
 }
+
+/// Rows for the Category and Spending row sets, called by `transactions::rows_query`. Keeping this next to
+/// the figure it explains keeps the two equal.
+pub fn rows(
+    _conn: &rusqlite::Connection,
+    _req: &crate::api::types::RowsQueryReq,
+) -> ApiResult<crate::api::types::RowPage> {
+    Err(ApiError::NotImplemented("categories.rows"))
+}

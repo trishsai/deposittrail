@@ -39,3 +39,12 @@ pub fn contract_date_add(_ctx: &Ctx, _req: ContractDateReq) -> ApiResult<Recurri
 pub fn detect(_conn: &rusqlite::Connection, _business_id: i64) -> ApiResult<usize> {
     Err(ApiError::NotImplemented("recurring.detect"))
 }
+
+/// Rows for the Recurring row sets, called by `transactions::rows_query`. Keeping this next to
+/// the figure it explains keeps the two equal.
+pub fn rows(
+    _conn: &rusqlite::Connection,
+    _req: &crate::api::types::RowsQueryReq,
+) -> ApiResult<crate::api::types::RowPage> {
+    Err(ApiError::NotImplemented("recurring.rows"))
+}

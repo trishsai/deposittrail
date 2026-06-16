@@ -1,0 +1,130 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  height: 100%;
+  background: #c6c6ca;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+:root[data-theme='dark'],
+:root[data-theme='dark'] html {
+  background: #141416;
+}
+body {
+  margin: 0;
+  height: 100%;
+  font: 450 var(--t-body)/1.42 var(--sans);
+  color: var(--ink);
+  background: var(--backdrop) fixed;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+#app {
+  height: 100%;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+  text-align: inherit;
+}
+h1,
+h2,
+h3,
+p,
+figure,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.press {
+  transition: transform var(--d-press) ease-out;
+}
+.press:active {
+  transform: scale(0.965);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+/* Section layers share one stacking context with the stage surfaces. */
+.focal {
+  grid-area: hero;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.content {
+  grid-area: hero;
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+}
+.focal > *,
+.content > * {
+  pointer-events: auto;
+}
+.aside {
+  grid-area: aside;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  padding: 4px 8px 4px 0;
+  position: relative;
+  z-index: 3;
+}
+.statement {
+  position: absolute;
+  left: 32px;
+  top: 82px;
+  width: min(62%, 480px);
+  font-size: var(--t-display);
+  font-weight: 600;
+  letter-spacing: -0.036em;
+  word-spacing: 0.05em;
+  line-height: 1.01;
+  text-wrap: balance;
+}
