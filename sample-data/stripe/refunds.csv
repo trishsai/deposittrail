@@ -1,0 +1,5 @@
+id,Charge,Amount,Currency,Created (UTC),Reason,Status
+re_3JSBREFUND0,ch_3JWXZM38TXF6TPBDPUVR,70.76,usd,2026-02-09 19:00:00,requested_by_customer,succeeded
+re_3JSBREFUND1,ch_3JU7URJ8B8UP9KVW3EWP,51.52,usd,2026-04-09 18:00:00,requested_by_customer,succeeded
+re_3JSBREFUND2,ch_3JFKTBQLHLMMKRUHBL6U,30.70,usd,2026-08-09 18:00:00,requested_by_customer,succeeded
+re_3JSBREFUND3,ch_3J9RLQ8WQE3TN7AJ7WTZ,83.63,usd,2026-10-09 18:00:00,requested_by_customer,succeeded

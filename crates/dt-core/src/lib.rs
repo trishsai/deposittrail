@@ -31,6 +31,7 @@ pub mod rules;
 pub mod sample;
 pub mod settings;
 pub mod shared;
+pub mod support;
 pub mod transactions;
 
 pub use context::Ctx;

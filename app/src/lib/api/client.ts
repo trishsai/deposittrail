@@ -3,7 +3,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type { Drill, ErrorBody, ErrorCode, OpName, Ops } from './types';
 
-const BRIDGE = 'http://127.0.0.1:7878';
+const BRIDGE: string = import.meta.env.VITE_BRIDGE ?? 'http://127.0.0.1:7878';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 

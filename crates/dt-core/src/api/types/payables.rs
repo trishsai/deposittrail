@@ -72,6 +72,19 @@ dto! {
         pub sources: Vec<SourceRef>,
         pub pdf_fields: Vec<PdfField>,
         pub decisions: Vec<Decision>,
+        /// The same vendor's bill before this one.
+        pub prior: Option<PriorBill>,
+    }
+
+    pub struct PriorBill {
+        pub r#ref: RecordRef,
+        pub number: Option<String>,
+        pub issued_on: IsoDate,
+        pub amount: Money,
+        /// This bill minus the prior one.
+        pub difference: Money,
+        /// What changed, line by line.
+        pub changes: Vec<String>,
     }
 
     #[ts(optional_fields = nullable)]
@@ -142,6 +155,8 @@ dto! {
         pub first_bill: RecordRef,
         pub latest_bill: RecordRef,
         pub monthly_impact: Option<Money>,
+        /// How the two unit prices and the change were worked out.
+        pub calculation: String,
         pub drill: Drill,
     }
 

@@ -67,7 +67,11 @@ export type BillDecideReq = { business_id: number, bill_id: number, note?: strin
 
 export type BillDecision = { decision: Decision, bill: BillSummary, };
 
-export type BillDetail = { summary: BillSummary, lines: Array<BillLine>, payments: Array<EvidenceRow>, purchase_order: RecordRef | null, sources: Array<SourceRef>, pdf_fields: Array<PdfField>, decisions: Array<Decision>, };
+export type BillDetail = { summary: BillSummary, lines: Array<BillLine>, payments: Array<EvidenceRow>, purchase_order: RecordRef | null, sources: Array<SourceRef>, pdf_fields: Array<PdfField>, decisions: Array<Decision>, 
+/**
+ * The same vendor's bill before this one.
+ */
+prior: PriorBill | null, };
 
 export type BillFlag = "possible_duplicate" | "paid_twice" | "price_increase" | "new_surcharge" | "quantity_mismatch" | "credit_outstanding" | "overdue" | "needs_confirmation";
 
@@ -612,7 +616,11 @@ header_row?: number | null, date_order?: DateOrder | null, number_style?: Number
  */
 account_name?: string | null, negate_amounts?: boolean | null, sheet?: string | null, };
 
-export type PaymentPattern = { sample_size: number, median_days_after_due: number, worst_days_after_due: number, description: string, };
+export type PaymentPattern = { sample_size: number, median_days_after_due: number, worst_days_after_due: number, 
+/**
+ * The other end of the spread.
+ */
+best_days_after_due: number, description: string, };
 
 export type PdfConfirmReq = { business_id: number, field_id: number, 
 /**
@@ -656,7 +664,21 @@ export type PriceChange = { vendor: RecordRef, vendor_name: string, product: Rec
 /**
  * Total or case price looked the same while the pack shrank.
  */
-hidden_by_pack_change: boolean, first_bill: RecordRef, latest_bill: RecordRef, monthly_impact: Money | null, drill: Drill, };
+hidden_by_pack_change: boolean, first_bill: RecordRef, latest_bill: RecordRef, monthly_impact: Money | null, 
+/**
+ * How the two unit prices and the change were worked out.
+ */
+calculation: string, drill: Drill, };
+
+export type PriorBill = { ref: RecordRef, number: string | null, issued_on: string, amount: Money, 
+/**
+ * This bill minus the prior one.
+ */
+difference: Money, 
+/**
+ * What changed, line by line.
+ */
+changes: Array<string>, };
 
 export type PriorityItem = { 
 /**

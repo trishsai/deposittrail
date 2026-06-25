@@ -1,0 +1,66 @@
+Invoice Number,Customer,Issue Date,Due Date,Subtotal,Tax,Total,Amount Paid,Status,Paid Date,Memo
+INV-1001,Fernhill Hotel,12/16/2025,01/15/2026,3683.75,0.00,3683.75,3683.75,Paid,01/15/2026,Wholesale bakery order
+INV-1002,Alder & Pine Cafe,12/23/2025,01/13/2026,1257.75,0.00,1257.75,1257.75,Paid,01/15/2026,Wholesale bakery order
+INV-1003,Marigold Market,12/31/2025,01/21/2026,1183.00,0.00,1183.00,1183.00,Paid,02/02/2026,Wholesale bakery order
+INV-1004,Lantern Street Books,01/07/2026,01/28/2026,1437.50,0.00,1437.50,1437.50,Paid,01/28/2026,Wholesale bakery order
+INV-1005,Fernhill Hotel,01/15/2026,02/14/2026,3073.75,0.00,3073.75,3073.75,Paid,02/17/2026,Wholesale bakery order
+INV-1006,Bayview Co-op,01/22/2026,02/12/2026,1469.00,0.00,1469.00,1469.00,Paid,02/13/2026,Wholesale bakery order
+INV-1007,Quill & Kettle,01/30/2026,02/20/2026,1172.25,0.00,1172.25,1172.25,Paid,02/20/2026,Wholesale bakery order
+INV-1008,Fernhill Hotel,02/06/2026,03/08/2026,3742.50,0.00,3742.50,3742.50,Paid,03/09/2026,Wholesale bakery order
+INV-1009,Fernhill Hotel,02/14/2026,03/16/2026,3097.25,0.00,3097.25,3097.25,Paid,03/16/2026,Wholesale bakery order
+INV-1010,Alder & Pine Cafe,02/21/2026,03/14/2026,754.00,0.00,754.00,754.00,Paid,03/16/2026,Wholesale bakery order
+INV-1011,Marigold Market,03/01/2026,03/22/2026,2027.50,0.00,2027.50,2027.50,Paid,04/03/2026,Wholesale bakery order
+INV-1012,Lantern Street Books,03/08/2026,03/29/2026,1227.75,0.00,1227.75,1227.75,Paid,03/30/2026,Wholesale bakery order
+INV-1013,Fernhill Hotel,03/16/2026,04/15/2026,3058.25,0.00,3058.25,3058.25,Paid,04/15/2026,Wholesale bakery order
+INV-1014,Bayview Co-op,03/23/2026,04/13/2026,1240.50,0.00,1240.50,1240.50,Paid,04/14/2026,Wholesale bakery order
+INV-1015,Quill & Kettle,03/31/2026,04/21/2026,539.50,0.00,539.50,539.50,Paid,04/21/2026,Wholesale bakery order
+INV-1016,Fernhill Hotel,04/07/2026,05/07/2026,3221.25,0.00,3221.25,3221.25,Paid,05/07/2026,Wholesale bakery order
+INV-1017,Fernhill Hotel,04/15/2026,05/15/2026,2486.25,0.00,2486.25,2486.25,Paid,05/15/2026,Wholesale bakery order
+INV-1018,Alder & Pine Cafe,04/22/2026,05/13/2026,1295.25,0.00,1295.25,1295.25,Paid,05/15/2026,Wholesale bakery order
+INV-1019,Marigold Market,04/30/2026,05/21/2026,1908.25,0.00,1908.25,1908.25,Paid,06/02/2026,Wholesale bakery order
+INV-1020,Lantern Street Books,05/07/2026,05/28/2026,1233.25,0.00,1233.25,1233.25,Paid,05/28/2026,Wholesale bakery order
+INV-1021,Fernhill Hotel,05/15/2026,06/14/2026,3421.75,0.00,3421.75,3421.75,Paid,06/15/2026,Wholesale bakery order
+INV-1022,Bayview Co-op,05/22/2026,06/12/2026,506.25,0.00,506.25,506.25,Paid,06/15/2026,Wholesale bakery order
+INV-1023,Quill & Kettle,05/30/2026,06/20/2026,567.00,0.00,567.00,567.00,Paid,06/22/2026,Wholesale bakery order
+INV-1024,Fernhill Hotel,06/06/2026,07/06/2026,2947.50,0.00,2947.50,2947.50,Paid,07/06/2026,Wholesale bakery order
+INV-1025,Fernhill Hotel,06/14/2026,07/14/2026,2858.00,0.00,2858.00,2858.00,Paid,07/14/2026,Wholesale bakery order
+INV-1026,Alder & Pine Cafe,06/21/2026,07/12/2026,729.50,0.00,729.50,729.50,Paid,07/14/2026,Wholesale bakery order
+INV-1027,Marigold Market,06/29/2026,07/20/2026,1168.25,0.00,1168.25,1168.25,Paid,08/03/2026,Wholesale bakery order
+INV-1028,Lantern Street Books,07/06/2026,07/27/2026,501.75,0.00,501.75,501.75,Paid,07/27/2026,Wholesale bakery order
+INV-1029,Fernhill Hotel,07/14/2026,08/13/2026,2904.75,0.00,2904.75,2904.75,Paid,08/13/2026,Wholesale bakery order
+INV-1030,Bayview Co-op,07/21/2026,08/11/2026,852.00,0.00,852.00,852.00,Paid,08/12/2026,Wholesale bakery order
+INV-1031,Quill & Kettle,07/29/2026,08/19/2026,596.25,0.00,596.25,596.25,Paid,08/19/2026,Wholesale bakery order
+INV-1032,Fernhill Hotel,08/05/2026,09/04/2026,2745.50,0.00,2745.50,2745.50,Paid,09/04/2026,Wholesale bakery order
+INV-1033,Fernhill Hotel,08/13/2026,09/12/2026,3673.25,0.00,3673.25,3673.25,Paid,09/14/2026,Wholesale bakery order
+INV-1034,Alder & Pine Cafe,08/20/2026,09/10/2026,1268.75,0.00,1268.75,1268.75,Paid,09/14/2026,Wholesale bakery order
+INV-1035,Marigold Market,08/28/2026,09/18/2026,1982.75,0.00,1982.75,1982.75,Paid,09/30/2026,Wholesale bakery order
+INV-1036,Lantern Street Books,09/04/2026,09/25/2026,1467.25,0.00,1467.25,1467.25,Paid,09/25/2026,Wholesale bakery order
+INV-1037,Fernhill Hotel,09/12/2026,10/12/2026,2982.50,0.00,2982.50,2982.50,Paid,10/13/2026,Wholesale bakery order
+INV-1038,Bayview Co-op,09/19/2026,10/10/2026,1272.00,0.00,1272.00,1272.00,Paid,10/13/2026,Wholesale bakery order
+INV-1039,Marigold Market,10/21/2026,11/20/2026,2460.00,0.00,2460.00,0.00,Sent,,Wholesale bakery order
+INV-1040,Lantern Street Books,10/23/2026,11/06/2026,614.50,0.00,614.50,614.50,Paid,11/05/2026,Wholesale bakery order
+INV-1041,Bayview Co-op,10/26/2026,11/09/2026,982.00,0.00,982.00,982.00,Paid,11/09/2026,Wholesale bakery order
+INV-1042,Quill & Kettle,10/27/2026,11/10/2026,540.00,0.00,540.00,540.00,Paid,11/09/2026,Wholesale bakery order
+INV-1043,Fernhill Hotel,10/28/2026,11/11/2026,2875.00,0.00,2875.00,2875.00,Paid,11/10/2026,Wholesale bakery order
+INV-1044,Alder & Pine Cafe,10/29/2026,11/28/2026,1180.00,0.00,1180.00,0.00,Sent,,Wholesale bakery order
+INV-1045,Bayview Co-op,11/02/2026,11/16/2026,1123.00,0.00,1123.00,1123.00,Paid,11/16/2026,Wholesale bakery order
+INV-1046,Lantern Street Books,11/04/2026,11/18/2026,738.25,0.00,738.25,738.25,Paid,11/17/2026,Wholesale bakery order
+INV-1047,Quill & Kettle,11/06/2026,11/20/2026,660.00,0.00,660.00,660.00,Paid,11/19/2026,Wholesale bakery order
+INV-1048,Fernhill Hotel,11/09/2026,12/09/2026,1240.00,0.00,1240.00,0.00,Sent,,Wholesale bakery order
+INV-1049,Alder & Pine Cafe,11/09/2026,11/23/2026,890.00,0.00,890.00,890.00,Paid,11/23/2026,Wholesale bakery order
+INV-1050,Bayview Co-op,11/10/2026,11/24/2026,1047.50,0.00,1047.50,1047.50,Paid,11/23/2026,Wholesale bakery order
+INV-1051,Fernhill Hotel,11/10/2026,12/09/2026,865.50,0.00,865.50,0.00,Sent,,Wholesale bakery order
+INV-1052,Lantern Street Books,11/11/2026,11/25/2026,572.00,0.00,572.00,572.00,Paid,11/24/2026,Wholesale bakery order
+INV-1053,Fernhill Hotel,11/12/2026,12/09/2026,1312.25,0.00,1312.25,0.00,Sent,,Wholesale bakery order
+INV-1054,Quill & Kettle,11/13/2026,11/27/2026,715.00,0.00,715.00,715.00,Paid,11/27/2026,Wholesale bakery order
+INV-1055,Rowan & Daughters Grocery,11/18/2026,12/18/2026,480.00,0.00,480.00,0.00,Sent,,Wholesale bakery order
+INV-1056,Bayview Co-op,11/19/2026,12/03/2026,953.00,0.00,953.00,953.00,Paid,12/02/2026,Wholesale bakery order
+INV-1057,Tessa Rowan Events,11/20/2026,12/21/2026,480.00,0.00,480.00,0.00,Sent,,Wholesale bakery order
+INV-1058,Lantern Street Books,11/20/2026,12/04/2026,649.00,0.00,649.00,649.00,Paid,12/03/2026,Wholesale bakery order
+INV-1059,Fernhill Hotel,11/24/2026,12/24/2026,3900.00,0.00,3900.00,0.00,Sent,,Wholesale bakery order
+INV-1060,Alder & Pine Cafe,11/25/2026,12/09/2026,826.00,0.00,826.00,826.00,Paid,12/08/2026,Wholesale bakery order
+INV-1061,Quill & Kettle,11/27/2026,12/11/2026,597.50,0.00,597.50,597.50,Paid,12/10/2026,Wholesale bakery order
+INV-1062,Fernhill Hotel,12/09/2026,01/08/2027,6850.00,0.00,6850.00,0.00,Sent,,Holiday banquet pastry order
+INV-1063,Bayview Co-op,12/12/2026,01/12/2027,6240.00,0.00,6240.00,0.00,Sent,,Wholesale bakery order
+INV-1064,Fernhill Hotel,12/14/2026,01/20/2027,5180.00,0.00,5180.00,0.00,Sent,,Wholesale bakery order
+INV-1065,Lantern Street Books,12/16/2026,01/22/2027,4265.00,0.00,4265.00,0.00,Sent,,Wholesale bakery order

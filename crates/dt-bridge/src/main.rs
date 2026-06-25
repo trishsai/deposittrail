@@ -1,7 +1,7 @@
 //! DEV ONLY. Exposes `dt_core::api::dispatch` on 127.0.0.1 so the UI can run in a browser for
 //! development and automated tests. Never bundled with the app.
 //!
-//! `dt-bridge [--db <dir>] [--sample] [--port 7878]`
+//! `dt-bridge [--db <dir>] [--sample] [--port 7878] [--ui-port 1420]`
 //!
 //! `POST /call {"op": "...", "args": {...}}` returns the result, or an `ErrorBody` with a 4xx/5xx
 //! status. `GET /file/<relative path>` serves page images and exports from the data directory.
@@ -18,7 +18,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tiny_http::{Header, Method, Request, Response, Server};
 
-const ORIGINS: [&str; 2] = ["http://localhost:1420", "http://127.0.0.1:1420"];
 const MAX_BODY: u64 = 64 * 1024 * 1024;
 const WORKERS: usize = 4;
 
@@ -33,10 +32,12 @@ struct Args {
     db: PathBuf,
     sample: bool,
     port: u16,
+    ui_port: u16,
 }
 
 fn parse_args() -> Result<Args, String> {
-    let mut out = Args { db: PathBuf::from("target/bridge-data"), sample: false, port: 7878 };
+    let mut out =
+        Args { db: PathBuf::from("target/bridge-data"), sample: false, port: 7878, ui_port: 1420 };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -45,6 +46,10 @@ fn parse_args() -> Result<Args, String> {
             "--port" => {
                 out.port =
                     args.next().and_then(|p| p.parse().ok()).ok_or("--port needs a number")?
+            }
+            "--ui-port" => {
+                out.ui_port =
+                    args.next().and_then(|p| p.parse().ok()).ok_or("--ui-port needs a number")?
             }
             other => return Err(format!("unknown argument {other}")),
         }
@@ -114,13 +119,14 @@ fn content_type(path: &std::path::Path) -> &'static str {
     }
 }
 
-fn handle(ctx: &Ctx, port: u16, mut req: Request) {
+fn handle(ctx: &Ctx, port: u16, ui_port: u16, mut req: Request) {
     const JSON: &str = "application/json";
     // Refuse other web pages (Origin) and DNS rebinding (Host).
     let host_ok = value_of(&req, "Host")
         .is_some_and(|h| h == format!("127.0.0.1:{port}") || h == format!("localhost:{port}"));
     let origin = value_of(&req, "Origin").map(str::to_string);
-    let allowed = origin.as_deref().filter(|o| ORIGINS.contains(o));
+    let ui = [format!("http://127.0.0.1:{ui_port}"), format!("http://localhost:{ui_port}")];
+    let allowed = origin.as_deref().filter(|o| ui.iter().any(|u| u == o));
     if !host_ok || (origin.is_some() && allowed.is_none()) {
         return respond(req, 403, "text/plain", b"forbidden".to_vec(), None);
     }
@@ -172,10 +178,10 @@ fn run() -> Result<(), String> {
     println!("dt-bridge on http://127.0.0.1:{} (data: {})", args.port, args.db.display());
     let workers: Vec<_> = (0..WORKERS)
         .map(|_| {
-            let (server, ctx, port) = (server.clone(), ctx.clone(), args.port);
+            let (server, ctx, port, ui) = (server.clone(), ctx.clone(), args.port, args.ui_port);
             std::thread::spawn(move || {
                 while let Ok(req) = server.recv() {
-                    handle(&ctx, port, req);
+                    handle(&ctx, port, ui, req);
                 }
             })
         })

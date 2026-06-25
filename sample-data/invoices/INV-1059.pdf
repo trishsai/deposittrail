@@ -1,0 +1,59 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<<  /Length 1330 >>
+stream
+0.25 g 0.00 784.00 612.00 8.00 re f
+BT /F2 17.0 Tf 0.12 g 54.00 730.00 Td (Juniper Street Bakehouse) Tj ET
+BT /F1 9.0 Tf 0.45 g 54.00 714.00 Td (41 Juniper Street, Alder Falls, OR 97000) Tj ET
+BT /F2 17.0 Tf 0.12 g 488.10 730.00 Td (INVOICE) Tj ET
+0.75 G 0.7 w 54.00 696.00 m 558.00 696.00 l S
+BT /F1 8.0 Tf 0.45 g 54.00 42.00 Td (Fictional sample document made for DepositTrail. No real company, person or account.) Tj ET
+BT /F1 10.0 Tf 0.45 g 54.00 670.00 Td (Invoice number) Tj ET
+BT /F1 10.0 Tf 0.12 g 190.00 670.00 Td (INV-1059) Tj ET
+BT /F1 10.0 Tf 0.45 g 54.00 653.00 Td (Invoice date) Tj ET
+BT /F1 10.0 Tf 0.12 g 190.00 653.00 Td (November 24, 2026) Tj ET
+BT /F1 10.0 Tf 0.45 g 54.00 636.00 Td (Due date) Tj ET
+BT /F1 10.0 Tf 0.12 g 190.00 636.00 Td (December 24, 2026) Tj ET
+BT /F1 10.0 Tf 0.45 g 54.00 619.00 Td (Bill to) Tj ET
+BT /F1 10.0 Tf 0.12 g 190.00 619.00 Td (Fernhill Hotel) Tj ET
+0.93 g 54.00 573.00 504.00 16.00 re f
+BT /F2 9.0 Tf 0.12 g 58.00 578.00 Td (Description) Tj ET
+BT /F2 9.0 Tf 0.12 g 520.01 578.00 Td (Amount) Tj ET
+BT /F1 9.5 Tf 0.12 g 58.00 553.00 Td (Wholesale bakery order) Tj ET
+BT /F1 9.5 Tf 0.12 g 519.67 553.00 Td (3900.00) Tj ET
+0.90 G 0.7 w 54.00 548.00 m 558.00 548.00 l S
+BT /F2 11.0 Tf 0.12 g 360.00 517.00 Td (Total due) Tj ET
+BT /F2 12.0 Tf 0.12 g 504.62 517.00 Td ($3,900.00) Tj ET
+
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000456 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1839
+%%EOF

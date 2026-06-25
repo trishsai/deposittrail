@@ -1,0 +1,4 @@
+PO Number,Vendor,Order Date,Expected Date,SKU,Description,Quantity,Unit,Pack Size,Unit Price,Line Total
+PO-3312,Cascade Flour Co.,11/27/2026,12/03/2026,BF-BREAD,Bread flour,40,bag,44,28.50,1140.00
+PO-3312,Cascade Flour Co.,11/27/2026,12/03/2026,WW-FLOUR,Whole wheat flour,10,bag,50,31.60,316.00
+PO-3312,Cascade Flour Co.,11/27/2026,12/03/2026,RYE,Dark rye flour,12,bag,50,31.00,372.00

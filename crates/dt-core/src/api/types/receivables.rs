@@ -71,6 +71,8 @@ dto! {
         pub sample_size: i64,
         pub median_days_after_due: i64,
         pub worst_days_after_due: i64,
+        /// The other end of the spread.
+        pub best_days_after_due: i64,
         pub description: String,
     }
 

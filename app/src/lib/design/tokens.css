@@ -66,7 +66,7 @@
   --glass: linear-gradient(150deg, rgba(247, 247, 249, 0.86), rgba(232, 232, 236, 0.62));
   --ink: #131314;
   --ink-2: #45454a;
-  --ink-3: #5f5f66;
+  --ink-3: #56565d;
   --ink-faint: #a4a4ab;
   --line: rgba(24, 24, 30, 0.09);
   --rule: rgba(255, 255, 255, 0.9);
@@ -101,18 +101,18 @@
   --st-urgent: #fff;
   --st-urgent-bg: #a32b24;
 
-  /* category marks: equal lightness and chroma, no reds */
-  --c-inventory: oklch(0.62 0.085 92);
-  --c-payroll: oklch(0.6 0.085 255);
-  --c-rent: oklch(0.58 0.075 290);
-  --c-software: oklch(0.64 0.085 318);
-  --c-marketing: oklch(0.68 0.095 52);
-  --c-utilities: oklch(0.62 0.075 200);
-  --c-fees: oklch(0.6 0.08 350);
-  --c-other: oklch(0.6 0.05 145);
-  --c-taxes: oklch(0.58 0.06 25);
-  --c-insurance: oklch(0.6 0.07 170);
-  --c-equipment: oklch(0.6 0.045 60);
+  /* category marks: separated for normal, protan and deutan vision, no reds */
+  --c-inventory: oklch(0.609 0.122 100);
+  --c-payroll: oklch(0.462 0.116 252);
+  --c-rent: oklch(0.74 0.12 284);
+  --c-software: oklch(0.601 0.121 322);
+  --c-marketing: oklch(0.738 0.106 46);
+  --c-utilities: oklch(0.723 0.093 191);
+  --c-fees: oklch(0.463 0.115 348);
+  --c-taxes: oklch(0.537 0.027 245);
+  --c-insurance: oklch(0.588 0.123 159);
+  --c-equipment: oklch(0.491 0.079 56);
+  --c-other: oklch(0.651 0.012 270);
 
   /* motion: one camera curve, one arrival curve, one settle curve */
   --camera: cubic-bezier(0.7, 0, 0.16, 1);
@@ -155,7 +155,7 @@
   --glass: linear-gradient(150deg, rgba(86, 86, 94, 0.55), rgba(58, 58, 66, 0.5));
   --ink: #f4f4f6;
   --ink-2: #c9c9cf;
-  --ink-3: #a3a3ab;
+  --ink-3: #adadb5;
   --ink-faint: #6b6b73;
   --line: rgba(255, 255, 255, 0.09);
   --rule: rgba(255, 255, 255, 0.14);
@@ -187,15 +187,15 @@
   --st-late-bg: #43281f;
   --st-urgent: #fff;
   --st-urgent-bg: #b5382f;
-  --c-inventory: oklch(0.76 0.08 92);
-  --c-payroll: oklch(0.74 0.08 255);
-  --c-rent: oklch(0.72 0.075 290);
-  --c-software: oklch(0.77 0.08 318);
-  --c-marketing: oklch(0.79 0.085 52);
-  --c-utilities: oklch(0.75 0.07 200);
-  --c-fees: oklch(0.74 0.08 350);
-  --c-other: oklch(0.74 0.05 145);
-  --c-taxes: oklch(0.73 0.06 25);
-  --c-insurance: oklch(0.75 0.065 170);
-  --c-equipment: oklch(0.75 0.045 60);
+  --c-inventory: oklch(0.744 0.122 90);
+  --c-payroll: oklch(0.693 0.117 260);
+  --c-rent: oklch(0.81 0.11 298);
+  --c-software: oklch(0.605 0.122 314);
+  --c-marketing: oklch(0.618 0.119 58);
+  --c-utilities: oklch(0.869 0.104 191);
+  --c-fees: oklch(0.718 0.099 1);
+  --c-taxes: oklch(0.777 0.042 233);
+  --c-insurance: oklch(0.636 0.11 153);
+  --c-equipment: oklch(0.815 0.055 65);
+  --c-other: oklch(0.601 0.016 258);
 }

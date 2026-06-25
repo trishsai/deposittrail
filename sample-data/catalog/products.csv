@@ -1,0 +1,24 @@
+SKU,Product Name,Unit,Price
+BF-BREAD,Bread flour,lb,
+WW-FLOUR,Whole wheat flour,lb,
+RYE,Dark rye flour,lb,
+SUGAR,Cane sugar,lb,
+BUTTER,European butter,lb,
+MILK,Whole milk,each,
+EGGS,Cage free eggs,each,
+COFFEE,Espresso blend,lb,
+BOXES,Pastry boxes and cups,each,
+FRUIT,Seasonal fruit and vegetables,lb,
+JSB-101,Butter croissant,each,4.75
+JSB-102,Almond croissant,each,5.75
+JSB-103,Cinnamon roll,each,5.25
+JSB-104,Seasonal scone,each,4.25
+JSB-201,Country sourdough loaf,each,9.50
+JSB-202,Seeded rye loaf,each,10.50
+JSB-203,Baguette,each,4.50
+JSB-301,Drip coffee,each,3.25
+JSB-302,Latte,each,5.50
+JSB-401,Breakfast sandwich,each,11.50
+JSB-402,Soup and bread,each,12.75
+JSB-501,Celebration cake,each,48.00
+JSB-502,Holiday pastry box,each,36.00

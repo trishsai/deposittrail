@@ -37,7 +37,7 @@ Display 40 to 56 px at -0.036em. Titles 22, section heads 18, body 14, labels 13
 
 ## Colour
 
-- Category colours sit at equal lightness and chroma and avoid red. They appear as: selected dot, active chart marks, swatch cards, the `--cat` ambient tint on the stage, and the header of a drill-down. Set `stage.tint`; never recolour text.
+- Category colours avoid red and were chosen by search so that every pair stays apart for normal, protan and deutan vision (worst pair 8.8 light, 8.6 dark, OKLab ×100). A name is always next to a colour or shown on hover and focus. They appear as: selected dot, active chart marks, swatch cards, the `--cat` ambient tint on the stage, and the header of a drill-down. Set `stage.tint`; never recolour text.
 - Status is always a pill or marker with an icon and words: matched (check), on the way (clock), unsure (broken line), overdue (brick), urgent (solid). It never reuses a category colour.
 - Dark mode is the same object in low light: surfaces lift with lightness, dark controls become pearl.
 
