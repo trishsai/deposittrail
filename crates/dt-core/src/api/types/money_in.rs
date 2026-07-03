@@ -190,6 +190,10 @@ dto! {
         pub learned_from: Option<Decision>,
         pub times_applied: i64,
         pub created_at: String,
+        /// How many bank lines without a confirmed match this rule currently reads.
+        pub preview_count: i64,
+        /// Up to five of those lines: date, bank text and amount.
+        pub preview: Vec<String>,
     }
 
     #[ts(optional_fields = nullable)]

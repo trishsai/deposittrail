@@ -6,7 +6,7 @@ dto! {
     #[derive(Copy, PartialEq, Eq, Hash)]
     pub enum SourceKind {
         BankCsv, CardCsv, SquareTransactions, SquareTransfers, SquareItems, StripeBalance,
-        StripePayouts, StripeRefunds, StripeDisputes, Invoices, CustomerPayments, VendorBills,
+        StripePayouts, StripeRefunds, StripeDisputes, StripePayments, Invoices, CustomerPayments, VendorBills,
         VendorBillLines, VendorCredits, PurchaseOrders, Receiving, Products, Inventory,
         PdfInvoice, PdfStatement, PdfContract, Generic, Unknown,
     }

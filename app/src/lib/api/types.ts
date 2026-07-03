@@ -530,7 +530,15 @@ export type MatchRule = { id: number, name: string, kind: string,
 /**
  * Plain-language statement of what the rule does.
  */
-description: string, criteria: unknown, enabled: boolean, learned_from: Decision | null, times_applied: number, created_at: string, };
+description: string, criteria: unknown, enabled: boolean, learned_from: Decision | null, times_applied: number, created_at: string, 
+/**
+ * How many bank lines without a confirmed match this rule currently reads.
+ */
+preview_count: number, 
+/**
+ * Up to five of those lines: date, bank text and amount.
+ */
+preview: Array<string>, };
 
 export type MatchRuleDisableReq = { business_id: number, rule_id: number, disabled: boolean, };
 
@@ -844,7 +852,7 @@ export type SortDir = "asc" | "desc";
 
 export type SortKey = "date" | "amount" | "description";
 
-export type SourceKind = "bank_csv" | "card_csv" | "square_transactions" | "square_transfers" | "square_items" | "stripe_balance" | "stripe_payouts" | "stripe_refunds" | "stripe_disputes" | "invoices" | "customer_payments" | "vendor_bills" | "vendor_bill_lines" | "vendor_credits" | "purchase_orders" | "receiving" | "products" | "inventory" | "pdf_invoice" | "pdf_statement" | "pdf_contract" | "generic" | "unknown";
+export type SourceKind = "bank_csv" | "card_csv" | "square_transactions" | "square_transfers" | "square_items" | "stripe_balance" | "stripe_payouts" | "stripe_refunds" | "stripe_disputes" | "stripe_payments" | "invoices" | "customer_payments" | "vendor_bills" | "vendor_bill_lines" | "vendor_credits" | "purchase_orders" | "receiving" | "products" | "inventory" | "pdf_invoice" | "pdf_statement" | "pdf_contract" | "generic" | "unknown";
 
 export type SourceRef = { file_id: number, file_name: string, row_number: number, page: number | null, region: Region | null, source_row_id: number, };
 
