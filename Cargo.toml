@@ -27,7 +27,7 @@ base64 = "0.23"
 csv = "1.4"
 encoding_rs = "0.8"
 strsim = "0.11"
-ureq = "3"
+ureq = { version = "3", default-features = false }
 argon2 = "0.6"
 chacha20poly1305 = "0.11"
 zip = { version = "9", default-features = false, features = ["deflate"] }
@@ -46,6 +46,16 @@ strip = true
 opt-level = 3
 
 [profile.release.package.libsqlite3-sys]
+opt-level = 3
+
+# Key derivation and backup encryption are unusably slow unoptimised.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.chacha20poly1305]
 opt-level = 3
 
 [profile.dev.package.libsqlite3-sys]

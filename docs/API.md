@@ -153,6 +153,10 @@ Request and response names are the types in `types.ts`.
 | `backup_inspect` | `BackupReadReq` | `BackupInfo` | Decrypt the header and describe a backup without restoring. |
 | `backup_restore` | `BackupReadReq` | `BackupInfo` | Replace local data with a backup (current data is backed up first). |
 
+`backup_create` needs a passphrase of at least 8 characters, or `unencrypted: true` with an
+empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_copy` is where
+`backup_restore` saved the data it replaced.
+
 ### `sample` (package B)
 
 | Op | Request | Response | What it does |
@@ -362,3 +366,8 @@ Request and response names are the types in `types.ts`.
 | `action_propose` | `ActionProposeReq` | `Proposal` | Record a pending change; changes nothing. |
 | `action_decide` | `ActionDecideReq` | `Proposal` | Owner approves (runs the op) or rejects. Logged. |
 | `agent_release` | `Empty` | `AgentReleased` | Unload the model and stop the runtime if the app started it. |
+
+`action_propose` accepts only these ops: `match_approve`, `match_reject`, `bill_approve`,
+`exception_note`, `exception_resolve`, `exception_snooze`, `recurring_classify`,
+`category_assign` and `promise_record`. In the desktop app, `path` and `dest_path` arguments
+must be files the owner chose in a file dialog or dropped on the window.

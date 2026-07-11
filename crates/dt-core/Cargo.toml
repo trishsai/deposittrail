@@ -22,10 +22,16 @@ encoding_rs.workspace = true
 strsim.workspace = true
 pdf-extract = "0.12"
 png = "0.18"
+ureq.workspace = true
+argon2.workspace = true
+chacha20poly1305.workspace = true
+getrandom.workspace = true
 
 [dev-dependencies]
 rusqlite.workspace = true
 tempfile.workspace = true
+tiny_http.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

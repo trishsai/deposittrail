@@ -86,7 +86,12 @@ dto! {
     pub struct ExportBusinessReq { pub business_id: i64, pub dest_path: Option<String> }
 
     #[ts(optional_fields = nullable)]
-    pub struct BackupCreateReq { pub passphrase: String, pub dest_path: Option<String> }
+    pub struct BackupCreateReq {
+        pub passphrase: String,
+        pub dest_path: Option<String>,
+        /// Must be `true` to write a backup without a passphrase (`passphrase` empty).
+        pub unencrypted: Option<bool>,
+    }
 
     pub struct BackupReadReq { pub path: String, pub passphrase: String }
 
@@ -95,6 +100,9 @@ dto! {
         pub app_version: String,
         pub schema_version: i64,
         pub businesses: Vec<String>,
+        pub encrypted: bool,
+        /// Where `backup_restore` saved the data it replaced.
+        pub safety_copy: Option<String>,
     }
 
     #[ts(optional_fields = nullable)]

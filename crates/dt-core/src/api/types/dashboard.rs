@@ -51,6 +51,8 @@ dto! {
         pub accounts: Vec<AccountBalance>,
         pub drill: Drill,
         pub sparkline: Vec<SparkPoint>,
+        /// Accounts left out because no balance is known for them.
+        pub missing: Vec<String>,
     }
 
     pub struct ComingIn {

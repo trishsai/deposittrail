@@ -9,6 +9,8 @@ dto! {
     pub enum CashItemKind {
         CustomerPayment, ProcessorPayout, Recurring, Payroll, Rent, VendorBill, Commitment,
         Assumption,
+        /// A bank row that has already happened (calendar past days).
+        BankTransaction,
     }
 
     pub struct CashItem {
@@ -49,6 +51,8 @@ dto! {
         pub outflows: Money,
         pub collision: bool,
         pub reason: Option<String>,
+        /// More goes out in the week than is expected to come in.
+        pub outflows_exceed_expected: bool,
     }
 
     pub struct CashCalendar {
@@ -112,6 +116,8 @@ dto! {
         pub basis: String,
         pub enabled: bool,
         pub drill: Option<Drill>,
+        /// For `payment_delay`: days after the due date.
+        pub delay_days: Option<i32>,
     }
 
     pub struct AssumptionSaveReq { pub business_id: i64, pub assumption: Assumption }

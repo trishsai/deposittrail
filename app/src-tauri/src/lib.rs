@@ -1,18 +1,28 @@
-//! Thin Tauri shell: one generic `call` command plus native dialogs and file reveal.
-//! All logic is in `dt-core`.
+//! Thin Tauri shell: one generic `call` command plus native dialogs, file drops and file
+//! reveal. All logic is in `dt-core`; the shell only limits which files the page can name.
 
-use std::path::PathBuf;
+mod paths;
+
+use std::path::{Path, PathBuf};
 
 use dt_core::Ctx;
 use dt_core::api::{dispatch, resolve_file};
 use dt_core::error::ErrorBody;
+use paths::Picked;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, DragDropEvent, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::StateFlags;
 
 #[tauri::command]
-async fn call(ctx: State<'_, Ctx>, op: String, args: Value) -> Result<Value, ErrorBody> {
+async fn call(
+    ctx: State<'_, Ctx>,
+    picked: State<'_, Picked>,
+    op: String,
+    args: Value,
+) -> Result<Value, ErrorBody> {
+    picked.check(&args, &ctx.data_dir).map_err(|e| e.body())?;
     let ctx = ctx.inner().clone();
     tauri::async_runtime::spawn_blocking(move || dispatch(&ctx, &op, args))
         .await
@@ -25,23 +35,34 @@ async fn pick_files(app: AppHandle, multiple: bool) -> Vec<PathBuf> {
     let dialog = app
         .dialog()
         .file()
-        .add_filter("Statements and lists", &["csv", "tsv", "txt", "pdf", "png", "jpg", "jpeg"])
+        .add_filter(
+            "Statements and lists",
+            &["csv", "tsv", "txt", "pdf", "png", "jpg", "jpeg", "dtbackup"],
+        )
         .add_filter("All files", &["*"]);
     let picked = if multiple {
         dialog.blocking_pick_files().unwrap_or_default()
     } else {
         dialog.blocking_pick_file().into_iter().collect()
     };
-    picked.into_iter().filter_map(|p| p.into_path().ok()).collect()
+    let paths: Vec<PathBuf> = picked.into_iter().filter_map(|p| p.into_path().ok()).collect();
+    paths.iter().for_each(|p| app.state::<Picked>().allow(p));
+    paths
 }
 
 #[tauri::command]
 async fn pick_save_path(app: AppHandle, default_name: String) -> Option<PathBuf> {
-    app.dialog().file().set_file_name(default_name).blocking_save_file()?.into_path().ok()
+    let path =
+        app.dialog().file().set_file_name(default_name).blocking_save_file()?.into_path().ok()?;
+    app.state::<Picked>().allow(&path);
+    Some(path)
 }
 
 #[tauri::command]
 fn reveal_file(app: AppHandle, path: PathBuf) -> Result<(), String> {
+    if !app.state::<Picked>().may_reveal(&path, &app.state::<Ctx>().data_dir) {
+        return Err("DepositTrail can only show files it wrote or you chose".into());
+    }
     app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
 
@@ -89,19 +110,81 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// `DEPOSITTRAIL_DATA_DIR` if set to a full path, otherwise the per-user app data folder.
+fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
+    match std::env::var_os("DEPOSITTRAIL_DATA_DIR").map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => Ok(dir),
+        _ => app.path().app_data_dir(),
+    }
+}
+
+/// Windows has no file modes: replace the folder's inherited access list with this user and
+/// the system account. The per-user profile already restricts it if this cannot be done.
+#[cfg(windows)]
+fn owner_only(dir: &Path) {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    let (Ok(domain), Ok(user), Some(root)) =
+        (std::env::var("USERDOMAIN"), std::env::var("USERNAME"), std::env::var_os("SystemRoot"))
+    else {
+        return;
+    };
+    let _ = std::process::Command::new(Path::new(&root).join("System32").join("icacls.exe"))
+        .arg(dir)
+        .arg("/inheritance:r")
+        .arg("/grant:r")
+        .arg(format!("{domain}\\{user}:(OI)(CI)F"))
+        .arg("*S-1-5-18:(OI)(CI)F")
+        .creation_flags(NO_WINDOW)
+        .status();
+}
+
+#[cfg(not(windows))]
+fn owner_only(_dir: &Path) {
+    // `Ctx::open` already sets owner-only modes.
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // Must be first: a second launch brings the running window forward and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .manage(Picked::default())
+        .on_window_event(|window, event| {
+            // The system reports the drop; the page cannot make one up.
+            if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                paths.iter().for_each(|p| window.state::<Picked>().allow(p));
+            }
+        })
         .register_uri_scheme_protocol("dtfile", |ctx, request| {
             serve_file(ctx.app_handle(), request.uri().path())
         })
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
-            app.manage(Ctx::open(&dir)?);
+            let dir = data_dir(app)?;
+            let ctx = Ctx::open(&dir)?;
+            owner_only(&dir);
+            app.manage(ctx);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![call, pick_files, pick_save_path, reveal_file])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("DepositTrail failed to start");
+    app.run(|_app, event| {
+        if let RunEvent::Exit = event {
+            // Unload the model and stop the runtime if this app started it.
+            dt_core::agent::ollama::release();
+        }
+    });
 }

@@ -41,7 +41,11 @@ export type Assumption = {
 /**
  * `null` for assumptions derived on the fly from history.
  */
-id?: number | null, kind: AssumptionKind, label: string, amount?: Money | null, rate_ppm?: number | null, cadence?: string | null, date?: string | null, end_date?: string | null, customer_id?: number | null, vendor_id?: number | null, category_id?: number | null, certainty: Certainty, provenance: Provenance, basis: string, enabled: boolean, drill?: Drill | null, };
+id?: number | null, kind: AssumptionKind, label: string, amount?: Money | null, rate_ppm?: number | null, cadence?: string | null, date?: string | null, end_date?: string | null, customer_id?: number | null, vendor_id?: number | null, category_id?: number | null, certainty: Certainty, provenance: Provenance, basis: string, enabled: boolean, drill?: Drill | null, 
+/**
+ * For `payment_delay`: days after the due date.
+ */
+delay_days?: number | null, };
 
 export type AssumptionKind = "recurring_outflow" | "expected_inflow" | "one_off" | "payment_delay" | "cost_change" | "opening_balance" | "payroll" | "rent";
 
@@ -55,9 +59,17 @@ export type AuditPage = { rows: Array<AuditEntry>, next_cursor: string | null, }
 
 export type Avail<T> = { "state": "ok", data: T, } | { "state": "not_available", reason: string, needs: Array<string>, };
 
-export type BackupCreateReq = { passphrase: string, dest_path?: string | null, };
+export type BackupCreateReq = { passphrase: string, dest_path?: string | null, 
+/**
+ * Must be `true` to write a backup without a passphrase (`passphrase` empty).
+ */
+unencrypted?: boolean | null, };
 
-export type BackupInfo = { created_at: string, app_version: string, schema_version: number, businesses: Array<string>, };
+export type BackupInfo = { created_at: string, app_version: string, schema_version: number, businesses: Array<string>, encrypted: boolean, 
+/**
+ * Where `backup_restore` saved the data it replaced.
+ */
+safety_copy: string | null, };
 
 export type BackupReadReq = { path: string, passphrase: string, };
 
@@ -141,7 +153,11 @@ export type CanPayAnswer = "yes" | "tight" | "no" | "unknown";
 
 export type CanPayReq = { business_id: number, bill_id?: number | null, vendor_id?: number | null, amount?: Money | null, date: string, };
 
-export type CashAvailable = { ref: RecordRef | null, amount: Money, as_of: string, accounts: Array<AccountBalance>, drill: Drill, sparkline: Array<SparkPoint>, };
+export type CashAvailable = { ref: RecordRef | null, amount: Money, as_of: string, accounts: Array<AccountBalance>, drill: Drill, sparkline: Array<SparkPoint>, 
+/**
+ * Accounts left out because no balance is known for them.
+ */
+missing: Array<string>, };
 
 export type CashBucket = { label: string, start: string, end: string, in: Money, out: Money, net: Money, drill: Drill, is_current: boolean, };
 
@@ -155,7 +171,7 @@ export type CashItem = { ref: RecordRef | null, label: string, date: string,
  */
 amount: Money, kind: CashItemKind, certainty: Certainty, basis: string, category: CategoryTag | null, sources: Array<SourceRef>, drill: Drill | null, };
 
-export type CashItemKind = "customer_payment" | "processor_payout" | "recurring" | "payroll" | "rent" | "vendor_bill" | "commitment" | "assumption";
+export type CashItemKind = "customer_payment" | "processor_payout" | "recurring" | "payroll" | "rent" | "vendor_bill" | "commitment" | "assumption" | "bank_transaction";
 
 export type CashMovement = { months3: Array<CashBucket>, months6: Array<CashBucket>, months12: Array<CashBucket>, };
 
@@ -920,7 +936,11 @@ export type WeekDetail = { summary: WeekSummary, opening_balance: Money | null, 
 
 export type WeekGetReq = { business_id: number, week_start: string, scenario_id?: number | null, };
 
-export type WeekSummary = { week_start: string, week_end: string, inflows: Money, outflows: Money, collision: boolean, reason: string | null, };
+export type WeekSummary = { week_start: string, week_end: string, inflows: Money, outflows: Money, collision: boolean, reason: string | null, 
+/**
+ * More goes out in the week than is expected to come in.
+ */
+outflows_exceed_expected: boolean, };
 
 export interface Ops {
   app_info: { args: Empty; result: AppInfo };

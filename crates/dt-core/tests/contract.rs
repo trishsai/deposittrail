@@ -37,6 +37,6 @@ fn every_op_is_registered_once_and_dispatches() {
     assert!(matches!(dispatch(&ctx, "nope", json!({})), Err(ApiError::UnknownOp(_))));
     assert!(matches!(
         dispatch(&ctx, "dashboard_get", json!({ "business_id": 1 })),
-        Err(ApiError::NotImplemented("dashboard_get"))
+        Err(ApiError::NotFound(_))
     ));
 }

@@ -8,11 +8,11 @@
         "width": 1440,
         "height": 900,
         "minWidth": 980,
-        "minHeight": 680,
+        "minHeight": 640,
         "center": true,
         "transparent": false,
         "dragDropEnabled": true,
-        "decorations": false
+        "decorations": true
       }
     ]
   }
