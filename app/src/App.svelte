@@ -7,6 +7,7 @@
   import { app, boot } from './lib/state/app.svelte';
   import Rail from './lib/ui/Rail.svelte';
   import Toast from './lib/ui/Toast.svelte';
+  import DropTarget from './lib/files/DropTarget.svelte';
   import Welcome from './sections/welcome/Welcome.svelte';
 
   const receded = $derived(layers.list.some((l) => !l.closing));
@@ -32,6 +33,7 @@
       {#each layers.list as l, i (l.id)}<Sheet layer={l} depth={i} />{/each}
     {:else if app.phase !== 'loading'}<Welcome />{/if}
   </div>
+  <DropTarget />
   <Toast />
 </div>
 

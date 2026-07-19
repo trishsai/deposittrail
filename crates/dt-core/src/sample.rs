@@ -10,10 +10,9 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 
 use crate::api::types::{
-    BusinessCreateReq, BusinessIdReq, ColumnAssignment, FieldMapping, ImportInspectReq,
-    ImportPlanReq, ImportSource, ImportSummary, Inspection, JobRef, JobStatus, LoadSampleReq,
-    LoadSampleResult, NumberStyle, ParseOptions, PdfField, RecordRef, RefKind, SourceKind,
-    TourScenario,
+    BusinessCreateReq, BusinessIdReq, ColumnAssignment, ImportInspectReq, ImportPlanReq,
+    ImportSource, ImportSummary, Inspection, JobRef, JobStatus, LoadSampleReq, LoadSampleResult,
+    NumberStyle, ParseOptions, PdfField, RecordRef, RefKind, SourceKind, TourScenario,
 };
 use crate::context::Ctx;
 use crate::dates::DateOrder;
@@ -23,17 +22,17 @@ use crate::jobs::JobHandle;
 /// Seed used when `load_sample` gets none.
 pub use dt_sample::DEFAULT_SEED;
 
-/// Harborline column, then the import fields it can fill, best first.
-const HARBOR_COLUMNS: [(&str, &[&str]); 9] = [
-    ("TXN DT", &["date", "sold_date", "sold_at", "occurred_on", "transaction_date"]),
-    ("TXN AMT", &["gross", "amount", "total"]),
-    ("DISC AMT", &["fee", "fees", "percentage_fee"]),
-    ("ITEM FEE", &["fixed_fee", "item_fee"]),
-    ("NET AMT", &["net", "net_amount"]),
-    ("BATCH NO", &["payout_id", "deposit_id", "batch", "reference"]),
-    ("SETTLE DT", &["arrival_date", "arrival_on", "payout_date"]),
-    ("AUTH CD", &["external_id", "transaction_id", "id"]),
-    ("CARD TYPE", &["card_brand"]),
+/// Harborline column and the import field it fills, as an owner would pair them.
+const HARBOR_COLUMNS: [(&str, &str); 9] = [
+    ("TXN DT", "date"),
+    ("AUTH CD", "transaction_id"),
+    ("BATCH NO", "batch_id"),
+    ("TXN AMT", "gross"),
+    ("DISC AMT", "fee"),
+    ("ITEM FEE", "fixed_fee"),
+    ("NET AMT", "net"),
+    ("SETTLE DT", "payout_date"),
+    ("CARD TYPE", "card_brand"),
 ];
 
 /// Op `load_sample`. Job: generate the sample files and import them. Result: LoadSampleResult.
@@ -136,26 +135,29 @@ fn options(ctx: &Ctx, business_id: i64, file: &dt_sample::SampleFile) -> ApiResu
     if file.account_name.as_deref() == Some(dt_sample::SAVINGS) {
         o.date_order = Some(DateOrder::Dmy);
         o.number_style = Some(NumberStyle::CommaDecimal);
+    } else {
+        // Every other export is from a company in the United States.
+        o.date_order = Some(DateOrder::Mdy);
     }
     Ok(o)
 }
 
 fn inspect(ctx: &Ctx, business_id: i64, path: &Path) -> ApiResult<Inspection> {
     let source = ImportSource::Path { path: path.display().to_string() };
-    crate::ingest::inspect(ctx, ImportInspectReq { business_id, source })
+    crate::ingest::inspect(
+        ctx,
+        ImportInspectReq { business_id, source, source_kind: None, options: None },
+    )
 }
 
-fn harbor_mapping(fields: &[FieldMapping]) -> Vec<ColumnAssignment> {
-    let mut out: Vec<ColumnAssignment> = Vec::new();
-    for (column, candidates) in HARBOR_COLUMNS {
-        let field = candidates
-            .iter()
-            .find(|c| fields.iter().any(|f| f.field == **c) && !out.iter().any(|a| a.field == **c));
-        if let Some(field) = field {
-            out.push(ColumnAssignment { field: (*field).into(), column: Some(column.into()) });
-        }
-    }
-    out
+fn harbor_mapping() -> Vec<ColumnAssignment> {
+    HARBOR_COLUMNS
+        .iter()
+        .map(|(column, field)| ColumnAssignment {
+            field: (*field).into(),
+            column: Some((*column).into()),
+        })
+        .collect()
 }
 
 /// The unfamiliar layout: map the columns once, save that as a template, then let the template
@@ -164,7 +166,7 @@ fn import_harbor(ctx: &Ctx, business_id: i64, path: &Path, chosen: ParseOptions)
     let found = inspect(ctx, business_id, path)?;
     let first = found.template_id.is_none();
     let mapping = if first {
-        harbor_mapping(&found.mapping)
+        harbor_mapping()
     } else {
         found
             .mapping
@@ -174,6 +176,7 @@ fn import_harbor(ctx: &Ctx, business_id: i64, path: &Path, chosen: ParseOptions)
     };
     let mut options = found.options;
     options.processor_id = chosen.processor_id;
+    options.date_order = chosen.date_order;
     let job = crate::ingest::commit(
         ctx,
         ImportPlanReq {

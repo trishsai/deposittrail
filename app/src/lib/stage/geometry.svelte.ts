@@ -17,7 +17,7 @@ export const specs: Record<string, StageSpec> = {
   recv: { shelf: 0.5, nestW: 0.31, nestH: 0.25 },
   subs: { shelf: 0.5, nestW: 0.3, nestH: 0.24 },
   disp: { shelf: 0.5, nestW: 0.32, nestH: 0.25 },
-  records: { shelf: 0.4, nestW: 0.3, nestH: 0.24 },
+  records: { shelf: 0.5, nestW: 0.3, nestH: 0.24 },
   settings: { shelf: 0.3, nestW: 0.28, nestH: 0.22 },
 };
 export const stage = $state({

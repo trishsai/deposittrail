@@ -12,7 +12,12 @@
   }: { stages: RouteStage[]; links: RouteLink[]; focus: number; width: number; height: number } = $props();
   const xs = $derived(centres(stages.length, links, cardWidth(links, width)).map((v) => v + width / 2));
   const segs = $derived(
-    links.map((l, i) => ({ l, a: xs[i] ?? 0, b: xs[i + 1] ?? 0, text: gapLabel(l, stages[i + 1]) })),
+    links.map((l, i) => {
+      const text = gapLabel(l, stages[i + 1]);
+      // One suggestion awaiting a decision breaks every link; say so once, at the end.
+      const repeated = links.slice(i + 1).some((n, j) => broken(n) && gapLabel(n, stages[i + j + 2]) === text);
+      return { l, a: xs[i] ?? 0, b: xs[i + 1] ?? 0, text: repeated ? '' : text };
+    }),
   );
 </script>
 
@@ -24,7 +29,7 @@
         style:left="{(a + b) / 2 + 66}px"
         style:width="{(b - a) / 2 - 66}px"
       ></i>
-      <span class="gap" style:left="{(a + b) / 2}px"><Icon name="gap" size={15} w={2.2} />{text}</span>
+      {#if text}<span class="gap" style:left="{(a + b) / 2}px"><Icon name="gap" size={15} w={2.2} />{text}</span>{/if}
     {:else}<i class={['seg', l.state === 'in_transit' && 'wait']} style:left="{a}px" style:width="{b - a}px"></i>{/if}
   {/each}
   {#each xs as x, i (i)}<b class={[i === focus && 'on', !stages[i]?.amount && 'void']} style:left="{x}px"></b>{/each}

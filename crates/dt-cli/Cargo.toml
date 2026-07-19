@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 dt-core.workspace = true
 dt-sample.workspace = true
+rusqlite.workspace = true
 serde_json.workspace = true
 
 [lints]

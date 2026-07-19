@@ -11,6 +11,8 @@
     inText: string;
     note?: string;
     tight?: boolean;
+    /** Spoken balance, so the line is not only visual. */
+    balanceText?: string;
   }
   let {
     weeks,
@@ -28,11 +30,13 @@
   const pad = 26,
     gap = 9;
   const cw = $derived((width - pad * 2 - gap * (weeks.length - 1)) / weeks.length),
-    room = $derived(height - 236);
+    room = $derived(height - 266);
   const mo = $derived(Math.max(...weeks.map((w) => w.out))),
-    mb = $derived(Math.max(...weeks.map((w) => w.balance)) * 1.08);
+    mb = $derived(Math.max(...weeks.map((w) => w.balance), 1) * 1.08),
+    // The line may go below zero; the scale then starts there and zero is drawn.
+    floor = $derived(Math.min(0, ...weeks.map((w) => Math.min(w.balance, w.low))) * 1.15);
   const px = (i: number) => pad + i * (cw + gap) + cw / 2;
-  const py = (v: number) => height - 112 - (Math.max(0, v) / mb) * (room - 112);
+  const py = (v: number) => height - 112 - ((v - floor) / (mb - floor)) * Math.max(24, height - 378);
   const tall = (w: Week) => 104 + (room - 104) * (w.out / (mo || 1));
   const curve = (k: 'balance' | 'low') =>
     weeks
@@ -83,7 +87,9 @@
       class={['w', w.tight && 'tight', i === sel && 'on']}
       aria-pressed={i === sel}
       tabindex={i === sel ? 0 : -1}
-      aria-label="{w.label}: {w.outText} due, {w.inText} expected. {w.note ?? ''}"
+      aria-label="Week of {w.label}: {w.outText} due, {w.inText} expected{w.balanceText
+        ? `, ${w.balanceText} left at the end`
+        : ''}. {w.note ?? ''}"
       style:left="{pad + i * (cw + gap)}px"
       style:width="{cw}px"
       style:height="{room + 30}px"
@@ -99,9 +105,18 @@
       style:left="{pad + i * (cw + gap)}px"
       style:width="{cw}px"
     >
-      <span class="l">{w.label}</span><b class="num">{w.outText}</b><small>{w.tight ? w.note : 'due'}</small>
+      <span class="l">{w.label}</span><b class="num">{w.outText}</b><small>{w.note ?? 'due'}</small>
     </div>{/each}
   <svg {width} {height} aria-hidden="true">
+    {#if floor < 0}<line
+        x1={pad}
+        x2={width - pad}
+        y1={py(0)}
+        y2={py(0)}
+        stroke="var(--st-late)"
+        stroke-width="1.2"
+        stroke-dasharray="2 5"
+      /><text x={width - pad} y={py(0) - 5} text-anchor="end" class="zero">$0</text>{/if}
     <path d={band} fill="var(--graphite)" opacity=".09" /><path
       d={curve('balance')}
       fill="none"
@@ -123,7 +138,8 @@
   .wk {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    /* clip, not hidden: focusing a card must not scroll the row up into the headline */
+    overflow: clip;
   }
   .w {
     position: absolute;
@@ -198,6 +214,15 @@
   }
   .on {
     z-index: 2;
+  }
+  /* The tight week stands forward with a notch cut in its top edge. */
+  .tight .mat {
+    -webkit-mask: radial-gradient(circle 15px at 50% 0, transparent 98%, #000);
+    mask: radial-gradient(circle 15px at 50% 0, transparent 98%, #000);
+  }
+  .zero {
+    font-size: 11.5px;
+    fill: var(--st-late);
   }
   .on .plain {
     background: linear-gradient(160deg, var(--pearl), color-mix(in srgb, var(--pearl) 55%, transparent));

@@ -236,7 +236,8 @@ pub fn natural_key(kind: SourceKind, target: Target, p: &Parsed) -> Key {
         // Status changes over time, so it is part of the content and updates the record.
         K::StripeDisputes => unique(&["dp", &proc, &t("id"), &t("status")], m("amount")),
         K::Generic | K::Unknown => match p.text("transaction_id") {
-            Some(id) => unique(&["generic", &proc, id], m("gross")),
+            // Approval codes and receipt numbers come round again, so the day is part of the key.
+            Some(id) => unique(&["generic", &proc, id, &d("date")], m("gross")),
             None => repeatable(&[
                 "generic",
                 &proc,
@@ -1325,10 +1326,11 @@ impl Writer<'_> {
         let (at, date) = timestamp(p, "date");
         let currency = self.currency_of(p);
         let gross = p.money("gross").unwrap_or(0);
-        let fee = match (p.money("fee"), p.money("net")) {
-            (Some(f), _) => f.checked_abs().unwrap_or(0),
-            (None, Some(net)) => gross - net,
-            (None, None) => 0,
+        let fixed = p.money("fixed_fee").map(|f| f.checked_abs().unwrap_or(0));
+        let percent = p.money("fee").map(|f| f.checked_abs().unwrap_or(0));
+        let fee = match (percent, fixed, p.money("net")) {
+            (None, None, Some(net)) => gross - net,
+            _ => percent.unwrap_or(0) + fixed.unwrap_or(0),
         };
         let net = p.money("net").unwrap_or(gross - fee);
         if gross.checked_sub(fee) != Some(net) {
@@ -1340,9 +1342,19 @@ impl Writer<'_> {
         }
         let txn = p.text("transaction_id");
         let batch = p.text("batch_id");
+        let taken = |id: &str| -> ApiResult<bool> {
+            Ok(self.conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM processor_balance_entries WHERE business_id = ?1
+                     AND processor_id = ?2 AND external_id = ?3 AND occurred_date <> ?4)",
+                params![self.business, self.processor()?, id, date],
+                |r| r.get(0),
+            )?)
+        };
+        // Rows without an identifier were told apart before they got here.
         let external = match (txn, batch) {
+            (Some(t), _) if taken(t)? => format!("{t} {date}"),
             (Some(t), _) => t.to_string(),
-            (None, Some(b)) => format!("batch {b} {date}"),
+            (None, Some(b)) => format!("batch {b} row {source_row}"),
             (None, None) => format!("row {date} {source_row}"),
         };
         let payout = batch
@@ -1362,10 +1374,10 @@ impl Writer<'_> {
         }
         let location = location_id(self.conn, self.business, p.text("location"))?;
         let mut record = None;
-        if let Some(t) = txn.filter(|_| gross >= 0) {
+        if txn.is_some() && gross >= 0 {
             let sale = self.sale(
                 &Sale {
-                    external_id: t,
+                    external_id: &external,
                     at,
                     date,
                     gross: gross - p.money("tax").unwrap_or(0) - p.money("tip").unwrap_or(0),
@@ -1403,12 +1415,20 @@ impl Writer<'_> {
                 },
                 source_row,
             )?;
-            if fee != 0 {
+            // Two columns stay two charges, so the rate and the per-item part can be told apart.
+            let parts = match (percent, fixed) {
+                (Some(percent), Some(fixed)) => vec![
+                    ("transaction_percent", "Percentage fee", percent),
+                    ("transaction_fixed", "Per-item fee", fixed),
+                ],
+                _ => vec![("transaction", "Processing fee", fee)],
+            };
+            for (kind, name, amount) in parts.into_iter().filter(|p| p.2 != 0) {
                 self.fee(
                     Some(entry),
-                    "transaction",
-                    "Processing fee",
-                    fee,
+                    kind,
+                    name,
+                    amount,
                     &currency,
                     Some(gross),
                     date,

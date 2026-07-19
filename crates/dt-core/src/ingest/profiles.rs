@@ -288,6 +288,7 @@ const GENERIC: &[TargetField] = fields![
     "batch_id", "Batch ID", Text, false, ["batch id", "batch number", "batch no", "batch"], "Rows with the same batch arrive as one deposit.";
     "gross", "Sales amount", Money, true, ["gross amount", "gross sales", "gross", "sales amount", "amount", "sales", "total"], "What customers paid.";
     "fee", "Fee", Money, false, ["fee", "fees", "discount fee", "processing fee"], "";
+    "fixed_fee", "Per-item fee", Money, false, ["item fee", "per item fee", "fixed fee", "transaction fee"], "Added to the fee when the file lists it separately.";
     "net", "Net", Money, false, ["net", "net amount", "net deposit", "funded amount"], "";
     "tax", "Tax", Money, false, ["tax"], "";
     "tip", "Tip", Money, false, ["tip", "gratuity"], "";

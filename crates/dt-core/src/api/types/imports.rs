@@ -17,7 +17,15 @@ dto! {
         Bytes { name: String, data_base64: String },
     }
 
-    pub struct ImportInspectReq { pub business_id: i64, pub source: ImportSource }
+    #[ts(optional_fields = nullable)]
+    pub struct ImportInspectReq {
+        pub business_id: i64,
+        pub source: ImportSource,
+        /// The type the owner chose, when detection was wrong.
+        pub source_kind: Option<SourceKind>,
+        /// Settings the owner corrected, such as the header row.
+        pub options: Option<ParseOptions>,
+    }
 
     #[derive(Default)]
     #[ts(optional_fields = nullable)]
@@ -151,6 +159,8 @@ dto! {
         pub outcome: Option<RowOutcome>,
         pub search: Option<String>,
         pub page: Option<PageReq>,
+        /// Start a few rows before this source row, to open a file where a figure points.
+        pub from_source_row: Option<i64>,
     }
 
     pub struct ImportRow {

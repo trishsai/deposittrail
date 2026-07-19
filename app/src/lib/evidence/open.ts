@@ -10,6 +10,17 @@ const sheets: Partial<Record<RefKind, () => Promise<{ default: Component<any> }>
   match_group: () => import('../../sections/moneyin/Trail.svelte'),
   bank_transaction: () => import('../../sections/moneyin/Trail.svelte'),
   sale: () => import('../../sections/moneyin/Trail.svelte'),
+  source_file: () => import('../files/SourceSheet.svelte'),
+  source_row: () => import('../files/SourceSheet.svelte'),
+  import_batch: () => import('../files/SourceSheet.svelte'),
+  exception: () => import('../../sections/moneyin/ExceptionSheet.svelte'),
+  match_rule: () => import('../../sections/moneyin/RulesSheet.svelte'),
+  investigation: () => import('../investigate/InvestigateSheet.svelte'),
+  invoice: () => import('../../sections/receivables/InvoiceSheet.svelte'),
+  customer: () => import('../../sections/receivables/CustomerSheet.svelte'),
+  vendor_bill: () => import('../../sections/moneyout/BillSheet.svelte'),
+  chargeback: () => import('../../sections/disputes/CaseSheet.svelte'),
+  recurring_series: () => import('../../sections/subscriptions/SeriesSheet.svelte'),
 };
 
 /** Open a record from the element that represents it. */

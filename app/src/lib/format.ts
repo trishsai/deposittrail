@@ -63,6 +63,9 @@ export const span = (a: string, b: string) =>
 /** A UTC timestamp in the viewer's own time zone. */
 export const stamp = (utc: string) => stamps.format(new Date(utc));
 
+/** Keeps names like `INV-1055` on one line: a plain hyphen lets the browser break them. */
+export const unbroken = (s: string) => s.replaceAll('-', '\u2011');
+
 export function figure(v: FigureValue): string {
   switch (v.type) {
     case 'money':
@@ -76,4 +79,26 @@ export function figure(v: FigureValue): string {
     case 'date':
       return day(v.date);
   }
+}
+
+/** Calendar steps on ISO dates. Money is never computed here. */
+export const addDays = (iso: string, n: number) =>
+  new Date(parse(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
+export const mondayOf = (iso: string) => addDays(iso, -((parse(iso).getUTCDay() + 6) % 7));
+/** A unit price in millionths of a major unit: 647727 is `$0.6477`. */
+export const unitPrice = (micro: number, currency = 'USD') =>
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(micro / 1e6);
+export const quantity = (micro: number) => (micro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });
+/** What the owner typed, as minor units. `null` when it is not an amount. */
+export function typedAmount(text: string, currency = 'USD'): number | null {
+  const m = /^\$?\s*(\d{1,12})(?:\.(\d*))?$/.exec(text.replace(/,/g, '').trim());
+  if (!m) return null;
+  const digits = exponent(currency);
+  if ((m[2]?.length ?? 0) > digits) return null;
+  return Number(m[1] + (m[2] ?? '').padEnd(digits, '0'));
 }

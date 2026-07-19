@@ -83,6 +83,9 @@
     height: 100%;
     width: var(--rail);
     isolation: isolate;
+    /* Keeps the hover labels above the stage. */
+    position: relative;
+    z-index: 10;
   }
   .cap {
     display: flex;

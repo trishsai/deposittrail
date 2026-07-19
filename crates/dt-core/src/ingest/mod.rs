@@ -1076,7 +1076,7 @@ fn inspect_staged(
 pub fn inspect(ctx: &Ctx, req: ImportInspectReq) -> ApiResult<Inspection> {
     ctx.db.read(|c| crate::business::get(c, req.business_id).map(|_| ()))?;
     let staged = stage(ctx, req.business_id, &req.source)?;
-    inspect_staged(ctx, req.business_id, staged, None, &ParseOptions::default())
+    inspect_staged(ctx, req.business_id, staged, req.source_kind, &req.options.unwrap_or_default())
 }
 
 fn csv_plan(ctx: &Ctx, req: &ImportPlanReq, staged: Staged) -> ApiResult<Plan> {
@@ -1285,7 +1285,9 @@ pub fn get(ctx: &Ctx, req: ImportGetReq) -> ApiResult<ImportDetail> {
         let filter = "import_batch_id = ?1 AND (?2 IS NULL OR outcome = ?2)
             AND (?3 IS NULL OR instr(lower(coalesce(json_extract(raw_json, '$.cells'), '')), lower(?3)) > 0)";
         let total_count: i64 = c.query_row(&format!("SELECT count(*) FROM source_rows WHERE {filter}"), params![req.batch_id, outcome, search], |r| r.get(0))?;
-        let after: i64 = crate::shared::decode_cursor(req.page.as_ref())?.unwrap_or(0);
+        // A cursor wins; otherwise a few rows of context before the one asked for.
+        let after: i64 = crate::shared::decode_cursor(req.page.as_ref())?
+            .unwrap_or_else(|| req.from_source_row.map_or(0, |id| id.saturating_sub(9)));
         let limit = crate::shared::page_limit(req.page.as_ref());
         #[allow(clippy::type_complexity)]
         let found: Vec<(i64, String, String, Option<String>, Option<String>)> = c

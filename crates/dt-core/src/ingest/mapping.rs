@@ -23,8 +23,24 @@ fn header_score(field: &TargetField, header: &str, raw: &str) -> i64 {
         .synonyms
         .iter()
         .filter(|s| s.len() > 5 && raw.len() > 5)
-        .any(|s| strsim::jaro_winkler(s, normalised) >= 0.93);
+        .any(|s| close_words(s, normalised));
     if close { 600_000 } else { 0 }
+}
+
+/// Word by word, so "transaction date" is never close to "transaction amount".
+fn close_words(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<&str>, Vec<&str>) = (a.split(' ').collect(), b.split(' ').collect());
+    a.len() == b.len()
+        && a.iter().zip(&b).all(|(x, y)| x == y || strsim::jaro_winkler(x, y) >= 0.93)
+}
+
+/// `2026-12-19` and `12/19/2026` are digits and separators too, but never an amount.
+fn looks_like_date(s: &str) -> bool {
+    let parts: Vec<&str> = s.split(['-', '/', '.']).collect();
+    parts.len() == 3
+        && parts.iter().all(|p| (1..=4).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit()))
+        && (parts[0].len() == 4 || (parts[0].len() <= 2 && parts[1].len() <= 2))
+        && !(s.contains('.') && parts[2].len() == 3)
 }
 
 fn content_fits(ty: FieldType, samples: &[&str]) -> bool {
@@ -37,6 +53,7 @@ fn content_fits(ty: FieldType, samples: &[&str]) -> bool {
         FieldType::Date => filled.iter().all(|s| s.chars().any(|c| c.is_ascii_digit())),
         FieldType::Money | FieldType::Micro => filled.iter().all(|s| {
             s.chars().any(|c| c.is_ascii_digit())
+                && !looks_like_date(s)
                 && s.chars().filter(|c| c.is_alphabetic()).count() <= 4
         }),
     }

@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.icns binary
+*.ico binary
+*.woff2 binary
+# These files are test inputs. Their line endings and encodings are part of the test.
+sample-data/** -text
+crates/dt-core/tests/fixtures/** -text

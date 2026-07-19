@@ -265,3 +265,21 @@ fn accounted_for_only_when_nothing_is_missing() {
     assert_eq!(d["headline"]["text"], "Your money is accounted for");
     assert_eq!(d["explained_gauge"]["data"]["value_ppm"], 1_000_000);
 }
+
+#[test]
+fn a_transfer_known_only_from_its_match_is_not_a_deposit() {
+    let shop = Shop::new();
+    let checking = shop.account("Checking", "checking");
+    let confirmed = shop.txn(checking, "2026-12-03", 50_000, "MOVED IN");
+    let proposed = shop.txn(checking, "2026-12-04", 30_000, "MAYBE MOVED IN");
+    shop.matched("transfer", "approved", 0, &[("bank_transaction", confirmed)]);
+    shop.matched("transfer", "proposed", 0, &[("bank_transaction", proposed)]);
+    let d = shop.call("dashboard_get", json!({}));
+    // Only the undecided row is still a deposit, in the gauge and in money in.
+    assert_eq!(money(&data(&d, "explained_gauge")["total"]), 30_000);
+    let month = &data(&d, "cash_movement")["months3"][0];
+    assert_eq!(money(&month["in"]), 30_000);
+    let mut drill = month["drill"].clone();
+    drill["args"]["query"]["direction"] = json!("in");
+    assert_eq!(shop.check_drill(&drill, 30_000), 1);
+}

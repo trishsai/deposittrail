@@ -15,6 +15,10 @@ CREATE INDEX ix_match_groups_e_difference
 CREATE INDEX ix_processor_balance_entries_e_unpaid
     ON processor_balance_entries (business_id, occurred_date)
     WHERE payout_id IS NULL AND payout_external_id IS NULL;
+-- The forecast's weekday sales baseline reads a few weeks of one processor's activity.
+CREATE INDEX ix_processor_balance_entries_e_baseline
+    ON processor_balance_entries (business_id, processor_id, entry_type, occurred_date,
+                                  currency, net_minor);
 CREATE INDEX ix_exception_cases_e_rank
     ON exception_cases (business_id, status, priority_score);
 

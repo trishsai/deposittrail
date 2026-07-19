@@ -7,7 +7,9 @@
 
 <div class={['missing', compact && 'compact']}>
   <p>{reason}</p>
-  {#if needs.length && !compact}<p class="needs">Import {needs.join(' or ')} to see it.</p>{/if}
+  {#if needs.length && !compact}<p class="needs">
+      Import {needs.join(' or ').replace(/^An? /, (a) => a.toLowerCase())} to see it.
+    </p>{/if}
   <button class="press" onclick={() => goto('records')}><Icon name="plus" size={15} w={2} />Import records</button>
 </div>
 

@@ -102,7 +102,8 @@
   .fan {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    /* clip, not hidden: focusing a card must not scroll the fan up into the headline */
+    overflow: clip;
   }
   .card {
     position: absolute;

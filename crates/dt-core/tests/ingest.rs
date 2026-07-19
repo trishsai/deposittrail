@@ -497,3 +497,39 @@ fn two_hundred_thousand_rows() {
     assert_eq!(done.counts.accepted, 200_000);
     assert_eq!(s.int("SELECT sum(amount_minor) FROM bank_transactions"), 20_200_000);
 }
+
+#[test]
+fn a_chosen_type_and_header_row_are_read_again() {
+    let s = shop();
+    // A bank list under one line of preamble, with headings detection cannot place.
+    let path = s.file("odd.csv", b"Export for Test Shop\nA,B,C\n12/14/2026,COFFEE,-4.00\n");
+    let got = s
+        .op(
+            "import_inspect",
+            json!({ "source": { "kind": "path", "path": path }, "source_kind": "bank_csv",
+                "options": { "header_row": 2 } }),
+        )
+        .unwrap();
+    assert_eq!(got["detected"], "bank_csv");
+    assert_eq!(got["columns"], json!(["A", "B", "C"]));
+    assert_eq!(got["total_rows"], 1);
+    let fields: Vec<_> =
+        got["mapping"].as_array().unwrap().iter().map(|m| m["field"].clone()).collect();
+    assert!(fields.contains(&json!("posted_on")));
+}
+
+#[test]
+fn a_file_can_be_opened_at_one_row() {
+    let s = shop();
+    let mut csv = String::from("Date,Description,Amount\n");
+    for i in 1..=40 {
+        csv.push_str(&format!("12/14/2026,ROW {i},-{i}.00\n"));
+    }
+    let done = s.import("long.csv", &csv);
+    // Data row 30 sits on line 31 of the file; eight rows of context come before it.
+    let id = s.int("SELECT id FROM source_rows WHERE row_number = 31");
+    let got =
+        s.op("import_get", json!({ "batch_id": done.batch_id, "from_source_row": id })).unwrap();
+    assert_eq!(got["rows"][0]["source"]["row_number"], 23);
+    assert_eq!(got["total_count"], 40);
+}

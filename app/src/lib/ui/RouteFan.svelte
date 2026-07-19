@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RouteLink, RouteStage } from '../api/types';
-  import { day, money } from '../format';
+  import { day, money, unbroken } from '../format';
   import Icon from './Icon.svelte';
   import { cardWidth, centres, stageLook } from './route';
   // The stages of one amount fan out over the shelf. An unresolved link pulls the fan apart
@@ -46,7 +46,7 @@
 </script>
 
 <div
-  class="fan"
+  class={['fan', vis < 170 && 'tight']}
   style:--cw="{cw}px"
   style:--vis="{vis}px"
   role="toolbar"
@@ -68,9 +68,11 @@
       onclick={() => click(i)}
     >
       <span class="mat {stageLook[s.stage].mat}"></span>
-      <span class="hd"><span class="ti">{s.title} <em>{when(s)}</em></span></span>
+      <span class="tx">
+        <span class="hd">{unbroken(s.title)} <em>{when(s)}</em></span>
+        <span class="bd"><b class="num">{amount(s)}</b><small>{s.source_label}</small></span>
+      </span>
       <span class="ic"><Icon name={stageLook[s.stage].icon} size={20} w={1.7} /></span>
-      <span class="bd"><b class="num">{amount(s)}</b><small>{s.source_label}</small></span>
     </button>
   {/each}
 </div>
@@ -105,18 +107,30 @@
       inset 1px 0 0 rgba(255, 255, 255, 0.45),
       inset -1px 0 0 rgba(255, 255, 255, 0.45);
   }
-  .hd {
+  .tx {
     position: absolute;
     left: 17px;
     top: 15px;
-    right: 44px;
+    right: 12px;
+    display: block;
+  }
+  /* The next card covers a third of this one, so its words stay in the part that shows. */
+  .hd {
+    display: block;
+    max-width: calc(var(--cw) * 0.67 - 26px);
+    min-height: 1.2em;
+    padding-right: 4px;
     font: 360 1rem/1.2 var(--serif);
     letter-spacing: -0.005em;
-    white-space: nowrap;
+    text-wrap: balance;
   }
   .hd em {
+    display: inline-block;
     font-style: normal;
     color: rgba(26, 26, 27, 0.5);
+  }
+  .front .hd {
+    max-width: calc(var(--cw) - 52px);
   }
   .ic {
     position: absolute;
@@ -125,11 +139,8 @@
     opacity: 0.86;
   }
   .bd {
-    position: absolute;
-    left: 17px;
-    right: 12px;
-    top: 46px;
     display: block;
+    margin-top: 10px;
     opacity: 0;
     transition: opacity var(--d-move) ease;
   }
@@ -151,9 +162,19 @@
     margin-top: 2px;
   }
   .right .hd {
-    left: auto;
-    right: 44px;
+    margin-left: auto;
     text-align: right;
+    width: max-content;
+  }
+  /* A short stage has no room for the second line above the shelf. */
+  .tight .bd {
+    margin-top: 4px;
+  }
+  .tight .bd b {
+    font-size: 1.125rem;
+  }
+  .tight .bd small {
+    display: none;
   }
   .void .mat {
     background: rgba(255, 255, 255, 0.28);

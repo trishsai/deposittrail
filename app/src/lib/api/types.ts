@@ -437,9 +437,21 @@ export type ImportCounts = { total: number, accepted: number, rejected: number, 
 
 export type ImportDetail = { batch: ImportBatch, rows: Array<ImportRow>, total_count: number, next_cursor: string | null, };
 
-export type ImportGetReq = { business_id: number, batch_id: number, outcome?: RowOutcome | null, search?: string | null, page?: PageReq | null, };
+export type ImportGetReq = { business_id: number, batch_id: number, outcome?: RowOutcome | null, search?: string | null, page?: PageReq | null, 
+/**
+ * Start a few rows before this source row, to open a file where a figure points.
+ */
+from_source_row?: number | null, };
 
-export type ImportInspectReq = { business_id: number, source: ImportSource, };
+export type ImportInspectReq = { business_id: number, source: ImportSource, 
+/**
+ * The type the owner chose, when detection was wrong.
+ */
+source_kind?: SourceKind | null, 
+/**
+ * Settings the owner corrected, such as the header row.
+ */
+options?: ParseOptions | null, };
 
 export type ImportPlanReq = { business_id: number, inspection_id: string, source_kind: SourceKind, mapping: Array<ColumnAssignment>, options: ParseOptions, 
 /**

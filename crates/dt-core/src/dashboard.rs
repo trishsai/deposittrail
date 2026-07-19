@@ -84,8 +84,9 @@ fn deposits(conn: &Connection, biz: &Biz, from: Date, to: Date) -> ApiResult<Vec
     let mut stmt = conn.prepare_cached(&format!(
         "SELECT t.id, g.id, abs(g.difference_minor)
          FROM bank_transactions t
-         JOIN match_members m ON m.record_kind = 'bank_transaction' AND m.record_id = t.id
-         JOIN match_groups g ON g.id = m.match_group_id AND g.status IN {CONFIRMED}
+         CROSS JOIN match_members m
+           ON m.record_kind = 'bank_transaction' AND m.record_id = t.id
+         CROSS JOIN match_groups g ON g.id = m.match_group_id AND g.status IN {CONFIRMED}
          WHERE t.business_id = ?1 AND t.posted_on BETWEEN ?2 AND ?3 AND t.amount_minor > 0
          ORDER BY t.id, g.id"
     ))?;

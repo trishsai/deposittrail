@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** So the statement beside the stack can size itself to what is left. */
+  export const slabWidth = (stageWidth: number) => Math.round(Math.max(250, Math.min(520, stageWidth * 0.43)));
+</script>
+
 <script lang="ts">
   // The fee rate, taken apart. Slab thickness is each fee's share of cost; the chosen slab slides out.
   interface Slab {
@@ -14,16 +19,19 @@
     width,
     height,
     onopen,
+    top = 214,
   }: {
     slabs: Slab[];
     sel?: number;
     width: number;
     height: number;
     onopen?: (s: Slab, el: HTMLElement) => void;
+    /** Room kept free above the stack. */
+    top?: number;
   } = $props();
-  const W = $derived(Math.min(430, width * 0.5)),
-    avail = $derived(height - 214),
-    min = 34;
+  const W = $derived(slabWidth(width)),
+    avail = $derived(Math.max(0, Math.min(460, height - top))),
+    min = $derived(Math.min(34, avail / Math.max(1, slabs.length)));
   const total = $derived(slabs.reduce((n, s) => n + s.share, 0));
   const hs = $derived(slabs.map((s) => min + (avail - min * slabs.length) * (s.share / (total || 1))));
   const ys = $derived(hs.map((_, i) => hs.slice(0, i).reduce((a, b) => a + b, 0)));
@@ -37,7 +45,9 @@
     const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    sel = Math.max(0, Math.min(slabs.length - 1, sel + d));
+    // From the slab that has focus, which need not be a selected one.
+    const at = els.indexOf(document.activeElement as HTMLElement);
+    sel = Math.max(0, Math.min(slabs.length - 1, (at < 0 ? sel : at) + d));
     els[sel]?.focus();
   };
 </script>
@@ -56,8 +66,9 @@
       bind:this={els[i]}
       class={['slab', i === sel && 'on']}
       aria-pressed={i === sel}
-      tabindex={i === sel ? 0 : -1}
-      aria-label="{s.name}, {s.figure}, {s.per100} of every $100"
+      tabindex={i === Math.max(0, sel) ? 0 : -1}
+      aria-label="{s.name}{s.fresh ? ', new' : ''}, {s.figure}, {s.per100} of every $100"
+      title="{s.name}: {s.figure}"
       style:height="{(hs[i] ?? 0) + 26}px"
       style:top="{ys[i]}px"
       style:z-index={i + 1}
@@ -65,8 +76,8 @@
       style:transition-delay="{entered ? (slabs.length - i) * 25 : 0}ms"
       onclick={() => (i === sel ? onopen?.(s, els[i]!) : (sel = i))}
     >
-      <span class={['mat', ['m-row-gold', 'm-row-mist', 'm-wide-iris', 'm-row-gold'][i % 4]]}></span><span class="n">
-        {s.name}{#if s.fresh}<i>New</i>{/if}
+      <span class={['mat', ['m-row-gold', 'm-row-mist', 'm-wide-iris'][i % 3]]}></span><span class="n">
+        <span>{s.name}</span>{#if s.fresh}<i>New fee</i>{/if}
       </span><b class="num">{s.per100}</b>
     </button>{/each}
 </div>
@@ -107,7 +118,13 @@
     isolation: isolate;
   }
   .n {
+    display: flex;
+    align-items: center;
+    min-width: 0;
     font: 360 0.9375rem/30px var(--serif);
+  }
+  .n > span {
+    white-space: nowrap;
   }
   .n i {
     font: 600 11.5px/18px var(--sans);

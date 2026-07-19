@@ -402,21 +402,86 @@ pub fn stage_text(source: Input<'_>, target: &Path) -> ApiResult<Staged> {
 
 // ---- dialect ----
 
-fn records(text: &str, delimiter: u8, limit: usize) -> Vec<(i64, Vec<String>)> {
-    let mut reader = reader_builder(delimiter).from_reader(text.as_bytes());
-    let mut out = Vec::new();
-    for record in reader.records().take(limit) {
-        let Ok(record) = record else { break };
-        let line = record.position().map_or(1, |p| p.line() as i64);
-        out.push((line, record.iter().map(String::from).collect()));
-    }
-    out
+/// Feeds the CSV reader one kind of line ending: CRLF and lone CR become LF, and the last line
+/// always ends. The reader's own line counter lags on CRLF, which would shift every row number.
+struct OneNewline<R> {
+    inner: R,
+    after_cr: bool,
+    last: u8,
 }
 
-fn reader_builder(delimiter: u8) -> ::csv::ReaderBuilder {
-    let mut b = ::csv::ReaderBuilder::new();
-    b.has_headers(false).flexible(true).delimiter(delimiter);
-    b
+impl<R: BufRead> Read for OneNewline<R> {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if out.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            let input = self.inner.fill_buf()?;
+            if input.is_empty() {
+                if self.last == b'\n' {
+                    return Ok(0);
+                }
+                self.last = b'\n';
+                out[0] = b'\n';
+                return Ok(1);
+            }
+            let (mut read, mut written) = (0, 0);
+            while read < input.len() && written < out.len() {
+                let byte = input[read];
+                read += 1;
+                if byte == b'\n' && self.after_cr {
+                    self.after_cr = false;
+                    continue;
+                }
+                self.after_cr = byte == b'\r';
+                self.last = if self.after_cr { b'\n' } else { byte };
+                out[written] = self.last;
+                written += 1;
+            }
+            self.inner.consume(read);
+            if written > 0 {
+                return Ok(written);
+            }
+        }
+    }
+}
+
+/// Records with the line each one starts on in the original file.
+struct Records<R> {
+    reader: ::csv::Reader<OneNewline<R>>,
+    record: ::csv::ByteRecord,
+}
+
+impl<R: BufRead> Records<R> {
+    fn new(input: R, delimiter: u8) -> Self {
+        let mut b = ::csv::ReaderBuilder::new();
+        b.has_headers(false).flexible(true).delimiter(delimiter);
+        Self {
+            reader: b.from_reader(OneNewline { inner: input, after_cr: false, last: b'\n' }),
+            record: ::csv::ByteRecord::new(),
+        }
+    }
+
+    /// Read the next record into `self.record`. `None` at the end of the file.
+    fn advance(&mut self) -> Result<Option<i64>, ::csv::Error> {
+        if !self.reader.read_byte_record(&mut self.record)? {
+            return Ok(None);
+        }
+        // Every line has ended by now, so count back from where the reader stopped.
+        let inside = self.record.as_slice().iter().filter(|b| **b == b'\n').count() as i64;
+        Ok(Some(self.reader.position().line() as i64 - 1 - inside))
+    }
+}
+
+fn records(text: &str, delimiter: u8, limit: usize) -> Vec<(i64, Vec<String>)> {
+    let mut reader = Records::new(text.as_bytes(), delimiter);
+    let mut out = Vec::new();
+    while out.len() < limit {
+        let Ok(Some(line)) = reader.advance() else { break };
+        let cells = reader.record.iter().map(|c| String::from_utf8_lossy(c).into_owned()).collect();
+        out.push((line, cells));
+    }
+    out
 }
 
 fn sniff_delimiter(text: &str) -> u8 {
@@ -514,22 +579,19 @@ fn records_from(
     dialect: &Dialect,
     each: &mut dyn FnMut(RawRow) -> ApiResult<()>,
 ) -> ApiResult<()> {
-    let mut reader = reader_builder(dialect.delimiter).from_reader(BufReader::new(input));
-    let mut record = ::csv::ByteRecord::new();
+    let mut reader = Records::new(BufReader::new(input), dialect.delimiter);
     loop {
-        let more = reader
-            .read_byte_record(&mut record)
+        let next = reader
+            .advance()
             .map_err(|e| ApiError::invalid(format!("The file could not be read as CSV: {e}")))?;
-        if !more {
-            return Ok(());
-        }
+        let Some(row_number) = next else { return Ok(()) };
+        let record = &reader.record;
         // A runaway quote would otherwise gather the whole rest of the file into one record.
         if record.as_slice().len() > MAX_LINE {
             return Err(ApiError::invalid(
                 "A quoted value in this file never ends. Check for a stray quotation mark.",
             ));
         }
-        let row_number = record.position().map_or(1, |p| p.line() as i64);
         let cells =
             record.iter().map(|c| decode(c, &dialect.encoding).trim().to_string()).collect();
         each(RawRow { row_number, cells })?;
@@ -556,13 +618,11 @@ pub fn columns(path: &Path, dialect: &Dialect) -> ApiResult<Vec<String>> {
     let mut header = Vec::new();
     let mut width = 0;
     let mut seen = 0;
-    let mut reader =
-        reader_builder(dialect.delimiter).from_reader(BufReader::new(File::open(path)?));
-    for record in reader.byte_records() {
-        let Ok(record) = record else { break };
-        let line = record.position().map_or(1, |p| p.line());
+    let mut reader = Records::new(BufReader::new(File::open(path)?), dialect.delimiter);
+    while let Ok(Some(line)) = reader.advance() {
+        let record = &reader.record;
         width = width.max(record.len());
-        if line == u64::from(dialect.header_row) {
+        if line == i64::from(dialect.header_row) {
             header =
                 record.iter().map(|c| decode(c, &dialect.encoding).trim().to_string()).collect();
             break;
@@ -589,6 +649,21 @@ mod tests {
 
     fn redact(s: &str) -> String {
         redact_text(s)
+    }
+
+    #[test]
+    fn row_numbers_are_file_lines_for_every_line_ending() {
+        let text = "Title\n\nDate,Note\n1,plain\n2,\"two\nlines\"\n\n3,last";
+        let want = vec![(1, 1), (3, 2), (4, 2), (5, 2), (8, 2)];
+        for (ending, end) in [("\n", ""), ("\r\n", "\r\n"), ("\r", ""), ("\r\n", "")] {
+            let text = text.replace('\n', ending) + end;
+            let rows = records(&text, b',', 99);
+            let got: Vec<_> = rows.iter().map(|(n, cells)| (*n, cells.len())).collect();
+            assert_eq!(got, want, "{ending:?} {end:?}");
+            assert_eq!(rows[3].1[1], "two\nlines");
+            assert_eq!(rows[4].1, ["3", "last"]);
+        }
+        assert!(records("", b',', 9).is_empty());
     }
 
     #[test]

@@ -801,9 +801,13 @@ fn sales_items(
     let mut any = false;
     for (processor_id, processor, lag) in processors {
         let (first, last): (Option<String>, Option<String>) = conn.query_row(
-            "SELECT min(occurred_date), max(occurred_date) FROM processor_balance_entries
-             WHERE business_id = ?1 AND processor_id = ?2 AND entry_type = 'charge'
-               AND occurred_date <= ?3",
+            // Two lookups, so each end is read from the index without visiting the history.
+            "SELECT (SELECT min(occurred_date) FROM processor_balance_entries
+                     WHERE business_id = ?1 AND processor_id = ?2 AND entry_type = 'charge'
+                       AND occurred_date <= ?3),
+                    (SELECT max(occurred_date) FROM processor_balance_entries
+                     WHERE business_id = ?1 AND processor_id = ?2 AND entry_type = 'charge'
+                       AND occurred_date <= ?3)",
             params![biz.id, processor_id, iso(biz.as_of)],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;

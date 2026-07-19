@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import type { Layer } from './layers.svelte';
-  import { closeLayer, dropLayer } from './layers.svelte';
+  import { closeLayer, dropLayer, layers } from './layers.svelte';
   import { reduced } from '../design/motion';
   import Orb from '../ui/Orb.svelte';
   let { layer, depth = 0 }: { layer: Layer; depth?: number } = $props();
@@ -130,7 +130,14 @@
     e.stopPropagation();
     closeLayer(layer.id);
   };
+  // A button that removes itself (or an expired notice) drops focus to the page; Escape still folds the top sheet.
+  const orphaned = (e: KeyboardEvent) => {
+    if (document.activeElement !== document.body) return;
+    if ([...layers.list].reverse().find((l) => !l.closing)?.id === layer.id) escape(e);
+  };
 </script>
+
+<svelte:window onkeydown={orphaned} />
 
 <div class="host" bind:this={host} style:--d={depth}>
   <button class="veil" tabindex="-1" aria-label="Close" onclick={() => closeLayer(layer.id)}></button>

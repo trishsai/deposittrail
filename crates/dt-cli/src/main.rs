@@ -2,6 +2,8 @@
 //!
 //! Owner: architect (skeleton); packages extend their commands.
 
+mod bench;
+
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -15,8 +17,9 @@ const USAGE: &str = "usage:
   dt-cli import <data-dir> <business-id> <file>...  import files with suggested mappings
   dt-cli report <data-dir> <business-id>          print the home-screen data as JSON
   dt-cli call   <data-dir> <op> [json-args]       run any operation
-  dt-cli bench  <data-dir> [business-id]          time operations
-For peak memory run under `/usr/bin/time -l` (macOS).";
+  dt-cli bench  <data-dir> [business-id]          time operations, JSON output
+  dt-cli bench-synthetic <work-dir> [rows]...     seed and time 10000, 100000 and 500000
+                                                  bank rows, with peak memory";
 
 fn open(dir: &str) -> ApiResult<Ctx> {
     Ctx::open(dir.as_ref())
@@ -56,8 +59,17 @@ fn run(args: &[&str]) -> Result<bool, Box<dyn std::error::Error>> {
         }
         ["call", dir, op] => print(&dispatch(&open(dir)?, op, Value::Null)?),
         ["call", dir, op, json] => print(&dispatch(&open(dir)?, op, serde_json::from_str(json)?)?),
-        ["bench", dir] => bench(dir, None)?,
-        ["bench", dir, business] => bench(dir, Some(business.parse()?))?,
+        ["bench", dir] => print(&bench::run(dir.as_ref(), None)?),
+        ["bench", dir, business] => {
+            print(&bench::run(dir.as_ref(), Some(business.parse()?))?);
+        }
+        ["bench-synthetic", work, sizes @ ..] => {
+            let mut sizes: Vec<i64> = sizes.iter().map(|s| s.parse()).collect::<Result<_, _>>()?;
+            if sizes.is_empty() {
+                sizes = vec![10_000, 100_000, 500_000];
+            }
+            print(&bench::synthetic(work.as_ref(), &sizes)?);
+        }
         _ => return Ok(false),
     }
     Ok(true)
@@ -66,24 +78,6 @@ fn run(args: &[&str]) -> Result<bool, Box<dyn std::error::Error>> {
 fn sample(out: &str, seed: u32) -> Result<(), dt_sample::SampleError> {
     let manifest = dt_sample::generate(seed, out.as_ref())?;
     println!("wrote {} files to {out}", manifest.files.len());
-    Ok(())
-}
-
-fn bench(dir: &str, business: Option<i64>) -> ApiResult<()> {
-    let started = Instant::now();
-    let ctx = open(dir)?;
-    println!("open and migrate: {:?}", started.elapsed());
-    let mut ops = vec![("business_list", Value::Null)];
-    if let Some(id) = business {
-        let args = json!({ "business_id": id });
-        ops.extend([("dashboard_get", args.clone()), ("transactions_list", args)]);
-    }
-    for (op, args) in ops {
-        let started = Instant::now();
-        let outcome = dispatch(&ctx, op, args);
-        let note = outcome.err().map(|e| format!(" ({e})")).unwrap_or_default();
-        println!("{op}: {:?}{note}", started.elapsed());
-    }
     Ok(())
 }
 

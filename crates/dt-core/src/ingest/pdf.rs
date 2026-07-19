@@ -1348,12 +1348,13 @@ pub(crate) fn commit(
 // ---- ops ----
 
 struct FileRow {
-    path: std::path::PathBuf,
+    /// `None` once the stored copy is gone; the values read from it are still there.
+    path: Option<std::path::PathBuf>,
     pages: u32,
 }
 
 fn pdf_file(ctx: &Ctx, business: i64, file: i64) -> ApiResult<FileRow> {
-    let (stored, pages): (String, u32) = ctx.db.read(|c| {
+    let (stored, pages): (Option<String>, u32) = ctx.db.read(|c| {
         c.query_row(
             "SELECT stored_path, coalesce(page_count, 1) FROM source_files WHERE business_id = ?1 AND id = ?2 AND media_type = 'application/pdf'",
             params![business, file],
@@ -1362,7 +1363,7 @@ fn pdf_file(ctx: &Ctx, business: i64, file: i64) -> ApiResult<FileRow> {
         .optional()?
         .ok_or_else(|| ApiError::not_found("that document"))
     })?;
-    Ok(FileRow { path: ctx.data_dir.join(stored), pages })
+    Ok(FileRow { path: stored.map(|s| ctx.data_dir.join(s)), pages })
 }
 
 /// Op `pdf_page`. Rasterise one page to pages/<file>/<n>.png and return its size.
@@ -1371,8 +1372,13 @@ pub fn page(ctx: &Ctx, req: PdfPageReq) -> ApiResult<PdfPage> {
     if req.page == 0 || req.page > file.pages {
         return Err(ApiError::invalid(format!("the document has {} pages", file.pages)));
     }
+    let Some(path) = file.path else {
+        return Err(ApiError::Unavailable(
+            "The original document is no longer stored. Import it again to see its pages.".into(),
+        ));
+    };
     let relative = format!("pages/{}/{}.png", req.file_id, req.page);
-    let image = raster::render(&file.path, req.page)?;
+    let image = raster::render(&path, req.page)?;
     let target = ctx.data_dir.join(&relative);
     if let Some(dir) = target.parent() {
         std::fs::create_dir_all(dir)?;
