@@ -101,17 +101,22 @@
 </div>
 <div class="col" style:top="{shelfTop + 60}px" style:left="{listLeft}px">
   <div class="tools">
-    <label class="field grow">
-      <span class="vh">Search routes</span><input type="search" placeholder="Search routes" bind:value={search} />
+    <label class="tool grow">
+      <span class="vh">Search routes</span><input
+        class="field"
+        type="search"
+        placeholder="Search routes"
+        bind:value={search}
+      />
     </label>
-    <label class="field">
-      <span class="vh">Processor</span><select bind:value={processor}>
+    <label class="tool">
+      <span class="vh">Processor</span><select class="field" bind:value={processor}>
         <option value="">All sources</option>
         {#each app.detail?.processors ?? [] as p (p.id)}<option value={String(p.id)}>{p.name}</option>{/each}
       </select>
     </label>
-    <label class="field">
-      <span class="vh">Period</span><select bind:value={period}>
+    <label class="tool">
+      <span class="vh">Period</span><select class="field" bind:value={period}>
         <option value="">All time</option>
         <option value="month">This month</option>
         <option value="last30">Last 30 days</option>
@@ -187,40 +192,17 @@
     gap: 6px;
     min-width: 0;
   }
-  .field {
+  .tool {
     flex: none;
     display: flex;
     min-width: 0;
   }
-  .field:not(.grow) {
+  .tool:not(.grow) {
     flex: 0 1 auto;
     max-width: 170px;
   }
   .grow {
     flex: 1 1 110px;
-  }
-  input,
-  select {
-    height: 34px;
-    width: 100%;
-    border: 0;
-    border-radius: 99px;
-    background: var(--pearl);
-    color: var(--on-pearl);
-    padding: 0 14px;
-    font-size: var(--t-label);
-    box-shadow: inset 0 0 0 1px var(--line);
-    user-select: text;
-    -webkit-user-select: text;
-  }
-  select {
-    appearance: none;
-    -webkit-appearance: none;
-    padding-right: 26px;
-    background:
-      linear-gradient(45deg, transparent 50%, var(--ink-3) 50%) right 15px center / 5px 5px no-repeat,
-      linear-gradient(-45deg, transparent 50%, var(--ink-3) 50%) right 10px center / 5px 5px no-repeat,
-      var(--pearl);
   }
   .body {
     min-height: 0;

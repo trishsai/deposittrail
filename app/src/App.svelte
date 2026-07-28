@@ -5,6 +5,9 @@
   import { layers } from './lib/stage/layers.svelte';
   import { current, goto, nav, warm } from './lib/stage/navigate.svelte';
   import { app, boot } from './lib/state/app.svelte';
+  import { isTauri } from './lib/api/client';
+  import Tour from './lib/tour/Tour.svelte';
+  import WindowControls from './lib/ui/WindowControls.svelte';
   import Rail from './lib/ui/Rail.svelte';
   import Toast from './lib/ui/Toast.svelte';
   import DropTarget from './lib/files/DropTarget.svelte';
@@ -12,14 +15,24 @@
 
   const receded = $derived(layers.list.some((l) => !l.closing));
   const Section = $derived(current.view);
+  // macOS draws its traffic lights inside our strip; Windows gets the app's own controls there.
+  const windows = isTauri && navigator.userAgent.includes('Windows');
+  const mac = isTauri && navigator.userAgent.includes('Mac');
   void boot();
   $effect(() => {
     if (app.phase === 'ready' && !nav.id) void goto('home');
   });
 </script>
 
-<div class="win" style:--cat={stage.tint ?? 'transparent'}>
+<div
+  class="win"
+  style:--cat={stage.tint ?? 'transparent'}
+  style:--strip-left={mac ? '92px' : undefined}
+  style:--strip-right={windows ? '150px' : undefined}
+>
   <div class="drag" data-tauri-drag-region></div>
+  {#if windows}<WindowControls />{/if}
+  {#if app.phase === 'ready'}<Tour />{/if}
   <div class="frame">
     {#if app.phase === 'ready'}
       <div class={['deck', receded && 'back']} inert={layers.list.length > 0}>
@@ -97,9 +110,9 @@
       scrollbar-width: none;
     }
   }
-  @container room (min-width:1090.1px) and (max-height:745px) {
+  @container room (min-width:1090.1px) and (max-height:700px) {
     .main {
-      grid-template-rows: 745px;
+      grid-template-rows: 700px;
       overflow-y: auto;
       border-radius: 52px;
       scrollbar-width: none;

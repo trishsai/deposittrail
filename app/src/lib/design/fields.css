@@ -1,0 +1,89 @@
+/* Every text field, number field and select. Two shapes only:
+   a control on its own (.field), or a label that wraps one (label.field, or any label in .fields). */
+:is(input, select, textarea).field,
+label.field > :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea),
+.fields label > :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+  height: 40px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-field);
+  background-color: var(--pearl);
+  color: var(--on-pearl);
+  font-size: var(--t-body);
+  box-shadow: inset 0 0 0 1px var(--line);
+  user-select: text;
+  -webkit-user-select: text;
+}
+:is(input, select).field {
+  height: 36px;
+  font-size: var(--t-label);
+}
+textarea.field,
+label.field > textarea {
+  height: auto;
+  padding: 12px 14px;
+  line-height: 1.45;
+  resize: none;
+}
+/* Drawn by us: the native select ignores the field's shape in WebKit. */
+select.field,
+label.field > select,
+.fields label > select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  text-overflow: ellipsis;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%),
+    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
+  background-position:
+    right 18px center,
+    right 13px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+:is(input, textarea).field::placeholder,
+label.field > :is(input, textarea)::placeholder,
+.fields label > input::placeholder {
+  color: var(--ink-3);
+}
+
+label.field,
+.fields label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--t-label);
+  color: var(--ink-2);
+}
+.fields {
+  display: grid;
+  gap: 12px;
+}
+.fields .hint {
+  font-size: var(--t-micro);
+  color: var(--ink-3);
+}
+.fields .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A checkbox with its sentence. */
+.tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--t-body);
+}
+.tick input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--graphite);
+  flex: none;
+}

@@ -18,7 +18,7 @@
   import Pill from '../../lib/ui/Pill.svelte';
   import SatinRow from '../../lib/ui/SatinRow.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
-  import VirtualList from '../../lib/ui/VirtualList.svelte';
+  import VirtualRows from '../../lib/ui/VirtualRows.svelte';
   import CategorySheet from './CategorySheet.svelte';
   import DuplicateSheet from './DuplicateSheet.svelte';
   import PriceSheet from './PriceSheet.svelte';
@@ -203,7 +203,7 @@
                   : 'No bills here.'}
             </p>
           {:else}
-            <VirtualList items={listed} rowH={60} label="Bills" key={(b) => b.ref.id}>
+            <VirtualRows items={listed} rowH={60} label="Bills" key={(b) => b.ref.id}>
               {#snippet row(b)}
                 {const st = $derived(billState(b))}
                 <button
@@ -224,7 +224,7 @@
                   <span class="a num">{money(b.amount)}</span>
                 </button>
               {/snippet}
-            </VirtualList>
+            </VirtualRows>
           {/if}
         </div>
       </Panel>

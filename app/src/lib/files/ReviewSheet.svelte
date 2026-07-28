@@ -2,7 +2,6 @@
   // Every row of one imported file: the original text beside what was read, or why it was not.
   // A row that did not get in can be corrected into a new file, which goes through the same
   // guided import. The original file is never altered.
-  import './forms.css';
   import { untrack } from 'svelte';
   import { call } from '../api/client';
   import type { EvidenceRow, ImportDetail, ImportRow, RowOutcome } from '../api/types';
@@ -179,7 +178,7 @@
     <div class="tools">
       <Segmented size="s" label="Show rows by outcome" {options} bind:value={filter} />
       <input
-        class="input"
+        class="field"
         type="search"
         placeholder="Search the original text"
         aria-label="Search rows"
@@ -245,7 +244,7 @@
             <dt>{f.field}</dt>
             <dd>
               {#if draft}<input
-                  class="input"
+                  class="field"
                   aria-label={f.field}
                   bind:value={fixes[selected.source.source_row_id]![i]}
                 />

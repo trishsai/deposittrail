@@ -3,7 +3,7 @@
   import { call } from '../../lib/api/client';
   import type { BillSummary, CanPay } from '../../lib/api/types';
   import { openLayer } from '../../lib/stage/layers.svelte';
-  import { addDays, day, money, typedAmount } from '../../lib/format';
+  import { addDays, day, money, parseAmount } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem } from '../../lib/state/toast.svelte';
@@ -28,7 +28,7 @@
   let answer = $state.raw<CanPay | null>(null),
     busy = $state(false);
   const chosen = $derived(unpaid.find((b) => b.ref.id === bill));
-  const minor = $derived(typedAmount(text, currency));
+  const minor = $derived(parseAmount(text, currency));
   const when = $derived(date || addDays(asOf, 7));
   // An answer only stands for the question that was asked.
   $effect(() => {

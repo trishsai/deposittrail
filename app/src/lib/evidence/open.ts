@@ -1,6 +1,8 @@
 import type { Component } from 'svelte';
 import type { Drill, RecordRef, RefKind } from '../api/types';
+import { ApiError, call } from '../api/client';
 import { openLayer } from '../stage/layers.svelte';
+import { app } from '../state/app.svelte';
 import { problem } from '../state/toast.svelte';
 
 /** Which sheet shows which record. Each workspace adds its own lines here; anything not listed
@@ -23,9 +25,18 @@ const sheets: Partial<Record<RefKind, () => Promise<{ default: Component<any> }>
   recurring_series: () => import('../../sections/subscriptions/SeriesSheet.svelte'),
 };
 
+/** A bank line that took money out has no money trail; it opens as its own row. */
+async function traceable(ref: RecordRef) {
+  if (ref.kind !== 'bank_transaction' || !app.business) return true;
+  return call('route_get', { business_id: app.business.id, ref }).then(
+    () => true,
+    (e) => !(e instanceof ApiError && e.code === 'invalid_args'),
+  );
+}
+
 /** Open a record from the element that represents it. */
 export async function openRef(from: HTMLElement | null, ref: RecordRef, label: string) {
-  const load = sheets[ref.kind];
+  const load = (await traceable(ref)) ? sheets[ref.kind] : undefined;
   if (!load) return openDrill(from, { op: 'rows_query', args: { query: { set: 'records', refs: [ref] } } }, label);
   try {
     openLayer(from, (await load()).default, { ref }, label);

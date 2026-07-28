@@ -3,7 +3,7 @@
   import { call } from '../../lib/api/client';
   import type { Assumption } from '../../lib/api/types';
   import { openDrill } from '../../lib/evidence/open';
-  import { addDays, money, typedAmount } from '../../lib/format';
+  import { addDays, money, parseAmount } from '../../lib/format';
   import { app, changed } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
@@ -49,7 +49,7 @@
     }
   }
   function setAmount(a: Assumption, text: string) {
-    const minor = typedAmount(text, currency);
+    const minor = parseAmount(text, currency);
     if (minor == null) return say('Enter an amount such as 450 or 450.00.', { tone: 'problem' });
     const negative = (a.amount?.minor ?? 0) < 0;
     void save({ ...plain(a), amount: { minor: negative ? -minor : minor, currency } }, 'Assumption updated.');
@@ -61,7 +61,7 @@
     flow = $state('out'),
     cadence = $state('once');
   const asOf = app.business!.as_of_date ?? new Date().toISOString().slice(0, 10);
-  const minor = $derived(typedAmount(amount, currency));
+  const minor = $derived(parseAmount(amount, currency));
   async function add(e: SubmitEvent) {
     e.preventDefault();
     await save(

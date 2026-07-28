@@ -1,6 +1,11 @@
+<script lang="ts" module>
+  // The last overview, so coming back shows it at once while the fresh one is worked out.
+  let seen: import('../../lib/api/types').Dashboard | null = null;
+</script>
+
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import type { CashBucket, CategorySpend, PriorityItem, RouteStage, SparkPoint } from '../../lib/api/types';
+  import type { CashBucket, CategorySpend, PriorityItem, RecordRef, RouteStage, SparkPoint } from '../../lib/api/types';
   import { catColor } from '../../lib/design/category';
   import { openDrill, openRef, surface } from '../../lib/evidence/open';
   import { axis, day, figure, money, monthName, percent, plural, span, stamp } from '../../lib/format';
@@ -19,21 +24,54 @@
   import RouteLine from '../../lib/ui/RouteLine.svelte';
   import SatinRow from '../../lib/ui/SatinRow.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
+  import { openBrief } from '../../lib/brief/open';
+  import { fitLines } from '../../lib/ui/fit';
+  import { routeName } from '../../lib/ui/route';
+  import { rowWords } from './words';
+  import Empty from './Empty.svelte';
 
   const q = query('dashboard_get', () => (app.business ? { business_id: app.business.id } : null));
-  const d = $derived(q.data);
+  const empty = $derived(!!app.detail && !Object.values(app.detail.data).some(Boolean));
+  const d = $derived(q.data ?? (seen?.business_id === app.business?.id ? seen : null));
+  $effect(() => {
+    if (q.data) seen = q.data;
+  });
 
   // Money route: the focal object. Opens on the first link that does not hold.
   let at = $state(0),
     focus = $state(0);
-  const routes = $derived(d?.money_route.state === 'ok' ? d.money_route.data.candidates : []);
+  // The first route shown is the one the headline is about.
+  const about = $derived.by(() => {
+    const q = d?.headline.drill.args as { query?: { refs?: RecordRef[] } } | undefined;
+    return q?.query?.refs ?? [];
+  });
+  const listed = $derived(d?.money_route.state === 'ok' ? d.money_route.data.candidates : []);
+  const same = (a: RecordRef, b: RecordRef) => a.kind === b.kind && a.id === b.id;
+  const named = $derived.by(() => {
+    if (d?.headline.reason_codes[0] === 'unexplained_deposits')
+      return listed.find((r) => r.state === 'uncertain' || r.state === 'partial');
+    return listed.find((r) => about.some((a) => same(a, r.ref)));
+  });
+  // A headline older than the six newest routes still gets its own.
+  const older = query('route_get', () =>
+    app.business && !named && about[0] && d?.headline.reason_codes[0] === 'missing_payout'
+      ? { business_id: app.business.id, ref: about[0] }
+      : null,
+  );
+  const routes = $derived.by(() => {
+    const first = named ?? (about[0] && older.data && same(older.data.ref, about[0]) ? older.data.route : undefined);
+    return first ? [first, ...listed.filter((r) => !same(r.ref, first.ref))] : listed;
+  });
+  let sayH = $state(160),
+    ctlH = $state(130);
+  const clear = $derived(Math.max(82 + sayH, 80 + ctlH) + 16);
   const route = $derived(routes[at] ?? routes[0]);
+  const title = $derived(route ? routeName(route.title) : '');
   $effect(() => {
     if (route) focus = Math.max(0, route.links.findIndex((l) => l.state !== 'matched') + 1 || route.stages.length - 1);
   });
   const follow = (from: HTMLElement, s?: RouteStage) => {
-    if (route)
-      void openRef(from, s?.ref && s.stage !== 'sale' && s.stage !== 'processor' ? s.ref : route.ref, route.title);
+    if (route) void openRef(from, s?.ref && s.stage !== 'sale' && s.stage !== 'processor' ? s.ref : route.ref, title);
   };
 
   // One category at a time tints the workspace.
@@ -109,7 +147,9 @@
   });
 </script>
 
-{#if d}
+{#if empty}
+  <Empty />
+{:else if d}
   {#if route}
     <div class="focal" style:height="{stage.shelfY}px" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
       {#if stage.w}{#key route.ref.id}<RouteFan
@@ -118,6 +158,7 @@
             bind:focus
             width={stage.w}
             height={stage.shelfY}
+            {clear}
             onopen={(s, el) => follow(el, s)}
           />{/key}{/if}
     </div>
@@ -132,13 +173,11 @@
         height={stage.shelfY}
       />{/if}
     <header class="top">
-      <Button size="s" onclick={(e) => openDrill(surface(e), { op: 'brief_get', args: {} }, 'Morning brief')}>
-        Morning brief
-      </Button>
+      <Button size="s" onclick={(e) => openBrief(surface(e))}>Morning brief</Button>
       <Button size="s" onclick={() => goto('records')}>Import records</Button>
     </header>
-    <div class="say">
-      <h1>{d.headline.text}</h1>
+    <div class="say" bind:offsetHeight={sayH}>
+      <h1 {@attach fitLines(d.headline.text)}>{d.headline.text}</h1>
       <p>
         {d.freshness.bank_through
           ? `Bank records through ${day(d.freshness.bank_through, d.as_of)}`
@@ -148,20 +187,28 @@
       </p>
     </div>
 
-    <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
-      {#if route}
-        <div class="ctl-h">
-          <b>{route.title}</b><span class="num">{Math.min(at, routes.length - 1) + 1} of {routes.length}</span>
-        </div>
-        <div class="ctl-b">
-          <Button size="s" tone="dark" onclick={(e) => follow(surface(e, '.panel'))}>Follow the money</Button>
-          <Button size="s" disabled={routes.length < 2} onclick={() => (at = (at + 1) % routes.length)}>Next</Button>
-        </div>
-      {:else if d.money_route.state === 'not_available'}<Missing
-          reason={d.money_route.reason}
-          needs={d.money_route.needs}
-        />{/if}
-    </Panel>
+    <div class="ctlbox" bind:offsetHeight={ctlH}>
+      <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+        {#if route}
+          <div class="ctl-h">
+            <b title={route.title}>{title}</b>
+            <span class="num">{Math.min(at, routes.length - 1) + 1} of {routes.length}</span>
+          </div>
+          <p class="ctl-s num">
+            {money(route.amount)}{route.state === 'missing' || route.state === 'in_transit'
+              ? ' expected '
+              : ' on '}{day(route.date, d.as_of)}
+          </p>
+          <div class="ctl-b">
+            <Button size="s" tone="dark" onclick={(e) => follow(surface(e, '.panel'))}>Follow the money</Button>
+            <Button size="s" disabled={routes.length < 2} onclick={() => (at = (at + 1) % routes.length)}>Next</Button>
+          </div>
+        {:else if d.money_route.state === 'not_available'}<Missing
+            reason={d.money_route.reason}
+            needs={d.money_route.needs}
+          />{/if}
+      </Panel>
+    </div>
 
     {#if route}
       {const sold = $derived(route.stages[0])}{const landed = $derived(route.stages.at(-1))}
@@ -216,7 +263,7 @@
         </button>{:else}<div class="metric"><span class="ml">Due soon</span><Missing compact reason="" /></div>{/if}
     </div>
 
-    <div class="lower" style:left="{stage.nestW + 18}px" style:top="{stage.shelfY + 112}px">
+    <div class="lower" style:left="{stage.nestW + 18}px" style:top="{stage.shelfY + (stage.h < 760 ? 100 : 112)}px">
       <Panel class="score" r={38}>
         {#if d.explained_gauge.state === 'ok'}
           {const g = $derived(d.explained_gauge.data)}
@@ -369,10 +416,11 @@
         <button onclick={() => goto('in', { queue: true })}>{plural(d.priority_items.length, 'item')}</button>
       </div>
       <div class="rows">
-        {#each d.priority_items.slice(0, 3) as p (p.ref.kind + p.ref.id)}<SatinRow
+        {#each d.priority_items.slice(0, 3) as p (p.ref.kind + p.ref.id)}{const w = $derived(rowWords(p))}<SatinRow
             tone={tone(p)}
             icon={icons[p.kind] ?? 'gap'}
-            title={p.title}
+            title={w.title}
+            sub={w.sub}
             figures={p.figures.map((f) => ({ label: f.label, value: figure(f.value) }))}
             label="{p.title}. {p.reason}"
             onopen={(el) => openRef(el, p.ref, p.title)}
@@ -404,10 +452,9 @@
     position: absolute;
     left: 32px;
     top: 82px;
-    width: min(60%, 430px);
+    width: min(500px, calc(100% - 340px));
   }
   h1 {
-    font-size: var(--t-display);
     font-weight: 600;
     letter-spacing: -0.036em;
     word-spacing: 0.05em;
@@ -420,12 +467,14 @@
     font-size: 0.9375rem;
     line-height: 1.35;
   }
-  .content :global(.ctl) {
+  .ctlbox {
     position: absolute;
     right: 22px;
     top: 80px;
     width: 264px;
-    padding: 19px 18px 18px;
+  }
+  .ctlbox :global(.ctl) {
+    padding: 17px 18px 16px;
   }
   .ctl-h {
     display: flex;
@@ -433,13 +482,29 @@
     align-items: baseline;
   }
   .ctl-h b {
+    min-width: 0;
     font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
-  .ctl-h span {
+  .ctl-h span,
+  .ctl-s {
     color: var(--ink-3);
     font-size: var(--t-label);
+  }
+  .ctl-h span {
+    flex: none;
+    margin-left: 10px;
+    white-space: nowrap;
+  }
+  .ctl-s {
+    margin-top: 2px;
   }
   .ctl-b {
     display: flex;
@@ -455,6 +520,10 @@
   }
   .flank {
     position: absolute;
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font: 400 0.9375rem/1.32 var(--serif);
     font-weight: 360;
     color: var(--ink);
@@ -482,7 +551,7 @@
   .metric {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-items: end;
     gap: 2px 8px;
@@ -641,8 +710,8 @@
     background: color-mix(in srgb, var(--pearl) 60%, transparent);
   }
   .chips button {
-    width: 23px;
-    height: 23px;
+    width: 24px;
+    height: 24px;
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -667,14 +736,14 @@
     position: absolute;
     right: 16px;
     bottom: 14px;
-    width: 96px;
-    height: 112px;
+    width: 104px;
+    height: 128px;
     pointer-events: none;
   }
   .sw {
     position: absolute;
-    width: 78px;
-    height: 106px;
+    width: 80px;
+    height: 100px;
     border-radius: 12px;
     color: #1b1b1c;
     padding: 8px 9px;
@@ -693,14 +762,22 @@
     font: 600 0.8125rem/1 var(--sans);
     letter-spacing: -0.03em;
   }
+  .sw span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .sw.a {
-    right: 16px;
+    right: 18px;
+    bottom: 0;
     transform: rotate(-7deg);
   }
   .sw.b {
-    right: -2px;
-    top: 5px;
-    transform: rotate(13deg);
+    right: -4px;
+    top: 0;
+    transform: rotate(8deg);
+    text-align: right;
   }
   .cbox {
     position: relative;
@@ -787,6 +864,7 @@
     font-size: 1.1875rem;
   }
   .rows {
+    container-type: inline-size;
     display: grid;
     gap: 5px;
     grid-auto-rows: 78px;
@@ -810,6 +888,25 @@
   .tint.lit {
     opacity: 1;
   }
+  /* A short window shrinks the two swatch cards before they can reach the sentence above them. */
+  @media (max-height: 860px) {
+    .swatches {
+      transform: scale(0.76);
+      transform-origin: 100% 100%;
+    }
+    .gw {
+      width: min(100%, 188px);
+    }
+    .lower :global(.score) {
+      padding: 15px 18px 12px;
+    }
+    .metrics {
+      height: 100px;
+    }
+    .nest :global(.spend) {
+      padding: 16px 18px;
+    }
+  }
   @container room (max-width:1090px) {
     .aside {
       grid-template: 'a b' auto 'a c' auto / 1fr 1fr;
@@ -830,21 +927,24 @@
     .metric :global(svg) {
       display: none;
     }
-    .content :global(.ctl) {
+    .ctlbox {
       width: 226px;
     }
     .say {
-      width: calc(100% - 290px);
-    }
-    h1 {
-      font-size: 2.5rem;
+      width: calc(100% - 300px);
     }
   }
   .metric small {
+    justify-self: end;
+    max-width: 11ch;
+    text-align: right;
+    line-height: 1.2;
     color: var(--ink-3);
     font-size: var(--t-micro);
     align-self: center;
-    white-space: nowrap;
+  }
+  .metric :global(svg) {
+    justify-self: end;
   }
   .clear {
     color: var(--ink-2);

@@ -2,14 +2,14 @@ import type { RouteLink, RouteStage, StageKind } from '../api/types';
 import { money } from '../format';
 
 /** Shared geometry for the money route: cards overlap while a link holds and part where it does not. */
-const LAP = 0.67,
-  APART = 1.13;
+export const LAP = 0.67;
+const APART = 1.13;
 export const broken = (l: RouteLink | undefined) => !!l && l.state !== 'matched' && l.state !== 'in_transit';
 const step = (l: RouteLink | undefined) => (broken(l) ? APART : LAP);
 const units = (links: RouteLink[]) => 1 + links.reduce((n, l) => n + step(l), 0);
 
 export const cardWidth = (links: RouteLink[], width: number) =>
-  Math.max(120, Math.min(204, (width - 210) / units(links)));
+  Math.max(132, Math.min(204, (width - 210) / units(links)));
 
 /** Card centres, measured from the middle of the fan. */
 export function centres(count: number, links: RouteLink[], cw: number): number[] {
@@ -34,3 +34,6 @@ export const stageLook: Record<StageKind, { mat: string; icon: string }> = {
   payout: { mat: 'm-tide', icon: 'payout' },
   bank: { mat: 'm-pearl', icon: 'bank' },
 };
+
+/** A route's name without the processor's own identifier, which belongs in the trail. */
+export const routeName = (title: string) => title.replace(/\s+(po_\w+|tr_\w+|[A-Z]{2,5}-[\w-]*\d{4,})$/, '');

@@ -1,0 +1,118 @@
+<script lang="ts">
+  // Back up everything with a passphrase, or look inside a backup before replacing anything.
+  import { call, isTauri, pickFiles, pickSavePath, revealFile } from '../../lib/api/client';
+  import type { BackupInfo, ExportResult } from '../../lib/api/types';
+  import { boot, changed } from '../../lib/state/app.svelte';
+  import { problem, say } from '../../lib/state/toast.svelte';
+  import { stamp } from '../../lib/format';
+  import Button from '../../lib/ui/Button.svelte';
+  import Frame from './Frame.svelte';
+  import { gigabytes } from './words';
+
+  let { close }: { close: () => void } = $props();
+  let pass = $state(''),
+    again = $state(''),
+    made = $state.raw<ExportResult | null>(null),
+    path = $state(''),
+    openPass = $state(''),
+    found = $state.raw<BackupInfo | null>(null),
+    busy = $state('');
+  const ready = $derived(pass.length >= 8 && pass === again);
+
+  async function create(e: SubmitEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    const name = `DepositTrail backup ${new Date().toISOString().slice(0, 10)}.dtbackup`;
+    const dest_path = await pickSavePath(name);
+    if (isTauri && !dest_path) return;
+    busy = 'create';
+    try {
+      made = await call('backup_create', { passphrase: pass, dest_path });
+      changed();
+      pass = again = '';
+      say('Backup written.');
+    } catch (err) {
+      problem(err);
+    }
+    busy = '';
+  }
+  async function choose() {
+    const [file] = await pickFiles(false);
+    if (file) path = file;
+  }
+  async function inspect(e: SubmitEvent) {
+    e.preventDefault();
+    busy = 'inspect';
+    try {
+      found = await call('backup_inspect', { path: path.trim(), passphrase: openPass });
+    } catch (err) {
+      found = null;
+      problem(err);
+    }
+    busy = '';
+  }
+  async function restore() {
+    busy = 'restore';
+    try {
+      const info = await call('backup_restore', { path: path.trim(), passphrase: openPass });
+      close();
+      await boot();
+      changed();
+      say(info.safety_copy ? `Restored. What was here before is saved at ${info.safety_copy}` : 'Restored.');
+    } catch (err) {
+      busy = '';
+      problem(err);
+    }
+  }
+</script>
+
+<Frame
+  title="Backup and restore"
+  note="A backup holds every business and the original files, locked with your passphrase."
+>
+  <form class="fields" onsubmit={create}>
+    <h2>Make a backup</h2>
+    <label>
+      Passphrase
+      <input type="password" bind:value={pass} autocomplete="new-password" />
+      <span class="hint">At least 8 characters. It cannot be recovered if you forget it.</span>
+    </label>
+    <label>Type it again<input type="password" bind:value={again} autocomplete="new-password" /></label>
+    <div class="actions">
+      <Button type="submit" tone="dark" busy={busy === 'create'} disabled={!ready}>Back up</Button>
+      {#if again && pass !== again}<span class="hint">The two do not match yet.</span>{/if}
+    </div>
+    {#if made}
+      <p class="plain path" role="status">{gigabytes(made.bytes)} written to {made.path}</p>
+      {#if isTauri}<div class="actions"><Button onclick={() => revealFile(made!.path)}>Show file</Button></div>{/if}
+    {/if}
+  </form>
+  <form class="fields" onsubmit={inspect}>
+    <h2>Restore from a backup</h2>
+    <label>Backup file<input bind:value={path} oninput={() => (found = null)} spellcheck="false" /></label>
+    {#if isTauri}<div class="actions"><Button size="s" onclick={choose}>Choose file</Button></div>{/if}
+    <label>Its passphrase<input type="password" bind:value={openPass} autocomplete="off" /></label>
+    <div class="actions">
+      <Button type="submit" busy={busy === 'inspect'} disabled={!path.trim() || !openPass}>Look inside</Button>
+    </div>
+    {#if found}
+      <p class="plain">
+        Made {stamp(found.created_at)}. Holds {found.businesses.join(', ') || 'no business'}.
+      </p>
+      <p class="plain">
+        Restoring replaces everything on this computer with this backup. A copy of what is here now is saved first.
+      </p>
+      <div class="actions">
+        <Button tone="dark" busy={busy === 'restore'} onclick={restore}>Replace with this backup</Button>
+      </div>
+    {/if}
+  </form>
+</Frame>
+
+<style>
+  .path {
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+</style>

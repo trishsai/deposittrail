@@ -2,7 +2,7 @@
   // What if: four kinds of change, each moving the path while it is dragged and each showing its effect.
   import { call } from '../../lib/api/client';
   import type { Adjustment, BillSummary, Category, CustomerSummary, Scenario, Money } from '../../lib/api/types';
-  import { addDays, day, money, typedAmount } from '../../lib/format';
+  import { addDays, day, money, parseAmount } from '../../lib/format';
   import { app, changed } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
@@ -49,7 +49,7 @@
     moved && picked?.due_on ? Math.round((Date.parse(moved.date) - Date.parse(picked.due_on)) / 864e5) : 0,
   );
 
-  const oneMinor = $derived(typedAmount(oneText, currency));
+  const oneMinor = $derived(parseAmount(oneText, currency));
   const oneKey = $derived(`one:${oneName.trim() || 'One-off'}:${oneDate || addDays(asOf, 7)}`);
   function oneOff(minor: number | null) {
     const label = oneName.trim() || 'One-off',

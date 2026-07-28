@@ -5,7 +5,7 @@
   import { axis } from '../../lib/format';
   import { reduced } from '../../lib/design/motion';
   import Segmented from '../../lib/ui/Segmented.svelte';
-  import VirtualList from '../../lib/ui/VirtualList.svelte';
+  import VirtualRows from '../../lib/ui/VirtualRows.svelte';
 
   let {
     base,
@@ -183,7 +183,7 @@
         <span>Day</span><span>In</span><span>Out</span><span>Expected</span><span>Without estimates</span>
       </div>
       <div class="rows">
-        <VirtualList items={shown.days} rowH={34} label="Balance by day" key={(d) => d.date}>
+        <VirtualRows items={shown.days} rowH={34} label="Balance by day" key={(d) => d.date}>
           {#snippet row(d)}
             <button class="tr num" onclick={(e) => onopen(d.date, e.currentTarget)}>
               <span>{day(d.date)}</span><span>{d.inflows.minor ? money(d.inflows) : ''}</span><span>
@@ -191,7 +191,7 @@
               </span><span>{money(d.expected)}</span><span class={{ neg: d.low.minor < 0 }}>{money(d.low)}</span>
             </button>
           {/snippet}
-        </VirtualList>
+        </VirtualRows>
       </div>
     </div>
   {/if}

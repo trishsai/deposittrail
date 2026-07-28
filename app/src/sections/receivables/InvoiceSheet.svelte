@@ -4,7 +4,7 @@
   import type { RecordRef } from '../../lib/api/types';
   import Sources from '../../lib/evidence/Sources.svelte';
   import { openRef } from '../../lib/evidence/open';
-  import { day, money, plural, typedAmount } from '../../lib/format';
+  import { day, money, plural, parseAmount } from '../../lib/format';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { app, changed } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
@@ -26,7 +26,7 @@
     note = $state('');
   async function record(e: SubmitEvent) {
     e.preventDefault();
-    const minor = text.trim() ? typedAmount(text, currency) : null;
+    const minor = text.trim() ? parseAmount(text, currency) : null;
     if (text.trim() && minor == null) return say('Enter an amount such as 450 or 450.00.', { tone: 'problem' });
     try {
       const p = await call('promise_record', {

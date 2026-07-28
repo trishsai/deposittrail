@@ -12,7 +12,7 @@
         "center": true,
         "transparent": false,
         "dragDropEnabled": true,
-        "decorations": true
+        "decorations": false
       }
     ]
   }

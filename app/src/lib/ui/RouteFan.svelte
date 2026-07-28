@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { RouteLink, RouteStage } from '../api/types';
-  import { day, money, unbroken } from '../format';
+  import { day, money } from '../format';
   import Icon from './Icon.svelte';
-  import { cardWidth, centres, stageLook } from './route';
+  import { broken, cardWidth, centres, LAP, stageLook } from './route';
   // The stages of one amount fan out over the shelf. An unresolved link pulls the fan apart
   // at that exact stage and names the difference in the opening it leaves.
   let {
@@ -11,6 +11,7 @@
     focus = $bindable(0),
     width,
     height,
+    clear = 206,
     onopen,
   }: {
     stages: RouteStage[];
@@ -18,12 +19,21 @@
     focus?: number;
     width: number;
     height: number;
+    /** Height from the top of the stage that text above the fan occupies. Cards stay below it. */
+    clear?: number;
     onopen?: (s: RouteStage, el: HTMLElement) => void;
   } = $props();
   const cw = $derived(cardWidth(links, width)),
-    vis = $derived(Math.min(cw * 1.08, height - 206)),
+    vis = $derived(Math.max(92, Math.min(cw * 1.08, height - clear))),
     xs = $derived(centres(stages.length, links, cw));
-  const drop = $derived([0, vis * 0.17, vis * 0.28, vis * 0.36]);
+  // Cards further from the front sit lower, but never so low that their name is lost under the shelf.
+  const drop = $derived.by(() => {
+    const room = Math.max(0, vis - 92);
+    return [0, Math.min(vis * 0.17, room * 0.4), Math.min(vis * 0.28, room * 0.7), Math.min(vis * 0.36, room)];
+  });
+  // How much of a card its neighbour toward the front leaves uncovered.
+  const strip = (i: number) =>
+    i === focus || broken(links[i < focus ? i : i - 1]) ? cw - (i === focus ? 58 : 32) : cw * LAP - 24;
   let els: HTMLElement[] = $state([]),
     entered = $state(false);
   $effect(() => {
@@ -46,7 +56,7 @@
 </script>
 
 <div
-  class={['fan', vis < 170 && 'tight']}
+  class={['fan', vis < 134 && 'short']}
   style:--cw="{cw}px"
   style:--vis="{vis}px"
   role="toolbar"
@@ -68,8 +78,8 @@
       onclick={() => click(i)}
     >
       <span class="mat {stageLook[s.stage].mat}"></span>
-      <span class="tx">
-        <span class="hd">{unbroken(s.title)} <em>{when(s)}</em></span>
+      <span class="face">
+        <span class="hd" style:width="{strip(i)}px"><span class="ti">{s.title}</span><em>{when(s)}</em></span>
         <span class="bd"><b class="num">{amount(s)}</b><small>{s.source_label}</small></span>
       </span>
       <span class="ic"><Icon name={stageLook[s.stage].icon} size={20} w={1.7} /></span>
@@ -107,42 +117,50 @@
       inset 1px 0 0 rgba(255, 255, 255, 0.45),
       inset -1px 0 0 rgba(255, 255, 255, 0.45);
   }
-  .tx {
+  .face {
     position: absolute;
-    left: 17px;
-    top: 15px;
+    left: 16px;
     right: 12px;
-    display: block;
+    top: 13px;
+    display: grid;
+    justify-items: start;
+    gap: 7px;
   }
-  /* The next card covers a third of this one, so its words stay in the part that shows. */
   .hd {
-    display: block;
-    max-width: calc(var(--cw) * 0.67 - 26px);
-    min-height: 1.2em;
-    padding-right: 4px;
-    font: 360 1rem/1.2 var(--serif);
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.3em;
+    font: 360 0.9375rem/1.2 var(--serif);
     letter-spacing: -0.005em;
-    text-wrap: balance;
+  }
+  .ti {
+    max-width: 100%;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .hd em {
-    display: inline-block;
     font-style: normal;
-    color: rgba(26, 26, 27, 0.5);
-  }
-  .front .hd {
-    max-width: calc(var(--cw) - 52px);
+    color: rgba(26, 26, 27, 0.62);
+    white-space: nowrap;
   }
   .ic {
     position: absolute;
     right: 15px;
-    top: 14px;
+    top: 13px;
     opacity: 0.86;
   }
+  .card:not(.front) .ic {
+    display: none;
+  }
   .bd {
-    display: block;
-    margin-top: 10px;
     opacity: 0;
     transition: opacity var(--d-move) ease;
+  }
+  .short .bd small {
+    display: none;
   }
   .front .bd {
     opacity: 1;
@@ -161,24 +179,23 @@
     color: rgba(26, 26, 27, 0.66);
     margin-top: 2px;
   }
-  .right .hd {
-    margin-left: auto;
+  .right .face {
+    justify-items: end;
     text-align: right;
-    width: max-content;
   }
-  /* A short stage has no room for the second line above the shelf. */
-  .tight .bd {
-    margin-top: 4px;
+  .right .hd {
+    justify-content: flex-end;
   }
-  .tight .bd b {
-    font-size: 1.125rem;
+  .front.right .face {
+    justify-items: start;
+    text-align: left;
+    right: 40px;
   }
-  .tight .bd small {
-    display: none;
+  .front.right .hd {
+    justify-content: flex-start;
   }
   .void .mat {
-    background: rgba(255, 255, 255, 0.28);
-    box-shadow: inset 0 0 0 1.5px rgba(70, 70, 86, 0);
+    background: color-mix(in srgb, var(--satin-base) 45%, #f6f6f8);
     outline: 1.5px dashed rgba(60, 60, 74, 0.42);
     outline-offset: -2px;
   }
@@ -186,7 +203,7 @@
     color: var(--ink);
   }
   :global([data-theme='dark']) .void .mat {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--satin-base) 85%, #000);
     outline-color: rgba(255, 255, 255, 0.35);
   }
   :global([data-theme='dark']) .void em,

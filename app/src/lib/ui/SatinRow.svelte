@@ -4,6 +4,7 @@
     tone = 'gold',
     icon,
     title,
+    sub,
     figures = [],
     label,
     onopen,
@@ -11,6 +12,8 @@
     tone?: 'gold' | 'mist' | 'graphite';
     icon: string;
     title: string;
+    /** A quiet second line. With it the title stays on one line. */
+    sub?: string;
     figures?: { label: string; value: string }[];
     label: string;
     onopen?: (el: HTMLElement) => void;
@@ -18,10 +21,17 @@
   let el: HTMLElement;
 </script>
 
-<button class="row {tone}" bind:this={el} onclick={() => onopen?.(el)} aria-label={label}>
+<button
+  class={['row', tone, figures.length > 1 && 'twofig']}
+  bind:this={el}
+  onclick={() => onopen?.(el)}
+  aria-label={label}
+>
   <span class="mat m-row-{tone}"></span>
   <span class="med m-metal"><Icon name={icon} size={20} w={1.8} /></span>
-  <span class="t">{title}</span>
+  {#if sub}<span class="two"><span class="t1">{title}</span><small>{sub}</small></span>{:else}<span class="t">
+      {title}
+    </span>{/if}
   <span class="fs">
     {#each figures as f}<span class="f"><small>{f.label}</small><b class="num">{f.value}</b></span>{/each}
   </span>
@@ -41,6 +51,10 @@
     border-radius: 99px;
     color: #1d1c19;
     transition: transform var(--d-press) ease-out;
+  }
+  /* In a narrow column the name matters more than the second figure. */
+  .row {
+    gap: 10px;
   }
   .row:active {
     transform: scale(0.985);
@@ -81,9 +95,29 @@
     overflow: hidden;
     text-wrap: balance;
   }
+  .two {
+    display: grid;
+    min-width: 0;
+  }
+  .two > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .t1 {
+    font-weight: 560;
+    font-size: 0.9375rem;
+    letter-spacing: -0.012em;
+    line-height: 1.25;
+  }
+  .two small {
+    font-size: var(--t-micro);
+    opacity: 0.74;
+    line-height: 1.35;
+  }
   .fs {
     display: flex;
-    gap: 18px;
+    gap: 14px;
   }
   .f {
     display: block;
@@ -115,6 +149,11 @@
   }
   .go :global(svg) {
     transition: transform var(--d-quick) var(--arrive);
+  }
+  @container (max-width:400px) {
+    .twofig .f + .f {
+      display: none;
+    }
   }
   @media (hover: hover) {
     .row:hover .go :global(svg) {

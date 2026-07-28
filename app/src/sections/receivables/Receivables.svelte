@@ -17,7 +17,7 @@
   import Panel from '../../lib/ui/Panel.svelte';
   import Pill from '../../lib/ui/Pill.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
-  import VirtualList from '../../lib/ui/VirtualList.svelte';
+  import VirtualRows from '../../lib/ui/VirtualRows.svelte';
   import CustomerPanel from './CustomerPanel.svelte';
   import Lateness from './Lateness.svelte';
   import PromisesSheet from './PromisesSheet.svelte';
@@ -183,7 +183,7 @@
                 No invoices here. Choose another age or show all.
               </p>
             {:else}
-              <VirtualList items={invoices} rowH={60} label="Invoices" key={(r) => r.ref.id} onend={next}>
+              <VirtualRows items={invoices} rowH={60} label="Invoices" key={(r) => r.ref.id} onend={next}>
                 {#snippet row(r)}
                   {const c = $derived(byName.get(r.counterparty ?? ''))}
                   {const late = $derived(due(r))}
@@ -208,11 +208,11 @@
                     </span>
                   </button>
                 {/snippet}
-              </VirtualList>
+              </VirtualRows>
             {/if}
           {:else if customers.data && !customers.data.rows.length}<p class="empty">No customers yet.</p>
           {:else}
-            <VirtualList items={customers.data?.rows ?? []} rowH={60} label="Customers" key={(c) => c.ref.id}>
+            <VirtualRows items={customers.data?.rows ?? []} rowH={60} label="Customers" key={(c) => c.ref.id}>
               {#snippet row(c)}
                 <button
                   class={['row', c.ref.id === focused && 'on']}
@@ -235,7 +235,7 @@
                   </span>
                 </button>
               {/snippet}
-            </VirtualList>
+            </VirtualRows>
           {/if}
         </div>
       </Panel>

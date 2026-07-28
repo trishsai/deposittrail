@@ -1,8 +1,8 @@
 <script lang="ts">
   import { hero } from '../design/shape';
   import { stage as s, resize } from './geometry.svelte';
-  import Icon from '../ui/Icon.svelte';
-  let { onsearch }: any = $props();
+  import Search from '../search/Search.svelte';
+  let { search = true }: { search?: boolean } = $props();
   let w = $state(0),
     h = $state(0);
   $effect(() => {
@@ -29,9 +29,7 @@
     </svg>{/if}
 </div>
 <div class="chrome">
-  <button class="search press" onclick={onsearch} aria-label="Search everything" aria-keyshortcuts="Meta+K">
-    <span><Icon name="search" size={19} w={2} /></span>Search records
-  </button>
+  {#if search}<Search />{/if}
 </div>
 
 <style>
@@ -50,6 +48,7 @@
   }
   .chrome {
     z-index: 4;
+    min-height: 0;
   }
   .halo {
     position: absolute;
@@ -96,32 +95,5 @@
   }
   :global([data-theme='dark']) .glow {
     opacity: 0.22;
-  }
-  .search {
-    pointer-events: auto;
-    position: absolute;
-    left: 50%;
-    top: 1px;
-    height: 52px;
-    width: 200px;
-    margin-left: -100px;
-    border-radius: 99px;
-    background: linear-gradient(175deg, var(--graphite), var(--graphite-2));
-    color: var(--on-graphite-2);
-    font-size: var(--t-body);
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding-left: 5px;
-    box-shadow: var(--sh-dark);
-  }
-  .search span {
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: var(--orb-pearl);
-    color: var(--on-pearl);
   }
 </style>

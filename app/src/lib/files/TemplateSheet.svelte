@@ -1,6 +1,5 @@
 <script lang="ts">
   // Saved column layouts. A file with the same headings is recognised and says so.
-  import './forms.css';
   import { call } from '../api/client';
   import type { ImportTemplate } from '../api/types';
   import { query } from '../state/query.svelte';

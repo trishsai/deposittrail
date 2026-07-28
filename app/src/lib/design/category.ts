@@ -1,5 +1,6 @@
 import type { CategoryTag } from '../api/types';
-const known = new Set([
+/** The colour keys that stay readable in both themes. */
+export const palette = [
   'inventory',
   'payroll',
   'rent',
@@ -11,7 +12,7 @@ const known = new Set([
   'insurance',
   'equipment',
   'other',
-]);
+];
 /** Category colour, following the light or dark theme unless the owner chose their own. */
-export const catColor = (c: CategoryTag) =>
-  c.custom_colour ?? `var(--c-${known.has(c.colour_key) ? c.colour_key : 'other'})`;
+export const catColor = (c: Pick<CategoryTag, 'colour_key' | 'custom_colour'>) =>
+  c.custom_colour ?? `var(--c-${palette.includes(c.colour_key) ? c.colour_key : 'other'})`;

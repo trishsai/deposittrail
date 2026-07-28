@@ -1,6 +1,5 @@
 <script lang="ts">
   // The guided import: one surface, four moments. Earlier moments stay on screen as summaries.
-  import './forms.css';
   import { tick } from 'svelte';
   import type { DateOrder, ParseOptions, RecordCount, SourceKind } from '../api/types';
   import { count, day, plural } from '../format';
@@ -374,7 +373,7 @@
                 <div class="mr" role="row">
                   <div role="cell" class="src">
                     <select
-                      class="input"
+                      class="field"
                       aria-label="Column for {m.label}"
                       value={col ?? ''}
                       onchange={(e) => ((item.mapping[m.field] = e.currentTarget.value || null), (item.preview = null))}

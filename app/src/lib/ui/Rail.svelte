@@ -67,7 +67,7 @@
   </div>
   <div class="cap two">
     {#each b as it}{@render item(it)}{/each}
-    <div class="who"><Mark size={20} /><b>{business}</b></div>
+    <div class="who" title={business}><Mark size={20} /><b>{business}</b></div>
   </div>
   <div class="foot">
     {#each foot as it}{@render item(it, true)}{/each}
@@ -76,7 +76,9 @@
 
 <style>
   .rail {
+    /* Above section content, so a tooltip is never hidden by a tile. */
     position: relative;
+    z-index: 5;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -160,6 +162,11 @@
     font-weight: 620;
     letter-spacing: -0.01em;
     margin-top: 5px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
   }
   .foot {
     margin-top: auto;

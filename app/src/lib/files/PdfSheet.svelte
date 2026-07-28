@@ -2,7 +2,6 @@
   // The page beside what was read from it. Choosing a value moves the page to its place;
   // choosing a place on the page selects the value. Nothing counts as checked until the owner
   // says so.
-  import './forms.css';
   import { tick, untrack } from 'svelte';
   import { call, fileUrl } from '../api/client';
   import type { PdfField, PdfPage, Region } from '../api/types';
@@ -197,7 +196,7 @@
       </p>
     </Panel>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="fields" onkeydown={keys}>
+    <div class="found" onkeydown={keys}>
       {#each fields ?? [] as f (f.id)}
         <div class={['f', f.id === chosen && 'on']}>
           <button
@@ -227,7 +226,7 @@
               {#if editing}
                 <form class="fix" onsubmit={(e) => (e.preventDefault(), void decide({ value: draft }))}>
                   <input
-                    class="input"
+                    class="field"
                     aria-label="Correct {f.label}"
                     bind:value={draft}
                     placeholder={f.date ? 'YYYY-MM-DD' : ''}
@@ -346,7 +345,7 @@
     font-size: var(--t-label);
     margin-top: 5px;
   }
-  .fields {
+  .found {
     overflow: auto;
     display: grid;
     align-content: start;

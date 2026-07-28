@@ -1,6 +1,5 @@
 <script lang="ts">
   // The whole bank ledger. Rows arrive a page at a time and only those in view are drawn.
-  import './forms.css';
   import { untrack } from 'svelte';
   import { call } from '../api/client';
   import type { Category, EvidenceRow, RowPage, SortKey, StageState, TxnFilter } from '../api/types';
@@ -131,26 +130,26 @@
     </p>
     <div class="filters">
       <input
-        class="input wide"
+        class="field wide"
         type="search"
         aria-label="Search descriptions"
         placeholder="Search descriptions"
         bind:value={f.search}
       />
-      <select class="input" aria-label="Account" bind:value={f.account}>
+      <select class="field" aria-label="Account" bind:value={f.account}>
         <option value="">All accounts</option>
         {#each accounts as a (a.id)}<option value={String(a.id)}>{a.name}</option>{/each}
       </select>
-      <select class="input" aria-label="Money in or out" bind:value={f.direction}>
+      <select class="field" aria-label="Money in or out" bind:value={f.direction}>
         <option value="">In and out</option>
         <option value="in">Money in</option>
         <option value="out">Money out</option>
       </select>
-      <select class="input" aria-label="Category" bind:value={f.category}>
+      <select class="field" aria-label="Category" bind:value={f.category}>
         <option value="">All categories</option>
         {#each categories as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
       </select>
-      <select class="input" aria-label="Matching state" bind:value={f.state}>
+      <select class="field" aria-label="Matching state" bind:value={f.state}>
         <option value="">Any state</option>
         <option value="matched">Matched</option>
         <option value="partial">Matched with a difference</option>
@@ -158,19 +157,19 @@
         <option value="missing">Not matched</option>
       </select>
       <span class="range">
-        <label class="pair">From <input class="input" type="date" bind:value={f.from} /></label>
-        <label class="pair">To <input class="input" type="date" bind:value={f.to} /></label>
+        <label class="pair">From <input class="field" type="date" bind:value={f.from} /></label>
+        <label class="pair">To <input class="field" type="date" bind:value={f.to} /></label>
       </span>
       <span class="range">
         <input
-          class="input small"
+          class="field small"
           inputmode="decimal"
           aria-label="Smallest amount"
           placeholder="Least $"
           bind:value={f.min}
         />
         <input
-          class="input small"
+          class="field small"
           inputmode="decimal"
           aria-label="Largest amount"
           placeholder="Most $"
@@ -276,7 +275,7 @@
     align-items: center;
     margin-top: 12px;
   }
-  .filters .input {
+  .filters .field {
     height: 34px;
     border-radius: 99px;
     font-size: var(--t-label);
@@ -302,7 +301,7 @@
     font-size: var(--t-label);
     color: var(--ink-2);
   }
-  .filters .pair .input {
+  .filters .pair .field {
     width: 146px;
   }
   .table {

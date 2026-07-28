@@ -94,11 +94,16 @@ export const unitPrice = (micro: number, currency = 'USD') =>
     maximumFractionDigits: 4,
   }).format(micro / 1e6);
 export const quantity = (micro: number) => (micro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });
-/** What the owner typed, as minor units. `null` when it is not an amount. */
-export function typedAmount(text: string, currency = 'USD'): number | null {
-  const m = /^\$?\s*(\d{1,12})(?:\.(\d*))?$/.exec(text.replace(/,/g, '').trim());
-  if (!m) return null;
+/** A minor-unit amount as plain digits, for putting back into an input. */
+export const amountText = (minor: number, currency: string) => {
   const digits = exponent(currency);
-  if ((m[2]?.length ?? 0) > digits) return null;
+  return (minor / 10 ** digits).toFixed(digits);
+};
+
+/** What the owner typed, in minor units, or `null` when it is not an amount. */
+export const parseAmount = (text: string, currency = 'USD') => {
+  const digits = exponent(currency);
+  const m = text.replace(/[\s,$]/g, '').match(/^(\d{1,12})(?:\.(\d*))?$/);
+  if (!m || (m[2]?.length ?? 0) > digits) return null;
   return Number(m[1] + (m[2] ?? '').padEnd(digits, '0'));
-}
+};

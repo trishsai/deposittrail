@@ -91,7 +91,11 @@ fn files(dir: &Path, out: &mut BTreeMap<String, Vec<u8>>, root: &Path) {
         if path.is_dir() {
             files(&path, out, root);
         } else {
-            let name = path.strip_prefix(root).map(|p| p.display().to_string()).unwrap_or_default();
+            // The manifest writes paths with forward slashes on every system.
+            let name = path
+                .strip_prefix(root)
+                .map(|p| p.display().to_string().replace('\\', "/"))
+                .unwrap_or_default();
             out.insert(name, std::fs::read(&path).unwrap_or_default());
         }
     }
