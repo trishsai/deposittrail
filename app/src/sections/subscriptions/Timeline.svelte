@@ -27,7 +27,7 @@
     BASE = 26,
     SPAN = 60;
   const total = PAD * 2 + SPAN * DAY;
-  const tall = $derived(Math.max(86, Math.min(230, height - 268)));
+  const tall = $derived(Math.max(86, Math.min(340, height - 280)));
   const max = $derived(Math.max(1, ...entries.map((e) => e.amount.minor)));
 
   const tokens = $derived.by(() => {
@@ -236,8 +236,8 @@
   .now {
     position: absolute;
     bottom: 26px;
-    top: 24px;
-    border-left: 1.5px dashed var(--ink-3);
+    height: 48px;
+    border-left: 1.5px solid var(--ink-3);
   }
   .token {
     position: absolute;

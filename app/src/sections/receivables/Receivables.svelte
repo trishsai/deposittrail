@@ -11,6 +11,7 @@
   import { query } from '../../lib/state/query.svelte';
   import { problem } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Figures from '../../lib/ui/Figures.svelte';
   import Fan from '../../lib/ui/Fan.svelte';
   import Missing from '../../lib/ui/Missing.svelte';
   import Orb from '../../lib/ui/Orb.svelte';
@@ -106,7 +107,6 @@
   const waiting = $derived((promises ?? []).filter((p) => p.status === 'open').length),
     missed = $derived((promises ?? []).filter((p) => p.status === 'broken').length);
 
-  const room = $derived(Math.max(1, Math.floor((stage.h - stage.nestH - stage.shelfY - 8) / 56)));
   const statement = $derived(
     !o ? 'Receivables' : o.overdue_total.minor > 0 ? `${money(o.overdue_total)} is overdue` : 'Nothing is overdue',
   );
@@ -158,19 +158,28 @@
       />
     </Panel>
 
-    <div class="figs" style:top="{stage.shelfY + 12}px" style:width="{stage.nestW - 14}px">
-      <button onclick={(e) => openDrill(e.currentTarget, o.open_drill, 'Open invoices')}>
-        <span>Owed to you</span><b class="num">{money(o.open_total, { whole: true })}</b>
-      </button>
-      {#if room > 1}<button onclick={(e) => openDrill(e.currentTarget, o.overdue_drill, 'Overdue invoices')}>
-          <span>Overdue</span><b class="num">{money(o.overdue_total, { whole: true })}</b>
-        </button>{/if}
-      {#if room > 2}<button onclick={(e) => openDrill(e.currentTarget, o.disputed_drill, 'Disputed invoices')}>
-          <span>Disputed</span><b class="num">{money(o.disputed_total, { whole: true })}</b>
-        </button>{/if}
-    </div>
+    <Figures
+      top={stage.shelfY}
+      items={[
+        {
+          label: 'Owed to you',
+          value: money(o.open_total, { whole: true }),
+          onopen: (el) => openDrill(el, o.open_drill, 'Open invoices'),
+        },
+        {
+          label: 'Overdue',
+          value: money(o.overdue_total, { whole: true }),
+          onopen: (el) => openDrill(el, o.overdue_drill, 'Overdue invoices'),
+        },
+        {
+          label: 'Disputed',
+          value: money(o.disputed_total, { whole: true }),
+          onopen: (el) => openDrill(el, o.disputed_drill, 'Disputed invoices'),
+        },
+      ]}
+    />
 
-    <div class="list" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 12}px">
+    <div class="list" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 86}px">
       <Panel class="lp" r={36}>
         <header>
           <h2>{mode === 'customers' ? 'Customers' : (chosen?.label ?? 'Open invoices')}</h2>
@@ -321,33 +330,6 @@
     font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
-  }
-  .figs {
-    position: absolute;
-    left: 12px;
-    display: grid;
-    gap: 4px;
-  }
-  .figs button {
-    display: grid;
-    padding: 4px 16px;
-    height: 52px;
-    border-radius: 18px;
-    align-content: center;
-  }
-  .figs button:hover {
-    background: color-mix(in srgb, var(--pearl) 45%, transparent);
-  }
-  .figs span {
-    font-size: var(--t-label);
-    color: var(--ink-2);
-    line-height: 1.2;
-  }
-  .figs b {
-    font-size: var(--t-figure);
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1.15;
   }
   .list {
     position: absolute;

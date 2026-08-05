@@ -30,7 +30,7 @@
   const link = (state: RouteLink['state']) => ({ state, difference: { minor: 0, currency: 'USD' }, explanation: '' });
   // Lay the cards out as they end up: together on first run, apart while there is nothing yet.
   const links = $derived([link('matched'), link('matched'), link(empty ? 'missing' : 'matched')]);
-  const cw = $derived(Math.min(236, Math.max(cardWidth(links, width), 132))),
+  const cw = $derived(Math.min(Math.max(236, width * 0.19), Math.max(cardWidth(links, width), 132))),
     vis = $derived(Math.max(96, Math.min(cw * 1.08, height - clear))),
     xs = $derived(centres(4, links, cw));
   const drop = [0.28, 0.17, 0.08, 0];

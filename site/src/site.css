@@ -1,0 +1,924 @@
+@import '../../app/src/lib/design/fonts.css';
+@import './tokens.gen.css';
+@import './shots.css';
+
+/* A stand-in cut to the same width, so text does not move when the font arrives. */
+@font-face {
+  font-family: 'DT Fallback';
+  src: local('Arial'), local('Helvetica');
+  size-adjust: 101.5%;
+  ascent-override: 96%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  font-weight: 100 500;
+}
+@font-face {
+  font-family: 'DT Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Bold');
+  size-adjust: 96.7%;
+  ascent-override: 100%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+  font-weight: 501 900;
+}
+:root {
+  --sans: 'Instrument Sans Variable', 'DT Fallback', system-ui, sans-serif;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: #c5c5c9;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+/* The app's backdrop, held still behind the page. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--backdrop);
+}
+body {
+  margin: 0;
+  font: 450 1.0625rem/1.55 var(--sans);
+  color: var(--ink);
+  overflow-x: clip;
+}
+@media (prefers-color-scheme: dark) {
+  html {
+    background: #141416;
+  }
+}
+h1,
+h2,
+h3,
+p,
+figure,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  text-wrap: balance;
+}
+h1,
+h2 {
+  letter-spacing: -0.036em;
+  word-spacing: 0.05em;
+  line-height: 1.04;
+}
+h1 {
+  font-size: clamp(2.5rem, 1rem + 4.2vw, 4.25rem);
+}
+h2 {
+  font-size: clamp(2rem, 1.3rem + 2vw, 3rem);
+}
+h3 {
+  font-size: 1.125rem;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+}
+p {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ink-faint);
+}
+code {
+  font: 0.8125rem/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+picture,
+img {
+  display: block;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+.quiet {
+  color: var(--ink-3);
+  font-size: 0.9375rem;
+}
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 20;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--pearl);
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* ---- controls ---- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pearl);
+  color: var(--on-pearl);
+  box-shadow: var(--sh-orb);
+  font: 600 0.9375rem/1 var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--d-press) ease-out;
+}
+.button.dark {
+  background: var(--graphite);
+  color: var(--on-graphite);
+  box-shadow: var(--sh-dark);
+}
+.button:active {
+  transform: scale(0.965);
+}
+
+/* ---- header and footer ---- */
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 72px;
+  padding: 0 max(16px, calc(50vw - 600px));
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.mark {
+  width: 26px;
+  height: 26px;
+}
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.top nav a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+.top nav a:not(.button):hover {
+  text-decoration: underline;
+}
+.top .button {
+  min-height: 40px;
+  margin-left: 8px;
+}
+@media (max-width: 720px) {
+  .top nav a[href*='#how'],
+  .top nav a[href*='#yours'] {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .brand span {
+    font-size: 0.9375rem;
+  }
+  .top nav a:not(.button) {
+    padding: 0 8px;
+    font-size: 0.875rem;
+  }
+  .top .button {
+    margin-left: 4px;
+    padding: 0 14px;
+  }
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding: 32px max(20px, calc(50vw - 560px)) 40px;
+  background: var(--frame-solid);
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+.foot a {
+  display: inline-block;
+  margin-right: 20px;
+  padding: 4px 0;
+}
+
+/* ---- the journey, as a plain sequence: no script, small windows, reduced motion ---- */
+.lens,
+.dots,
+.end {
+  display: none;
+}
+.hero {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 112px 16px 28px;
+}
+.hero p {
+  margin-top: 14px;
+  max-width: 62ch;
+  color: var(--ink-2);
+  font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+}
+.still,
+.crop img {
+  border-radius: var(--shot-rx) / var(--shot-ry);
+  box-shadow: var(--sh-frame);
+}
+.still {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+@media (max-width: 1151px) {
+  .still {
+    margin: 0 12px;
+  }
+}
+.still img {
+  width: 100%;
+  border-radius: inherit;
+}
+.stops {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 16px 8px;
+}
+.stop {
+  display: grid;
+  gap: 20px;
+  padding: 32px 0;
+}
+.crop img {
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .crop img {
+    border-radius: 24px;
+  }
+}
+.cap h2 {
+  font-size: clamp(1.625rem, 1.2rem + 1.2vw, 2.125rem);
+}
+.cap p {
+  margin-top: 12px;
+  max-width: 58ch;
+  color: var(--ink-2);
+}
+@media (min-width: 900px) {
+  .stop {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 40px;
+  }
+}
+
+/* ---- the journey with a camera. Keep this query the same as in main.ts. ---- */
+@media (min-width: 900px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) {
+  .js .journey {
+    height: 540vh;
+  }
+  .js .stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .js .hero {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    padding: 82px 16px 0;
+    text-align: center;
+  }
+  .js .hero h1 {
+    font-size: clamp(2.5rem, 1rem + 3.4vw, 3.75rem);
+  }
+  .js .hero p {
+    margin: 10px auto 0;
+    font-size: 1.125rem;
+  }
+  .js .still,
+  .js .crop {
+    display: none;
+  }
+  .js .lens {
+    --lens-w: min(calc(100vw - 64px), calc((100vh - 270px) * var(--shot-ratio)));
+    display: block;
+    position: absolute;
+    left: calc((100vw - var(--lens-w)) / 2);
+    top: 32px;
+    width: var(--lens-w);
+    aspect-ratio: var(--shot-ratio);
+    overflow: hidden;
+    border-radius: var(--shot-rx) / var(--shot-ry);
+    box-shadow: var(--sh-frame);
+    background: var(--frame-solid);
+    transform-origin: 0 0;
+    visibility: hidden;
+  }
+  .js .lens.ready {
+    visibility: visible;
+  }
+  .world,
+  .scene {
+    position: absolute;
+    inset: 0;
+  }
+  .world {
+    transform-origin: 0 0;
+  }
+  .lip {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .lip path {
+    fill: none;
+    stroke: var(--ring);
+    stroke-width: 6;
+    filter: drop-shadow(0 0 10px rgba(30, 30, 44, 0.28));
+  }
+  .scene img {
+    width: 100%;
+    height: 100%;
+  }
+  /* The scene is moved by the camera, so it fills the window behind its own clip. */
+  .scene {
+    background: var(--frame-solid);
+  }
+  .scene + .scene {
+    opacity: 0;
+  }
+  .scene .tile {
+    position: absolute;
+  }
+  .js .stops {
+    position: absolute;
+    left: 50%;
+    bottom: 76px;
+    display: grid;
+    width: min(720px, calc(100vw - 64px));
+    padding: 0;
+    translate: -50% 0;
+    text-align: center;
+    pointer-events: none;
+  }
+  .js .stop {
+    grid-area: 1 / 1;
+    display: block;
+    padding: 0;
+    opacity: 0;
+    align-self: end;
+  }
+  .js .cap h2 {
+    font-size: 1.5rem;
+    letter-spacing: -0.024em;
+  }
+  .js .cap p {
+    margin: 8px auto 0;
+    max-width: 68ch;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .js .end {
+    position: absolute;
+    inset: auto 0 84px;
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    opacity: 0;
+    visibility: hidden;
+  }
+  .end p {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.024em;
+  }
+  .end .acts {
+    display: flex;
+    gap: 10px;
+  }
+  .js .dots {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    z-index: 3;
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    translate: -50% 0;
+    border-radius: 999px;
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--glass-edge);
+    white-space: nowrap;
+  }
+  .dots button {
+    min-height: 36px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-2);
+    font: 600 0.8125rem/1 var(--sans);
+    cursor: pointer;
+    transition: transform var(--d-press) ease-out;
+  }
+  .dots button[aria-current] {
+    background: var(--graphite);
+    color: var(--on-graphite);
+  }
+  .dots button:active {
+    transform: scale(0.965);
+  }
+}
+/* Wide windows put the words beside the window. */
+@media (min-width: 1280px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) {
+  .js .lens {
+    --lens-w: min(calc(100vw - 416px), calc((100vh - 140px) * var(--shot-ratio)), 1180px);
+    left: calc((100vw - var(--lens-w) - 320px) / 2);
+    top: calc((100vh - 60px - var(--lens-w) / var(--shot-ratio)) / 2);
+  }
+  .js .stops {
+    --lens-w: min(calc(100vw - 416px), calc((100vh - 140px) * var(--shot-ratio)), 1180px);
+    left: calc((100vw - var(--lens-w) - 320px) / 2 + var(--lens-w) + 32px);
+    top: 0;
+    bottom: 60px;
+    width: 288px;
+    translate: none;
+    align-content: center;
+    text-align: left;
+  }
+  .js .stop {
+    align-self: center;
+  }
+  .js .cap h2 {
+    font-size: 1.75rem;
+    line-height: 1.1;
+  }
+  .js .cap p {
+    margin-top: 14px;
+    font-size: 1rem;
+  }
+}
+
+/* ---- the reading sheet, entered over the app's S curve ---- */
+.reading {
+  position: relative;
+  padding-top: 1px;
+}
+.curve {
+  display: block;
+  width: 100%;
+  height: clamp(48px, 8vw, 112px);
+  fill: var(--frame-solid);
+}
+.reading > section {
+  padding: clamp(48px, 7vw, 96px) max(20px, calc(50vw - 560px));
+  background: var(--frame-solid);
+}
+.reading > section:first-of-type {
+  padding-top: 24px;
+}
+
+.how h2 {
+  max-width: 18ch;
+}
+.route {
+  list-style: none;
+  margin-top: 56px;
+}
+.route li {
+  position: relative;
+  display: grid;
+  gap: 20px;
+  padding: 0 0 56px 36px;
+}
+/* The same route the app draws: solid between stages, a ring where it waits for the owner. */
+.route li::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 16px;
+  bottom: -8px;
+  width: 2px;
+  background: var(--graphite);
+}
+.route li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--graphite);
+  box-shadow: 0 0 0 5px var(--frame-solid);
+}
+.route li:nth-child(3)::before {
+  background: repeating-linear-gradient(var(--graphite) 0 6px, transparent 6px 11px);
+}
+.route li:last-child {
+  padding-bottom: 0;
+}
+.route li:last-child::before {
+  content: none;
+}
+.route li:last-child::after {
+  background: var(--frame-solid);
+  border: 3px solid var(--graphite);
+}
+.route .say p {
+  margin-top: 8px;
+  max-width: 52ch;
+  color: var(--ink-2);
+}
+.route figure img {
+  width: 100%;
+  border-radius: clamp(16px, 2.4vw, 32px);
+  box-shadow: var(--sh-frame);
+}
+@media (min-width: 900px) {
+  .route li {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    gap: 48px;
+    padding-bottom: 72px;
+  }
+}
+
+.asks ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
+  column-gap: 48px;
+  margin-top: 40px;
+}
+.asks li {
+  border-top: 1px solid var(--line);
+}
+.asks a {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  height: 100%;
+  padding: 16px 0;
+  text-decoration: none;
+}
+.thumb {
+  display: block;
+  height: 112px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--shelf);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.thumb picture {
+  height: 100%;
+}
+/* A wide strip: show the end with the tight week. */
+.asks a[data-shot='q-weeks'] img {
+  object-position: 82% top;
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+  transition: transform var(--d-move) var(--arrive);
+}
+@media (hover: hover) {
+  .asks a:hover img {
+    transform: scale(1.04);
+  }
+}
+.q b {
+  display: block;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+}
+.q span {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+@media (max-width: 520px) {
+  .asks a {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .thumb {
+    height: 84px;
+    border-radius: 16px;
+  }
+}
+.peek {
+  width: min(960px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  padding: 16px;
+  border: 0;
+  border-radius: 32px;
+  background: var(--frame-solid);
+  color: var(--ink);
+  box-shadow: var(--sh-sheet);
+}
+.peek::backdrop {
+  background: rgba(20, 20, 26, 0.5);
+}
+.peek form {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+.peek img {
+  margin: 0 auto;
+  max-height: calc(100vh - 140px);
+  width: auto;
+  border-radius: 16px;
+}
+
+.lead {
+  margin-top: 16px;
+  max-width: 52ch;
+  color: var(--ink-2);
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+.two {
+  display: grid;
+  gap: 40px;
+  margin-top: 40px;
+}
+@media (min-width: 900px) {
+  .two {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 64px;
+  }
+}
+.yours h3 + p {
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+.yours .two > div:first-child h3:not(:first-child) {
+  margin-top: 28px;
+}
+.paths {
+  margin-top: 10px;
+}
+.paths div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.not {
+  align-self: start;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 40px;
+  background: linear-gradient(166deg, transparent 40%, rgba(255, 255, 255, 0.1) 52%, transparent 66%), var(--graphite);
+  color: var(--on-graphite);
+  box-shadow: var(--sh-dark);
+}
+.not ul {
+  list-style: none;
+  margin: 12px 0 20px;
+}
+.not li {
+  padding: 11px 0;
+  border-top: 1px solid rgba(128, 128, 136, 0.34);
+  color: var(--on-graphite-2);
+  font-size: 0.9375rem;
+}
+.not li b {
+  color: var(--on-graphite);
+  font-weight: 600;
+}
+/* In low light graphite is pearl in the app; here a panel that size would glare. */
+@media (prefers-color-scheme: dark) {
+  .not {
+    background: var(--tile);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--tile-edge);
+  }
+  .not li {
+    color: var(--ink-2);
+  }
+  .not li b {
+    color: var(--ink);
+  }
+}
+.not a:focus-visible {
+  outline-color: currentColor;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+th,
+td {
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th {
+  font-weight: 600;
+}
+.files table {
+  margin: 32px 0 16px;
+}
+.files th {
+  width: 32%;
+}
+.files .quiet {
+  max-width: 68ch;
+}
+
+.get {
+  margin-top: 20px;
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 40px;
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+}
+.download h2 + .get {
+  margin-top: 32px;
+}
+.get-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.get h3 {
+  font-size: 1.5rem;
+}
+.get-h p {
+  color: var(--ink-2);
+}
+.get .pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--st-wait-bg);
+  color: var(--st-wait);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.get > .quiet {
+  margin-top: 16px;
+}
+.get dl {
+  margin-top: 20px;
+}
+.get dl div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.open p,
+.open ol {
+  margin-top: 8px;
+}
+.open ol {
+  padding-left: 20px;
+}
+.open li {
+  padding: 3px 0;
+}
+.download > .quiet {
+  margin-top: 32px;
+  max-width: 72ch;
+}
+.source p {
+  margin-top: 16px;
+  max-width: 60ch;
+}
+
+/* ---- documentation ---- */
+.page {
+  display: grid;
+  gap: 32px;
+  margin: 88px auto 0;
+  padding: 32px 20px 72px;
+  background: var(--frame-solid);
+  border-radius: 40px 40px 0 0;
+  max-width: 1200px;
+}
+@media (min-width: 900px) {
+  .page {
+    grid-template-columns: 220px minmax(0, 1fr);
+    padding: 56px 48px 96px;
+  }
+}
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+}
+@media (min-width: 900px) {
+  .contents {
+    flex-direction: column;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+}
+.contents a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+.contents a[aria-current] {
+  background: var(--graphite);
+  color: var(--on-graphite);
+}
+.prose {
+  min-width: 0;
+  font-size: 1rem;
+}
+.prose > * {
+  max-width: 72ch;
+}
+.prose > .scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.prose h1 {
+  font-size: clamp(2.25rem, 1.6rem + 2vw, 3rem);
+}
+.prose h2 {
+  margin-top: 48px;
+  font-size: 1.625rem;
+  letter-spacing: -0.024em;
+}
+.prose h3 {
+  margin-top: 32px;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose .scroll,
+.prose pre {
+  margin-top: 16px;
+}
+.prose ul,
+.prose ol {
+  padding-left: 20px;
+}
+.prose li {
+  padding: 3px 0;
+}
+.prose table {
+  font-size: 0.875rem;
+}

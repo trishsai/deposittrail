@@ -8,7 +8,7 @@
   import type { CashBucket, CategorySpend, PriorityItem, RecordRef, RouteStage, SparkPoint } from '../../lib/api/types';
   import { catColor } from '../../lib/design/category';
   import { openDrill, openRef, surface } from '../../lib/evidence/open';
-  import { axis, day, figure, money, monthName, percent, plural, span, stamp } from '../../lib/format';
+  import { axis, count, day, figure, money, monthName, percent, plural, span, stamp } from '../../lib/format';
   import { goto } from '../../lib/stage/navigate.svelte';
   import { stage } from '../../lib/stage/geometry.svelte';
   import { app } from '../../lib/state/app.svelte';
@@ -26,7 +26,7 @@
   import Segmented from '../../lib/ui/Segmented.svelte';
   import { openBrief } from '../../lib/brief/open';
   import { fitLines } from '../../lib/ui/fit';
-  import { routeName } from '../../lib/ui/route';
+  import { routeTitle } from '../../lib/ui/route';
   import { rowWords } from './words';
   import Empty from './Empty.svelte';
 
@@ -66,13 +66,22 @@
     ctlH = $state(130);
   const clear = $derived(Math.max(82 + sayH, 80 + ctlH) + 16);
   const route = $derived(routes[at] ?? routes[0]);
-  const title = $derived(route ? routeName(route.title) : '');
+  const title = $derived(route ? routeTitle(route) : '');
   $effect(() => {
     if (route) focus = Math.max(0, route.links.findIndex((l) => l.state !== 'matched') + 1 || route.stages.length - 1);
   });
   const follow = (from: HTMLElement, s?: RouteStage) => {
     if (route) void openRef(from, s?.ref && s.stage !== 'sale' && s.stage !== 'processor' ? s.ref : route.ref, title);
   };
+
+  // What customers owe past its date, and how many review items are really open.
+  const recv = query('receivables_overview', () => (app.business ? { business_id: app.business.id } : null));
+  const overdue = $derived(recv.data?.state === 'ok' ? recv.data.data : null);
+  const review = query(
+    'exceptions_list',
+    () => app.business && { business_id: app.business.id, status: 'open', page: { limit: 1 } },
+  );
+  const open = $derived(review.data?.total_count);
 
   // One category at a time tints the workspace.
   let picked = $state<number | null>(null),
@@ -191,7 +200,7 @@
       <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
         {#if route}
           <div class="ctl-h">
-            <b title={route.title}>{title}</b>
+            <b>{title}</b>
             <span class="num">{Math.min(at, routes.length - 1) + 1} of {routes.length}</span>
           </div>
           <p class="ctl-s num">
@@ -247,20 +256,19 @@
           <span class="ml">Card fee rate</span><b class="num">
             {percent(m.rate_ppm)}
           </b>{#if m.previous_rate_ppm != null}<small>
-              {m.rate_ppm >= m.previous_rate_ppm ? 'up' : 'down'} from {percent(m.previous_rate_ppm)}
+              was {percent(m.previous_rate_ppm)}
             </small>{/if}
         </button>{:else}<div class="metric">
           <span class="ml">Card fee rate</span><Missing compact reason="" />
         </div>{/if}
-      {#if d.due_soon.state === 'ok'}{const m = $derived(d.due_soon.data)}<button
+      {#if overdue}<button
           class="metric"
-          onclick={(e) => openDrill(surface(e), m.drill, 'Due soon')}
+          onclick={(e) => openDrill(surface(e), overdue.overdue_drill, 'Overdue to you')}
         >
-          <span class="ml">Due in {m.window_days} days</span><b class="num">{money(m.amount, { whole: true })}</b><Micro
-            values={spark(m.sparkline)}
-            on={recent(m.sparkline)}
-          />
-        </button>{:else}<div class="metric"><span class="ml">Due soon</span><Missing compact reason="" /></div>{/if}
+          <span class="ml">Overdue to you</span><b class="num">{money(overdue.overdue_total, { whole: true })}</b>
+        </button>{:else}<div class="metric">
+          <span class="ml">Overdue to you</span>{#if recv.data}<Missing compact reason="" />{/if}
+        </div>{/if}
     </div>
 
     <div class="lower" style:left="{stage.nestW + 18}px" style:top="{stage.shelfY + (stage.h < 760 ? 100 : 112)}px">
@@ -297,7 +305,7 @@
       <Panel class="mini" r={32}>
         <h3>To review</h3>
         <div class="mb">
-          <b class="big num">{d.priority_items.length}</b><Orb
+          <b class="big num">{open ?? ' '}</b><Orb
             label="Open the review queue"
             onclick={() => goto('in', { queue: true })}
           />
@@ -316,7 +324,13 @@
       </Panel>
     </div>
 
-    <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="nest"
+      style:width="{stage.nestW - 14}px"
+      style:height="{stage.nestH - 14}px"
+      onkeydown={(e) => e.key === 'Escape' && (picked = null)}
+    >
       <Panel class="spend" shape="knob-tr" r={38} bite={72} ring={9} fill="var(--well)" edge="none">
         <h2>{cat ? cat.category.name : 'Spending'}</h2>
         {#if lead}
@@ -330,6 +344,7 @@
                 aria-pressed={s === cat}
                 onclick={() => pick(s)}
               ></button>{/each}
+            {#if cat}<button class="clearpick press" onclick={() => (picked = null)}>Clear</button>{/if}
           </div>
           <div class="swatches" aria-hidden="true">
             {#key lead.category.ref.id}{#if second}<div class="sw b" style:--c={catColor(second.category)}>
@@ -413,7 +428,9 @@
     <div class="next">
       <div class="nh">
         <h2>Review next</h2>
-        <button onclick={() => goto('in', { queue: true })}>{plural(d.priority_items.length, 'item')}</button>
+        <button onclick={() => goto('in', { queue: true })}>
+          {open === undefined ? 'See all' : `See all ${count(open)}`}
+        </button>
       </div>
       <div class="rows">
         {#each d.priority_items.slice(0, 3) as p (p.ref.kind + p.ref.id)}{const w = $derived(rowWords(p))}<SatinRow
@@ -575,6 +592,7 @@
     color: var(--ink-2);
   }
   .metric b {
+    align-self: last baseline;
     font-size: var(--t-figure);
     font-weight: 600;
     letter-spacing: -0.032em;
@@ -594,6 +612,7 @@
     padding: 20px 22px 16px;
     display: flex;
     flex-direction: column;
+    container-type: size;
   }
   .ph {
     display: flex;
@@ -622,7 +641,7 @@
   }
   .gw {
     margin: auto auto 0;
-    width: min(100%, 232px);
+    width: min(100%, max(232px, calc((100cqh - 150px) * 1.6)));
   }
   .ends {
     display: flex;
@@ -708,6 +727,19 @@
     padding: 5px;
     border-radius: 18px;
     background: color-mix(in srgb, var(--pearl) 60%, transparent);
+  }
+  .chips .clearpick {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 24px;
+    border-radius: 99px;
+    background: var(--graphite);
+    color: var(--on-graphite);
+    font-size: var(--t-micro);
+    font-weight: 600;
+  }
+  .chips .clearpick::before {
+    content: none;
   }
   .chips button {
     width: 24px;
@@ -895,7 +927,7 @@
       transform-origin: 100% 100%;
     }
     .gw {
-      width: min(100%, 188px);
+      width: min(100%, max(188px, calc((100cqh - 130px) * 1.6)));
     }
     .lower :global(.score) {
       padding: 15px 18px 12px;
@@ -936,12 +968,10 @@
   }
   .metric small {
     justify-self: end;
-    max-width: 11ch;
-    text-align: right;
-    line-height: 1.2;
+    align-self: last baseline;
+    white-space: nowrap;
     color: var(--ink-3);
     font-size: var(--t-micro);
-    align-self: center;
   }
   .metric :global(svg) {
     justify-self: end;

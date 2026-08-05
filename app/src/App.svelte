@@ -6,7 +6,6 @@
   import { current, goto, nav, warm } from './lib/stage/navigate.svelte';
   import { app, boot } from './lib/state/app.svelte';
   import { isTauri } from './lib/api/client';
-  import Tour from './lib/tour/Tour.svelte';
   import WindowControls from './lib/ui/WindowControls.svelte';
   import Rail from './lib/ui/Rail.svelte';
   import Toast from './lib/ui/Toast.svelte';
@@ -32,7 +31,6 @@
 >
   <div class="drag" data-tauri-drag-region></div>
   {#if windows}<WindowControls />{/if}
-  {#if app.phase === 'ready'}<Tour />{/if}
   <div class="frame">
     {#if app.phase === 'ready'}
       <div class={['deck', receded && 'back']} inert={layers.list.length > 0}>

@@ -57,6 +57,7 @@
   .g {
     position: relative;
     width: 100%;
+    container-type: inline-size;
   }
   svg {
     display: block;
@@ -67,7 +68,7 @@
     position: absolute;
     inset: auto 0 0;
     text-align: center;
-    font-size: var(--t-hero-figure);
+    font-size: clamp(2.25rem, 24cqi, 7rem);
     font-weight: 600;
     letter-spacing: -0.045em;
     line-height: 1;

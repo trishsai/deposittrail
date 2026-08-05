@@ -1,5 +1,5 @@
-import type { RouteLink, RouteStage, StageKind } from '../api/types';
-import { money } from '../format';
+import type { Route, RouteLink, RouteStage, StageKind } from '../api/types';
+import { day, money } from '../format';
 
 /** Shared geometry for the money route: cards overlap while a link holds and part where it does not. */
 export const LAP = 0.67;
@@ -9,7 +9,7 @@ const step = (l: RouteLink | undefined) => (broken(l) ? APART : LAP);
 const units = (links: RouteLink[]) => 1 + links.reduce((n, l) => n + step(l), 0);
 
 export const cardWidth = (links: RouteLink[], width: number) =>
-  Math.max(132, Math.min(204, (width - 210) / units(links)));
+  Math.max(132, Math.min(Math.max(204, width * 0.19), (width - 210) / units(links)));
 
 /** Card centres, measured from the middle of the fan. */
 export function centres(count: number, links: RouteLink[], cw: number): number[] {
@@ -35,5 +35,11 @@ export const stageLook: Record<StageKind, { mat: string; icon: string }> = {
   bank: { mat: 'm-pearl', icon: 'bank' },
 };
 
-/** A route's name without the processor's own identifier, which belongs in the trail. */
-export const routeName = (title: string) => title.replace(/\s+(po_\w+|tr_\w+|[A-Z]{2,5}-[\w-]*\d{4,})$/, '');
+/** What an owner calls a payout: "Square payout, Dec 12". The processor's own identifier stays
+ *  in the opened record. Titles that are not payouts are returned as they are. */
+export function payoutTitle(title: string, date?: string | null): string {
+  const m = title.match(/^(.*\bpayout)\s+[\w-]*\d[\w-]*$/i);
+  return m ? m[1]! + (date ? `, ${day(date)}` : '') : title;
+}
+export const routeTitle = (r: Route) =>
+  payoutTitle(r.title, r.stages.find((s) => s.stage === 'payout')?.date ?? r.date);

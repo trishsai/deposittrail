@@ -17,7 +17,7 @@
   import RenewalSheet from './RenewalSheet.svelte';
   import Steps from './Steps.svelte';
   import Timeline from './Timeline.svelte';
-  import { cadence } from './words';
+  import { cadence, marks } from './words';
 
   const asOf = $derived(app.business?.as_of_date ?? new Date().toISOString().slice(0, 10));
   const plus = (iso: string, n: number) => {
@@ -84,7 +84,7 @@
   ]);
 
   // Only the rows in view are built, so a long list scrolls like a short one.
-  const ROW = 88;
+  const ROW = 60;
   let box: HTMLElement | undefined = $state(),
     top = $state(0),
     view = $state(300);
@@ -110,9 +110,17 @@
     up.length
       ? `${WORDS[up.length] ?? up.length} ${up.length === 1 ? 'charge has' : 'charges have'} gone up`
       : next
-        ? `${next.name} renews next`
+        ? 'No price has gone up'
         : 'Nothing is due to renew',
   );
+  const month = $derived(entries.filter((e) => e.date <= plus(asOf, 30)));
+  // One row at a time shows the four choices, in place.
+  let reviewing = $state<number | null>(null);
+  const focusFirst = (node: HTMLElement) => node.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  function done(row: HTMLElement) {
+    reviewing = null;
+    requestAnimationFrame(() => row.querySelector<HTMLElement>('.rev')?.focus({ preventScroll: true }));
+  }
   const about = (e: RenewalEntry) => (e.certainty === 'estimate' ? 'about ' : '') + money(e.amount);
 </script>
 
@@ -183,30 +191,52 @@
         >
           <div class="pad" style:height="{filtered.length * ROW}px">
             {#each filtered.slice(from, to) as r, i (r.ref.id)}
-              <div role="listitem" class="r" style:transform="translateY({(from + i) * ROW}px)">
-                <button class="who" onclick={(e) => openSeries(e.currentTarget.parentElement, r.ref, r.name)}>
-                  <b>{r.name}</b>
-                  <small>
-                    {cadence[r.cadence]}{r.next_expected_on ? `, next ${day(r.next_expected_on, asOf)}` : ''}
-                  </small>
-                </button>
-                <Steps
-                  values={r.history_minor}
-                  label="Last {plural(Math.min(12, r.history_minor.length), 'charge')} of {r.name}"
-                />
-                <button class="amt num" onclick={(e) => openDrill(e.currentTarget.parentElement!, r.drill, r.name)}>
-                  <b>{money(r.last)}</b>
-                  <small>
-                    {r.flags.includes('charged_after_cancel')
-                      ? 'Charged after cancel'
-                      : r.flags.includes('price_increase') && r.change_ppm
-                        ? `Up ${percent(r.change_ppm, 0)}`
-                        : r.flags.includes('trial_to_paid')
-                          ? 'Was a trial'
-                          : ''}
-                  </small>
-                </button>
-                <div class="m"><Marks series={r} /></div>
+              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+              <div
+                role="listitem"
+                class="r"
+                style:transform="translateY({(from + i) * ROW}px)"
+                onkeydown={(e) => e.key === 'Escape' && reviewing === r.ref.id && done(e.currentTarget)}
+              >
+                {#if reviewing === r.ref.id}
+                  <div class="choices" {@attach focusFirst}>
+                    <b>{r.name}</b>
+                    <Marks series={r} onpick={() => (reviewing = null)} />
+                  </div>
+                  <button class="rev press" onclick={(e) => done(e.currentTarget.parentElement!)}>Close</button>
+                {:else}
+                  <button class="who" onclick={(e) => openSeries(e.currentTarget.parentElement, r.ref, r.name)}>
+                    <b>{r.name}</b>
+                    <small>
+                      {cadence[r.cadence]}{r.next_expected_on ? `, next ${day(r.next_expected_on, asOf)}` : ''}
+                    </small>
+                  </button>
+                  <Steps
+                    values={r.history_minor}
+                    label="Last {plural(Math.min(12, r.history_minor.length), 'charge')} of {r.name}"
+                  />
+                  <button class="amt num" onclick={(e) => openDrill(e.currentTarget.parentElement!, r.drill, r.name)}>
+                    <b>{money(r.last)}</b>
+                    <small>
+                      {r.flags.includes('charged_after_cancel')
+                        ? 'Charged after cancel'
+                        : r.flags.includes('price_increase') && r.change_ppm
+                          ? `Up ${percent(r.change_ppm, 0)}`
+                          : r.flags.includes('trial_to_paid')
+                            ? 'Was a trial'
+                            : ''}
+                    </small>
+                  </button>
+                  <button
+                    class="rev press"
+                    aria-label="Review {r.name}{r.classification === 'unreviewed'
+                      ? ''
+                      : `, marked ${marks.find((m) => m.id === r.classification)?.label.toLowerCase()}`}"
+                    onclick={() => (reviewing = r.ref.id)}
+                  >
+                    {marks.find((m) => m.id === r.classification)?.label ?? 'Review'}
+                  </button>
+                {/if}
               </div>
             {/each}
           </div>
@@ -287,6 +317,17 @@
         {:else}<p class="quiet">No price has gone up in the records.</p>{/each}
       </div>
     </Panel>
+
+    {#if month.length}<Panel class="month30" r={40} ring={7} fill="var(--well)" edge="none">
+        <h2>Next 30 days</h2>
+        <div class="dates">
+          {#each month as e (e.series.id + e.date + e.basis)}
+            <button class="d" onclick={(ev) => openSeries(ev.currentTarget, e.series, e.name)}>
+              <small class="num">{day(e.date, asOf)}</small><span>{e.name}</span><b class="num">{money(e.amount)}</b>
+            </button>
+          {/each}
+        </div>
+      </Panel>{/if}
 
     <Panel class="trials" r={40} ring={7} fill="var(--well-2)" edge="none">
       <h2>Trials that became paid</h2>
@@ -394,17 +435,40 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 88px;
-    padding: 8px 10px 0;
+    height: 60px;
+    padding: 0 10px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 59px 108px;
-    grid-template-rows: 40px 28px;
-    gap: 6px 12px;
+    grid-template-columns: minmax(0, 1fr) 59px 108px 92px;
+    gap: 12px;
     align-items: center;
     box-shadow: inset 0 -1px 0 var(--line);
   }
-  .m {
-    grid-column: 1 / -1;
+  .choices {
+    grid-column: 1 / 4;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .choices b {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .rev {
+    grid-column: 4;
+    display: grid;
+    place-items: center;
+    height: 30px;
+    border-radius: 99px;
+    background: var(--pearl);
+    color: var(--on-pearl);
+    font-size: var(--t-micro);
+    font-weight: 560;
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   .who,
   .amt {
@@ -473,8 +537,40 @@
     top: 0;
   }
   .aside {
-    grid-template-rows: minmax(140px, 1fr) auto auto;
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .aside :global(.month30) {
+    padding: 16px 20px;
+  }
+  .dates {
+    margin-top: 6px;
+    max-height: max(130px, 24cqh);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .d {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: baseline;
+    width: 100%;
+    padding: 4px 0;
+    font-size: var(--t-label);
+  }
+  .d small {
+    color: var(--ink-3);
+  }
+  .d span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .d b {
+    font-weight: 600;
   }
   .aside :global(.ups) {
     padding: 16px 14px 12px;
@@ -552,9 +648,18 @@
     top: 210px;
     max-width: 44ch;
   }
-  @container (max-width: 400px) {
+  @container (max-width: 520px) {
     .r {
-      grid-template-columns: minmax(0, 1fr) 108px;
+      grid-template-columns: minmax(0, 1fr) 108px 92px;
+    }
+    .choices {
+      grid-column: 1 / 3;
+    }
+    .choices b {
+      display: none;
+    }
+    .rev {
+      grid-column: -2;
     }
     .r :global(svg) {
       display: none;
@@ -562,7 +667,7 @@
   }
   @container room (max-width:1090px) {
     .aside {
-      grid-template: 'a b' auto 'a c' auto / 1fr 1fr;
+      grid-template: 'a b' auto 'a c' auto 'd d' auto / 1fr 1fr;
       padding: 0 10px 14px;
     }
     .aside :global(.ups) {
@@ -574,6 +679,9 @@
     }
     .aside :global(.renew) {
       grid-area: c;
+    }
+    .aside :global(.month30) {
+      grid-area: d;
     }
   }
 </style>

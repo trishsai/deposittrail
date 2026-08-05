@@ -154,7 +154,8 @@
     display: grid;
     justify-items: center;
     gap: 1px;
-    max-width: var(--orb);
+    max-width: calc(var(--orb) + 14px);
+    margin-inline: -7px;
   }
   .who b {
     font-size: 10.5px;
@@ -166,6 +167,7 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
+    overflow-wrap: anywhere;
     overflow: hidden;
   }
   .foot {

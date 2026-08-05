@@ -1,8 +1,9 @@
 <script lang="ts">
-  // A small guide for the sample business. It lives in the title strip so it never covers a
-  // control, and opens as a narrow list at whichever side the reader docks it.
+  // A small guide for the sample business. It sits beside search, where no section puts
+  // anything, and opens as a narrow list below itself.
   import type { TourScenario } from '../api/types';
   import { openRef } from '../evidence/open';
+  import { stage } from '../stage/geometry.svelte';
   import { layers } from '../stage/layers.svelte';
   import { goto, sectionId } from '../stage/navigate.svelte';
   import { app } from '../state/app.svelte';
@@ -14,6 +15,11 @@
   const q = query('sample_tour', () => (app.business?.is_sample ? { business_id: app.business.id } : null));
   const stops = $derived(app.business?.is_sample ? (q.data ?? []) : []);
   const done = $derived(stops.filter((s) => tour.seen.includes(s.id)).length);
+  const shown = $derived(stops.length > 0 && !tour.hidden);
+  $effect(() => {
+    stage.tour = shown;
+    return () => (stage.tour = false);
+  });
   let open = $state(false),
     toggle: HTMLButtonElement | undefined = $state();
 
@@ -36,23 +42,22 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && open && !layers.list.length && close()} />
 
-{#if stops.length && !tour.hidden}
-  <div class={['tour', tour.side]}>
-    <button bind:this={toggle} class="tab press" aria-expanded={open} onclick={() => (open = !open)}>
-      <Icon name="spark" size={13} w={2} />Sample tour <span class="num">{done} of {stops.length}</span>
+{#if shown}
+  <div class="tour">
+    <button
+      bind:this={toggle}
+      class="tab press"
+      aria-label="Sample tour, {done} of {stops.length} opened"
+      aria-expanded={open}
+      onclick={() => (open = !open)}
+    >
+      <Icon name="spark" size={13} w={2} />Tour
     </button>
     {#if open}
       <div class="list" role="region" aria-label="Sample tour">
         <header>
           <h2>Things to check</h2>
-          <button
-            onclick={() => {
-              tour.side = tour.side === 'right' ? 'left' : 'right';
-              saveTour();
-            }}
-          >
-            Move {tour.side === 'right' ? 'left' : 'right'}
-          </button>
+          <span class="num count">{done} of {stops.length}</span>
           <button
             onclick={() => {
               open = false;
@@ -88,14 +93,9 @@
 <style>
   .tour {
     position: absolute;
-    top: 5px;
-    z-index: 40;
-  }
-  .right {
-    right: var(--strip-right, 22px);
-  }
-  .left {
-    left: var(--strip-left, 22px);
+    top: 11px;
+    left: calc(50% + 108px);
+    pointer-events: auto;
   }
   .tab::after {
     content: '';
@@ -107,7 +107,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 24px;
+    height: 32px;
+    white-space: nowrap;
     padding: 0 12px;
     border-radius: 99px;
     background: var(--pearl);
@@ -116,26 +117,18 @@
     font-weight: 600;
     box-shadow: var(--sh-orb);
   }
-  .tab span {
-    color: var(--ink-3);
-    font-weight: 500;
-  }
   .list {
     position: absolute;
-    top: 32px;
-    width: 372px;
-    max-height: calc(100vh - 80px);
+    top: 42px;
+    left: 50%;
+    translate: -62% 0;
+    width: min(372px, calc(100vw - 140px));
+    max-height: min(520px, calc(100vh - 140px));
     overflow: auto;
     padding: 18px 14px 12px;
     border-radius: 30px;
     background: var(--sheet);
     box-shadow: var(--sh-sheet);
-  }
-  .right .list {
-    right: 0;
-  }
-  .left .list {
-    left: 0;
   }
   header {
     display: flex;
@@ -148,6 +141,10 @@
     font-size: 1.125rem;
     font-weight: 600;
     letter-spacing: -0.02em;
+  }
+  .count {
+    font-size: var(--t-micro);
+    color: var(--ink-3);
   }
   header button {
     min-height: 28px;

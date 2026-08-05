@@ -3,6 +3,7 @@
   import type { CashItem } from '../../lib/api/types';
   import { openDrill, openRef } from '../../lib/evidence/open';
   import { day, money, weekday } from '../../lib/format';
+  import { payoutTitle } from '../../lib/ui/route';
   import Pill from '../../lib/ui/Pill.svelte';
   let { items }: { items: CashItem[] } = $props();
   const days = $derived.by(() => {
@@ -11,9 +12,10 @@
     return [...by.entries()];
   });
   function open(el: HTMLElement, i: CashItem) {
-    if (i.ref && (i.ref.kind === 'vendor_bill' || i.ref.kind === 'invoice')) void openRef(el, i.ref, i.label);
-    else if (i.drill) void openDrill(el, i.drill, i.label);
-    else if (i.ref) void openRef(el, i.ref, i.label);
+    if (i.ref && (i.ref.kind === 'vendor_bill' || i.ref.kind === 'invoice'))
+      void openRef(el, i.ref, payoutTitle(i.label));
+    else if (i.drill) void openDrill(el, i.drill, payoutTitle(i.label));
+    else if (i.ref) void openRef(el, i.ref, payoutTitle(i.label));
   }
 </script>
 
@@ -23,7 +25,7 @@
     {#each list as i, n (n)}<li>
         <button class={['it', i.certainty]} disabled={!i.drill && !i.ref} onclick={(e) => open(e.currentTarget, i)}>
           <span class="t">
-            <b>{i.label}</b>
+            <b>{payoutTitle(i.label)}</b>
             <small>{i.basis}</small>
           </span>
           {#if i.certainty === 'estimate'}<Pill tone="unsure" icon="gap" label="Estimate" />{:else}<Pill

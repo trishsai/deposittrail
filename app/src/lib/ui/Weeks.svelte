@@ -187,6 +187,9 @@
   .dark {
     color: #1a1a1b;
   }
+  .dark small {
+    opacity: 0.9;
+  }
   .l {
     display: block;
     font: 360 0.9375rem/1.2 var(--serif);

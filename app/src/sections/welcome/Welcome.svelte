@@ -11,8 +11,6 @@
   import Button from '../../lib/ui/Button.svelte';
   import Mark from '../../lib/ui/Mark.svelte';
   import RouteIntro from '../../lib/ui/RouteIntro.svelte';
-  import Icon from '../../lib/ui/Icon.svelte';
-  import { fileAnswers } from '../../lib/ui/files';
   import OwnFiles from './OwnFiles.svelte';
 
   // The opening sequence plays once, ever. Any click or key finishes it.
@@ -67,10 +65,10 @@
 <div class="first">
   <Stage search={false} />
   <div class="focal" style:height="{stage.shelfY}px">
-    {#if stage.w}<RouteIntro part="cards" {play} width={stage.w} height={stage.shelfY} clear={56 + sayH} />{/if}
+    {#if stage.w}<RouteIntro part="cards" {play} width={stage.w} height={stage.shelfY} clear={80 + sayH} />{/if}
   </div>
   <div class="content">
-    {#if stage.w}<RouteIntro part="line" {play} width={stage.w} height={stage.shelfY} clear={56 + sayH} />{/if}
+    {#if stage.w}<RouteIntro part="line" {play} width={stage.w} height={stage.shelfY} clear={80 + sayH} />{/if}
     <div class="mark"><Mark size={30} /></div>
     <div class={['say', play && 'play']} bind:offsetHeight={sayH}>
       <h1>Know where every dollar came from</h1>
@@ -78,22 +76,27 @@
         <p>DepositTrail follows your money from each sale to the bank, and shows where it stops.</p>{/if}
     </div>
 
-    <div class="choose" style:top="{stage.shelfY + 34}px">
+    <div
+      class="choose"
+      style:top="{stage.shelfY + 40}px"
+      style:left="{stage.nestW + (stage.w < 1100 ? 16 : 40)}px"
+      style:right="{stage.w < 1100 ? 30 : stage.nestW + 40}px"
+    >
       {#if starting}
         <div class="progress" role="status">
           <b>{step}</b>
           <span class="num">
             {job?.total ? `${job.current} of ${job.total} files` : 'Getting ready'}{records
-              ? ` · ${count(records)} records so far`
+              ? `, ${count(records)} records so far`
               : ''}
           </span>
           <i><u style:transform="scaleX({share})"></u></i>
         </div>
       {:else}
         <div class="buttons">
-          <Button tone="dark" onclick={sample}>Open the sample business</Button>
+          <Button tone="dark" onclick={sample}>Look around the sample bakery</Button>
           <span class="own" bind:this={ownBox}>
-            <Button aria-expanded={own} onclick={() => (own = !own)}>Start with my own files</Button>
+            <Button aria-expanded={own} onclick={() => (own = !own)}>Start with your own files</Button>
             {#if own}<div class="pop"><OwnFiles close={closeOwn} /></div>{/if}
           </span>
         </div>
@@ -101,11 +104,6 @@
         <p>Everything stays on this computer. No account, no upload, no subscription.</p>
       {/if}
     </div>
-    <ul class="files" style:left="{stage.nestW + 36}px" style:top="{stage.shelfY + 148}px">
-      {#each fileAnswers as f (f.file)}
-        <li><Icon name={f.icon} size={19} w={1.8} /><b>{f.file}</b><small>{f.answers}</small></li>
-      {/each}
-    </ul>
   </div>
 </div>
 
@@ -119,11 +117,11 @@
   .say {
     position: absolute;
     left: 40px;
-    top: 44px;
+    top: 68px;
     width: min(620px, calc(100% - 80px));
   }
   h1 {
-    font-size: clamp(2.25rem, 1rem + 2.4vw, 3.5rem);
+    font-size: clamp(2.25rem, 1rem + 2.6vw, 4.5rem);
     font-weight: 600;
     letter-spacing: -0.036em;
     line-height: 1.02;
@@ -147,12 +145,18 @@
   }
   .choose {
     position: absolute;
-    left: 40px;
-    right: 40px;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+  .progress {
+    width: 100%;
+    text-align: left;
   }
   .buttons {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 8px;
   }
   .choose > p {
@@ -199,39 +203,6 @@
     background: var(--graphite);
     transform-origin: 0 50%;
     transition: transform var(--d-move) var(--drawer);
-  }
-  .files {
-    position: absolute;
-    right: 36px;
-    bottom: 24px;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    align-content: start;
-    overflow: hidden;
-  }
-  li {
-    display: grid;
-    justify-items: start;
-    gap: 6px;
-    padding: 16px;
-    border-radius: var(--r-card);
-    background: var(--tile);
-    box-shadow: inset 0 0 0 1px var(--tile-edge);
-  }
-  li b {
-    font-weight: 560;
-    line-height: 1.25;
-  }
-  li small {
-    font-size: var(--t-micro);
-    color: var(--ink-3);
-    line-height: 1.4;
-  }
-  @media (max-height: 760px) {
-    li small {
-      display: none;
-    }
   }
   .mark {
     position: absolute;

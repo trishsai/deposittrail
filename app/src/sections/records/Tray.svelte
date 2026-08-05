@@ -22,8 +22,8 @@
 
   const skins = ['m-champagne', 'm-iris', 'm-tide', 'm-pearl'];
   // The statement ends near 250 px; sheets stand between it and the shelf.
-  const tall = $derived(Math.max(120, Math.min(236, height - 252)));
-  const wide = $derived(Math.max(112, Math.min(158, width * 0.19)));
+  const tall = $derived(Math.max(120, Math.min(320, height - 270)));
+  const wide = $derived(Math.max(112, Math.min(Math.max(158, width * 0.15), width * 0.19)));
   // Sheets never overlap: fewer of them stand when the room is narrow.
   const fit = $derived(Math.max(1, Math.min(5, Math.floor((width - 32 + 6) / (wide + 6)) - 1)));
   const short = $derived(tall < 140);

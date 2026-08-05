@@ -24,7 +24,7 @@
     onopen: (id: string, el: HTMLElement) => void;
   } = $props();
   const PAD = 22;
-  const front = $derived(Math.max(148, Math.min(186, width * 0.22)));
+  const front = $derived(Math.max(148, Math.min(Math.max(186, width * 0.17), width * 0.22)));
   const fit = $derived(Math.max(1, Math.floor((width - PAD * 2 - front) / 92)));
   // Too many to stand side by side: the smallest wait behind a last card.
   const shown = $derived.by(() => {
@@ -36,7 +36,7 @@
   });
   const rest = $derived(items.filter((i) => !shown.includes(i)));
   const n = $derived(shown.length + (rest.length ? 1 : 0));
-  const slot = $derived(Math.min(118, (width - PAD * 2 - front) / Math.max(1, n - 1)));
+  const slot = $derived(Math.min(Math.max(118, width * 0.13), (width - PAD * 2 - front) / Math.max(1, n - 1)));
   const at = $derived(
     Math.max(
       0,
@@ -44,7 +44,7 @@
     ),
   );
   const left = $derived((width - front - slot * (n - 1)) / 2);
-  const room = $derived(Math.max(96, Math.min(190, height - 252)));
+  const room = $derived(Math.max(96, Math.min(300, height - 270)));
   const max = $derived(Math.max(...items.map((i) => i.share), 0.0001));
   const x = (i: number) => left + (i <= at ? i * slot : (i - 1) * slot + front) - (i > at ? front - slot : 0);
   const tall = (share: number, on: boolean) => (on ? room : room * (0.62 + 0.26 * (share / max)));
@@ -63,7 +63,7 @@
 <div class="sf" role="toolbar" tabindex="-1" aria-label="Spending categories" onkeydown={key}>
   {#each shown as it, i (it.id)}{const on = $derived(it.id === sel)}<button
       bind:this={els[i]}
-      class={['c', on && 'on', i > at && 'right']}
+      class={['c', on && 'on', i > at && 'right', tall(it.share, i === at) < 88 && 'low']}
       aria-pressed={on}
       tabindex={i === at ? 0 : -1}
       aria-label="{it.title}: {it.figure}. {it.note}"
@@ -151,6 +151,12 @@
     font-size: var(--t-body);
     font-weight: 600;
     letter-spacing: -0.026em;
+  }
+  /* A short card has room for one line above its amount. */
+  .low .t {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .on b {
     font-size: 1.375rem;

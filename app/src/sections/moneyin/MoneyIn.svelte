@@ -15,7 +15,7 @@
   import Panel from '../../lib/ui/Panel.svelte';
   import RouteFan from '../../lib/ui/RouteFan.svelte';
   import RouteLine from '../../lib/ui/RouteLine.svelte';
-  import { broken } from '../../lib/ui/route';
+  import { broken, routeTitle } from '../../lib/ui/route';
   import QueueRow from './QueueRow.svelte';
   import RouteList from './RouteList.svelte';
 
@@ -39,18 +39,45 @@
       );
   });
 
+  // What waits for the owner. Nothing here adds or subtracts: each number is a count the
+  // engine gave. `unexplained` stays unknown until the engine separates deposits with a
+  // suggestion from deposits with none.
+  const counts = query('routes_list', () => app.business && { business_id: app.business.id, page: { limit: 1 } });
+  const inState = (s: string) => counts.data?.counts.find((c) => c.state === s)?.count ?? 0;
+  const status = $derived({
+    missing: inState('missing'),
+    unexplained: null as number | null,
+    suggested: inState('uncertain'),
+  });
+  let filter = $state('decide');
   const deposits = $derived(unmatched.data?.total_count ?? 0);
   const through = $derived(latest.data?.rows[0]?.date);
-  const statement = $derived(
-    !unmatched.data
-      ? ''
-      : deposits === 0
-        ? 'Every deposit is explained'
-        : deposits === 1
-          ? 'One deposit is not explained'
-          : `${count(deposits)} deposits are not explained`,
+  const needs = $derived(
+    [
+      {
+        n: status.missing,
+        text: status.missing === 1 ? 'One payout has not arrived' : `${count(status.missing)} payouts have not arrived`,
+        filter: 'missing',
+      },
+      {
+        n: status.unexplained ?? 0,
+        text:
+          status.unexplained === 1
+            ? 'One deposit nothing explains'
+            : `${count(status.unexplained ?? 0)} deposits nothing explains`,
+        filter: 'all',
+      },
+      {
+        n: status.suggested,
+        text:
+          status.suggested === 1
+            ? 'One suggested match to confirm'
+            : `${count(status.suggested)} suggested matches to confirm`,
+        filter: 'uncertain',
+      },
+    ].filter((x) => x.n > 0),
   );
-
+  const statement = $derived(!counts.data ? '' : (needs[0]?.text ?? 'Every deposit is explained'));
   async function openSheet(from: HTMLElement, which: 'queue' | 'rules') {
     try {
       const view = which === 'queue' ? await import('./QueueSheet.svelte') : await import('./RulesSheet.svelte');
@@ -88,7 +115,7 @@
         width={stage.w}
         height={stage.shelfY}
         onopen={(s, el) =>
-          openRef(el, s.ref && s.stage !== 'sale' && s.stage !== 'processor' ? s.ref : route.ref, route.title)}
+          openRef(el, s.ref && s.stage !== 'sale' && s.stage !== 'processor' ? s.ref : route.ref, routeTitle(route))}
       />{/if}
   </div>
 {/if}
@@ -107,39 +134,47 @@
   </header>
   <div class="say">
     <h1>{statement}</h1>
-    {#if unmatched.data}
+    {#if counts.data}
+      <ul>
+        {#each needs.slice(1) as x (x.filter)}<li>
+            <button class="door" onclick={() => (filter = x.filter)}>{x.text}</button>
+          </li>{/each}
+        {#if deposits && unmatched.data?.total}<li>
+            <button
+              class="door"
+              onclick={(e) =>
+                openDrill(
+                  surface(e),
+                  { op: 'unmatched_list', args: { business_id: app.business!.id, side: 'bank_deposits' } },
+                  'Money in without a match',
+                )}
+            >
+              {money(unmatched.data.total)} without a confirmed match
+            </button>
+          </li>{/if}
+      </ul>
       <p>
-        {#if deposits && unmatched.data.total}
-          <button
-            class="door"
-            onclick={(e) =>
-              openDrill(
-                surface(e),
-                { op: 'unmatched_list', args: { business_id: app.business!.id, side: 'bank_deposits' } },
-                'Money in without a match',
-              )}
-          >
-            {money(unmatched.data.total)} without a confirmed match
-          </button><br />
-        {/if}
         {through
           ? `Bank records through ${day(through, app.business?.as_of_date ?? undefined)}.`
-          : 'No bank records yet.'}
+          : latest.data
+            ? 'No bank records yet.'
+            : ''}
       </p>
-    {:else if unmatched.error}<p role="alert">{unmatched.error.message}</p>{/if}
+    {/if}
+    {#if counts.error || unmatched.error}<p role="alert">{(counts.error ?? unmatched.error)!.message}</p>{/if}
   </div>
 
   {#if route}
     <Panel class="ctl" r={28} fill="var(--glass)" edge="var(--glass-edge)">
-      <b class="ttl">{route.title}</b>
-      <span class="sub num">{money(route.amount)} · {day(route.date, app.business?.as_of_date ?? undefined)}</span>
-      <Button size="s" tone="dark" onclick={(e) => openRef(surface(e, '.panel'), route.ref, route.title)}>
+      <b class="ttl">{routeTitle(route)}</b>
+      <span class="sub num">{money(route.amount)}, {day(route.date, app.business?.as_of_date ?? undefined)}</span>
+      <Button size="s" tone="dark" onclick={(e) => openRef(surface(e, '.panel'), route.ref, routeTitle(route))}>
         Follow the money
       </Button>
     </Panel>
   {/if}
 
-  <RouteList bind:selection shelfTop={stage.shelfY} listLeft={stage.nestW + 8} />
+  <RouteList bind:selection bind:filter shelfTop={stage.shelfY} listLeft={stage.nestW + 20} />
 
   <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
     <Panel class="rules" shape="knob-tr" r={38} bite={64} ring={9} fill="var(--well)" edge="none">
@@ -171,15 +206,15 @@
     <div class="nh">
       <h2>To review</h2>
       <button onclick={(e) => openSheet(surface(e, '.queue'), 'queue')}>
-        {plural(queue.data?.total_count ?? 0, 'item')}, see all
+        {queue.data ? `${plural(queue.data.total_count, 'item')}, see all` : 'See all'}
       </button>
     </div>
     <div class="q">
-      {#each items.slice(0, 40) as e (e.id)}<button
+      {#each items.slice(0, 40) as e, i (e.id)}<button
           class="qr"
           onclick={(ev) => openRef(ev.currentTarget, e.ref, e.title)}
         >
-          <QueueRow item={e} />
+          <QueueRow item={e} plain={i > 2} />
         </button>{:else}
         {#if queue.data}<p class="clear">Nothing needs a decision right now.</p>{:else if queue.error}<p
             class="clear"
@@ -209,7 +244,7 @@
         <span><b>{r.description}</b><small>{r.date ? day(r.date) : ''}</small></span>
         <b class="num">{money(r.amount)}</b>
       </button>
-    {:else}<p class="clear">Every transfer is matched.</p>{/each}
+    {:else}{#if unmatched.data}<p class="clear">Every transfer is matched.</p>{/if}{/each}
   </Panel>
 </div>
 
@@ -244,6 +279,18 @@
     color: var(--ink-2);
     font-size: 0.9375rem;
     line-height: 1.4;
+  }
+  .say ul {
+    margin-top: 10px;
+    display: grid;
+    justify-items: start;
+    gap: 3px;
+    font-size: 0.9375rem;
+  }
+  .say ul + p {
+    margin-top: 6px;
+    color: var(--ink-3);
+    font-size: var(--t-label);
   }
   .door {
     text-decoration: underline;
@@ -444,9 +491,6 @@
     }
     .say {
       width: calc(100% - 270px);
-    }
-    h1 {
-      font-size: 2.25rem;
     }
   }
 </style>

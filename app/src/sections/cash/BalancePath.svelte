@@ -1,5 +1,6 @@
 <script lang="ts">
   // The balance day by day: expected line, the low band without estimates, what falls due, a crosshair.
+  import { untrack } from 'svelte';
   import type { Outlook } from '../../lib/api/types';
   import { day, money, weekday } from '../../lib/format';
   import { axis } from '../../lib/format';
@@ -30,7 +31,8 @@
   let raf = 0;
   $effect(() => {
     const to = { e: shown.days.map((d) => d.expected.minor), l: shown.days.map((d) => d.low.minor) };
-    const from = lines;
+    // Not a dependency: this effect writes `lines`, and reading it here would start it again on every frame.
+    const from = untrack(() => lines);
     cancelAnimationFrame(raf);
     if (reduced() || from.e.length !== to.e.length) {
       queueMicrotask(() => (lines = to));

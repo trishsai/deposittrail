@@ -57,3 +57,9 @@ export function deadline(c: ChargebackSummary, asOf?: string): string {
   if (n < 0) return `Reply was due ${d}, ${plural(-n, 'day')} ago.`;
   return `Reply by ${d}, ${n === 0 ? 'today' : `${plural(n, 'day')} left`}.`;
 }
+
+/** Record text for reading: no processor identifiers, dates as words. File names are left alone. */
+export const readable = (text: string) =>
+  /\.\w{3,4}$/.test(text)
+    ? text
+    : text.replace(/\s*\b(?:ch|po|dp|txn|py|re)_\w+/g, '').replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d));

@@ -2,6 +2,7 @@
   import { hero } from '../design/shape';
   import { stage as s, resize } from './geometry.svelte';
   import Search from '../search/Search.svelte';
+  import Tour from '../tour/Tour.svelte';
   let { search = true }: { search?: boolean } = $props();
   let w = $state(0),
     h = $state(0);
@@ -9,7 +10,8 @@
     if (w && h) resize(w, h);
   });
   const nest = $derived({ w: s.nestW, h: s.nestH, from: s.shelfY + 62 });
-  const outer = $derived(s.nestW ? hero(s.w, s.h, { r: 52, notch: s.notch, nest }) : '');
+  const notch = $derived(s.tour ? { ...s.notch, cx: s.notch.cx + 42, half: 130 } : s.notch);
+  const outer = $derived(s.nestW ? hero(s.w, s.h, { r: 52, notch, nest }) : '');
   const shelf = $derived(s.nestW ? hero(s.w, s.h, { r: 52, nest }, s.shelfY) : '');
 </script>
 
@@ -29,10 +31,21 @@
     </svg>{/if}
 </div>
 <div class="chrome">
-  {#if search}<Search />{/if}
+  {#if search}<Search /><Tour />{/if}
 </div>
 
 <style>
+  /* Display type grows with the stage, so a large window does not leave the headline lost. */
+  :global(.main .say h1),
+  :global(.main .statement) {
+    font-size: clamp(var(--t-display), 3.9cqi, 4.5rem);
+  }
+  :global(.main .content .say) {
+    width: min(calc(100% - 330px), max(440px, 40cqi));
+  }
+  :global(.main .say p) {
+    font-size: clamp(0.9375rem, 1.02cqi, 1.125rem);
+  }
   .base,
   .over,
   .chrome {
@@ -49,6 +62,10 @@
   .chrome {
     z-index: 4;
     min-height: 0;
+  }
+  /* The open tour list stands above everything on the stage. */
+  .chrome:has(:global(.tour [aria-expanded='true'])) {
+    z-index: 30;
   }
   .halo {
     position: absolute;

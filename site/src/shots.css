@@ -1,0 +1,24 @@
+/* Written by scripts/capture.mjs. */
+:root {
+  --shot-ratio: 1.65126;
+  --shot-rx: 3.562%;
+  --shot-ry: 5.882%;
+}
+.tile-route {
+  left: 5.314%;
+  top: 6.816%;
+  width: 65.536%;
+  height: 65.536%;
+}
+.tile-fees {
+  left: 5.995%;
+  top: 1.431%;
+  width: 64.048%;
+  height: 64.048%;
+}
+.tile-cash {
+  left: 5.577%;
+  top: 2.451%;
+  width: 65.266%;
+  height: 65.266%;
+}

@@ -3,7 +3,7 @@
   import type { RecurringSummary } from '../../lib/api/types';
   import Icon from '../../lib/ui/Icon.svelte';
   import { classify, marks } from './words';
-  let { series }: { series: RecurringSummary } = $props();
+  let { series, onpick }: { series: RecurringSummary; onpick?: () => void } = $props();
 </script>
 
 <div class="marks" role="group" aria-label="Your call on {series.name}">
@@ -11,7 +11,10 @@
       class="press"
       aria-pressed={series.classification === m.id}
       title={m.id === 'canceled' ? 'Record that you canceled it. Cancel with the provider yourself.' : undefined}
-      onclick={() => classify(series, m.id)}
+      onclick={() => {
+        void classify(series, m.id);
+        onpick?.();
+      }}
     >
       {#if series.classification === m.id}<Icon name="check" size={13} w={2.4} />{/if}{m.label}
     </button>{/each}

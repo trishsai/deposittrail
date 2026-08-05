@@ -158,6 +158,7 @@
     })),
   ]);
 
+  const topRate = $derived(Math.max(1, ...(d?.by_processor.map((p) => p.rate_ppm ?? 0) ?? [])));
   const statementWidth = $derived(Math.max(220, Math.min(460, stage.w - slabWidth(stage.w) - 34 - 34 - 32 - 14)));
   const open = (e: Event, View: typeof CompareSheet, props: Record<string, unknown>, label: string) =>
     openLayer(surface(e, '.panel, button'), View, props, label);
@@ -244,7 +245,7 @@
                 <button class="link" onclick={(e) => openDrill(surface(e, '.panel'), one.drill, one.label)}>
                   {money(one.amount)}, {plural(one.count, 'charge')}
                 </button>{#if one.previous}, was {money(one.previous)}{/if}
-                {#if one.original_names.length}· listed as {one.original_names.join(', ')}{/if}
+                {#if one.original_names.length}, listed as {one.original_names.join(', ')}{/if}
               {:else}
                 Out of every $100 of card sales, by month
               {/if}
@@ -326,6 +327,7 @@
           <span class="pn">{p.processor.name}</span>
           <small class="num">{money(p.fees, { whole: true })} in fees</small>
           <b class="num">{p.rate_ppm == null ? 'No sales' : per100(p.rate_ppm, currency)}</b>
+          <i class="rb" aria-hidden="true" style:width="{((p.rate_ppm ?? 0) / topRate) * 100}%"></i>
         </button>
       {:else}<p class="quiet">No card fees in this period.</p>{/each}
     </Panel>
@@ -346,6 +348,20 @@
           </p>{/each}
       </div>
     </Panel>
+
+    {#if parts.length && stage.h > 880}<Panel class="kinds" r={40} ring={7} fill="var(--well)" edge="none">
+        <h2>Fee kinds</h2>
+        {#each parts as c (c.kind)}
+          <button
+            class={['of', picked === c.kind && 'on']}
+            aria-pressed={picked === c.kind}
+            onclick={() => (picked = picked === c.kind ? null : c.kind)}
+          >
+            <span>{c.label}</span>
+            <b class="num">{money(c.amount)}<small>{plural(c.count, 'charge')}</small></b>
+          </button>
+        {/each}
+      </Panel>{/if}
 
     <Panel class="offers" r={40} ring={7} fill="var(--well-2)" edge="none">
       <div class="oh">
@@ -510,9 +526,22 @@
     top: 0;
   }
   .aside {
-    grid-template-rows: auto minmax(180px, 1fr) auto;
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
   }
+  .rb {
+    grid-column: 1 / -1;
+    height: 10px;
+    margin-top: 5px;
+    background: repeating-linear-gradient(90deg, var(--graphite) 0 1.4px, transparent 1.4px 4px);
+  }
+  .of.on span {
+    font-weight: 600;
+  }
+  .aside :global(.kinds),
   .aside :global(.by),
   .aside :global(.offers) {
     padding: 16px 20px;
@@ -642,7 +671,7 @@
   }
   @container room (max-width:1090px) {
     .aside {
-      grid-template: 'a b' auto 'c b' auto / 1fr 1fr;
+      grid-template: 'a b' auto 'c b' auto 'd b' auto / 1fr 1fr;
       padding: 0 10px 14px;
     }
     .aside :global(.by) {
@@ -654,6 +683,9 @@
     }
     .aside :global(.offers) {
       grid-area: c;
+    }
+    .aside :global(.kinds) {
+      grid-area: d;
     }
   }
 </style>

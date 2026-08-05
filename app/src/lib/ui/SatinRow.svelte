@@ -9,7 +9,8 @@
     label,
     onopen,
   }: {
-    tone?: 'gold' | 'mist' | 'graphite';
+    /** `plain` is for rows past the third: satin is a highlight. */
+    tone?: 'gold' | 'mist' | 'graphite' | 'plain';
     icon: string;
     title: string;
     /** A quiet second line. With it the title stays on one line. */
@@ -27,7 +28,7 @@
   onclick={() => onopen?.(el)}
   aria-label={label}
 >
-  <span class="mat m-row-{tone}"></span>
+  <span class={['mat', tone !== 'plain' && `m-row-${tone}`]}></span>
   <span class="med m-metal"><Icon name={icon} size={20} w={1.8} /></span>
   {#if sub}<span class="two"><span class="t1">{title}</span><small>{sub}</small></span>{:else}<span class="t">
       {title}
@@ -65,6 +66,13 @@
     border-radius: inherit;
     z-index: -1;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  }
+  .plain {
+    color: var(--ink);
+  }
+  .plain .mat {
+    background: color-mix(in srgb, var(--pearl) 46%, transparent);
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   .graphite {
     color: #fafafa;

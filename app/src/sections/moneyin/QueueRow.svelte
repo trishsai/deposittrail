@@ -4,20 +4,26 @@
   import { day, money } from '../../lib/format';
   import Icon from '../../lib/ui/Icon.svelte';
   import { kinds, severity } from './cases';
-  let { item }: { item: ExceptionSummary } = $props();
+  let { item, plain = false }: { item: ExceptionSummary; plain?: boolean } = $props();
   const s = $derived(severity[item.severity]);
+  const facts = $derived(
+    [
+      s.label,
+      item.cash_impact && money(item.cash_impact),
+      item.due_date && `due ${day(item.due_date)}`,
+      item.status === 'snoozed' && item.snooze_until && `until ${day(item.snooze_until)}`,
+    ]
+      .filter(Boolean)
+      .join(', '),
+  );
 </script>
 
-<span class="row {s.tone}">
-  <span class="mat m-row-{s.tone}"></span>
+<span class={['row', plain ? 'plain' : s.tone]}>
+  <span class={['mat', !plain && `m-row-${s.tone}`]}></span>
   <span class="med m-metal"><Icon name={kinds[item.kind].icon} size={18} w={1.8} /></span>
   <span class="t">
     <b>{item.title}</b>
-    <small class="num">
-      {s.label}{item.cash_impact ? ` · ${money(item.cash_impact)}` : ''}{item.due_date
-        ? ` · due ${day(item.due_date)}`
-        : ''}{item.status === 'snoozed' && item.snooze_until ? ` · until ${day(item.snooze_until)}` : ''}
-    </small>
+    <small class="num">{facts}</small>
   </span>
   <span class="go"><Icon name="open" size={15} w={1.8} /></span>
 </span>
@@ -45,6 +51,13 @@
     border-radius: inherit;
     z-index: -1;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  }
+  .plain {
+    color: var(--ink);
+  }
+  .plain .mat {
+    background: color-mix(in srgb, var(--pearl) 46%, transparent);
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   .graphite {
     color: #fafafa;

@@ -8,14 +8,16 @@
   import State from '../../lib/ui/State.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
+  import { routeTitle } from '../../lib/ui/route';
   import MiniRoute from './MiniRoute.svelte';
   import { untrack } from 'svelte';
 
   let {
     selection = $bindable(),
+    filter = $bindable('decide'),
     shelfTop,
     listLeft,
-  }: { selection: RouteSummary | null; shelfTop: number; listLeft: number } = $props();
+  }: { selection: RouteSummary | null; filter?: string; shelfTop: number; listLeft: number } = $props();
 
   const names: Record<StageState, string> = {
     uncertain: 'Needs your call',
@@ -24,8 +26,9 @@
     partial: 'Partly explained',
     matched: 'Matched',
   };
-  let filter = $state('all'),
-    processor = $state(''),
+  // "To decide" is every route that waits for the owner: nothing arrived, or a match to confirm.
+  const DECIDE: StageState[] = ['missing', 'partial', 'uncertain'];
+  let processor = $state(''),
     period = $state<PeriodKind | ''>(''),
     search = $state('');
   let page = $state.raw<RouteList | null>(null),
@@ -40,14 +43,23 @@
     busy = true;
     const mine = cursor ? turn : ++turn;
     try {
-      const r = await call('routes_list', {
-        business_id: app.business!.id,
-        state: filter === 'all' ? null : (filter as StageState),
-        processor_id: processor ? +processor : null,
-        period: period ? { kind: period, anchor: app.business!.as_of_date } : null,
-        search: search.trim() || null,
-        page: { cursor, limit: 100 },
-      });
+      const ask = (state: string, cursor: string | null) =>
+        call('routes_list', {
+          business_id: app.business!.id,
+          state: state === 'all' ? null : (state as StageState),
+          processor_id: processor ? +processor : null,
+          period: period ? { kind: period, anchor: app.business!.as_of_date } : null,
+          search: search.trim() || null,
+          page: { cursor, limit: 100 },
+        });
+      // Missing and partly explained come first and are few; suggestions page in after them.
+      let r: RouteList;
+      if (filter !== 'decide') r = await ask(filter, cursor);
+      else if (cursor) r = await ask('uncertain', cursor);
+      else {
+        const [first, second, rest] = await Promise.all(DECIDE.map((s) => ask(s, null)));
+        r = { ...rest!, rows: [...first!.rows, ...second!.rows, ...rest!.rows] };
+      }
       if (mine !== turn) return;
       rows = cursor ? [...rows, ...r.rows] : r.rows;
       page = r;
@@ -79,12 +91,14 @@
     if (r) untrack(() => (selection = r));
   });
 
+  const total = (s: StageState) => page?.counts.find((c) => c.state === s)?.count ?? 0;
   const options = $derived([
-    { id: 'all', label: 'All' },
+    { id: 'decide', label: `To decide ${count(DECIDE.reduce((n, s) => n + total(s), 0))}` },
     ...(['uncertain', 'missing', 'in_transit', 'partial', 'matched'] as StageState[])
       .map((s) => ({ s, n: page?.counts.find((c) => c.state === s)?.count ?? 0 }))
       .filter((o) => o.n || filter === o.s)
       .map((o) => ({ id: o.s, label: `${names[o.s]} ${count(o.n)}` })),
+    { id: 'all', label: 'All' },
   ]);
   const filtering = $derived(filter !== 'all' || !!processor || !!period || !!search.trim());
   const clear = () => {
@@ -129,7 +143,9 @@
     {#if error}<p class="note" role="alert">{error}</p>
     {:else if page && !rows.length}
       <div class="note">
-        {#if filtering}<p>No route matches these filters.</p>
+        {#if filter === 'decide' && !processor && !period && !search.trim()}<p>Nothing waits for your decision.</p>
+          <button class="press" onclick={() => (filter = 'all')}>Show all routes</button>
+        {:else if filtering}<p>No route matches these filters.</p>
           <button class="press" onclick={clear}>Show all routes</button>
         {:else}<p>No money in yet. Import a bank export to see where it came from.</p>{/if}
       </div>
@@ -141,7 +157,7 @@
         label="Money in routes. Press Enter to follow the money."
         onopen={(i, el) => {
           const r = rows[i]!.route;
-          void openRef(el, r.ref, r.title);
+          void openRef(el, r.ref, routeTitle(r));
         }}
         onend={() => page?.next_cursor && void load(page.next_cursor)}
       >
@@ -150,8 +166,8 @@
           <div class={['rt', on && 'on']}>
             <MiniRoute stages={r.route.stages} links={r.route.links} />
             <span class="name">
-              <b>{r.route.title}</b>
-              <small>{day(r.route.date, asOf)} · {r.processor_label}</small>
+              <b>{routeTitle(r.route)}</b>
+              <small>{day(r.route.date, asOf)}, {r.processor_label}</small>
             </span>
             <span class="st">
               {#if r.route.state !== 'matched'}<State state={r.route.state} />{:else}<span class="vh">

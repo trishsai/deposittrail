@@ -34,7 +34,9 @@
   } = $props();
   const LAP = $derived(items.length > 5 ? 0.56 : 0.67);
   const gaps = $derived(items.slice(1).map((it, i) => (it.missing || items[i]!.missing ? 1.05 : LAP)));
-  const cw = $derived(Math.max(104, Math.min(204, (width - flank * 2) / (1 + gaps.reduce((a, b) => a + b, 0)))));
+  const cw = $derived(
+    Math.max(104, Math.min(Math.max(204, width * 0.18), (width - flank * 2) / (1 + gaps.reduce((a, b) => a + b, 0)))),
+  );
   const xs = $derived.by(() => {
     const x = [0];
     gaps.forEach((g, i) => x.push(x[i]! + g * cw));

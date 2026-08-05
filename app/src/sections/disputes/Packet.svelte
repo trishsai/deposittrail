@@ -19,9 +19,13 @@
     onopen: (s: EvidenceSlot, el: HTMLElement) => void;
   } = $props();
   const LAP = 0.62;
-  const cw = $derived(Math.max(122, Math.min(196, (width - 56) / (1 + (slots.length - 1) * LAP))));
+  const cw = $derived(
+    Math.max(122, Math.min(Math.max(196, width * 0.18), (width - 56) / (1 + (slots.length - 1) * LAP))),
+  );
   const step = $derived(slots.length > 1 ? Math.min(cw * LAP, (width - 56 - cw) / (slots.length - 1)) : 0);
-  const vis = $derived(Math.max(110, Math.min(cw * 1.16, height - 272)));
+  // Display text grows with the stage, so the packet leaves it more room on wide windows.
+  const above = $derived(272 + Math.max(0, Math.min(30, (width - 900) * 0.07)));
+  const vis = $derived(Math.max(110, Math.min(cw * 1.16, height - above)));
   const mats = ['m-champagne', 'm-pearl', 'm-iris', 'm-tide'];
   let els: HTMLElement[] = $state([]),
     entered = $state(false);

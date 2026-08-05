@@ -19,7 +19,7 @@
   import AttachSheet from './AttachSheet.svelte';
   import DocSheet from './DocSheet.svelte';
   import Packet from './Packet.svelte';
-  import { deadline, headline, howToGet, open, reasonText, statusText } from './words';
+  import { deadline, headline, howToGet, open, readable, reasonText, statusText } from './words';
 
   const list = query('chargebacks_list', () => (app.business ? { business_id: app.business.id } : null));
   // Open cases first, the nearest deadline leading; closed cases after.
@@ -123,6 +123,17 @@
     }
   }
   const have = $derived(slots.filter((s) => s.present).length);
+  const contents = $derived(slots.filter((s) => s.present).flatMap((s) => s.items.map((i) => ({ slot: s, i }))));
+  // What happened, in order, from the case and the records behind it.
+  const timeline = $derived(
+    !d
+      ? []
+      : [
+          ...d.related.flatMap((r) => (r.date ? [{ date: r.date, what: r.description, ref: r.ref }] : [])),
+          ...(c?.opened_on ? [{ date: c.opened_on, what: 'Dispute opened', ref: null }] : []),
+          ...(c?.due_on ? [{ date: c.due_on, what: 'Reply due', ref: null }] : []),
+        ].sort((a, b) => a.date.localeCompare(b.date)),
+  );
 </script>
 
 {#if c && d}
@@ -156,7 +167,7 @@
           {cases.findIndex((x) => x.ref.id === sum?.ref.id) + 1} of {cases.length}
         </span>
       </div>
-      <p>{c.processor_name} · {statusText[c.status]}</p>
+      <p>{c.processor_name}<br />{statusText[c.status]}</p>
       <div class="ctl-b">
         <Button size="s" tone="dark" {busy} disabled={stale} onclick={exportPacket}>Export packet</Button>
         <Button
@@ -213,7 +224,7 @@
                 {#each s.items as i, k (k)}
                   <div class="item">
                     <button class="doc" onclick={(e) => preview(e.currentTarget.parentElement!, i)}>
-                      <span>{i.title}</span>
+                      <span>{readable(i.title)}</span>
                       {#if i.sources.length}<Sources sources={i.sources} max={1} />{:else}<small>
                           {i.id == null ? 'From an imported file' : 'Attached by you'}{i.note ? `: ${i.note}` : ''}
                         </small>{/if}
@@ -308,10 +319,16 @@
 
     <Panel class="pack" r={40} ring={7} fill="var(--well-2)" edge="none">
       <h2>The packet</h2>
-      <p>
-        A zip file with the documents on record and a cover summary. You submit it to {c.processor_name} yourself. It does
-        not promise an outcome.
-      </p>
+      <p>A zip file with a cover summary and these documents. You submit it to {c.processor_name} yourself.</p>
+      <ul class="inside">
+        {#each contents as { slot, i }, n (n)}
+          <li>
+            <button onclick={(e) => preview(e.currentTarget, i)}>
+              <span>{readable(i.title)}</span><small>{slot.label}</small>
+            </button>
+          </li>
+        {:else}<li class="none">No documents yet.</li>{/each}
+      </ul>
       <Button tone="dark" {busy} disabled={stale} onclick={exportPacket}>
         {c.evidence_present < c.evidence_required ? 'Export with what is here' : 'Export packet'}
       </Button>
@@ -321,6 +338,19 @@
             Show in folder
           </Button>{/if}
       {/if}
+    </Panel>
+
+    <Panel class="when" r={40} ring={7} fill="var(--well)" edge="none">
+      <h2>Timeline</h2>
+      <ol>
+        {#each timeline as t, n (n)}
+          <li>
+            {#if t.ref}<button onclick={(e) => openRef(e.currentTarget, t.ref!, t.what)}>
+                <b class="num">{day(t.date, asOf)}</b><span>{readable(t.what)}</span>
+              </button>{:else}<div><b class="num">{day(t.date, asOf)}</b><span>{readable(t.what)}</span></div>{/if}
+          </li>
+        {/each}
+      </ol>
     </Panel>
   {/if}
 </div>
@@ -642,6 +672,67 @@
     overflow-wrap: anywhere;
     color: var(--ink-3);
     font-size: var(--t-micro);
+  }
+  .aside {
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .aside :global(.when) {
+    padding: 16px 20px;
+  }
+  .inside li,
+  :global(.when) li {
+    display: block;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
+  }
+  .inside,
+  :global(.when) ol {
+    overflow: visible;
+    margin: 6px 0;
+  }
+  .inside {
+    max-height: max(120px, 20cqh);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .inside button {
+    display: grid;
+    width: 100%;
+    padding: 4px 0;
+    line-height: 1.3;
+  }
+  .inside span {
+    overflow-wrap: anywhere;
+    font-size: var(--t-label);
+    font-weight: 560;
+  }
+  .inside small,
+  .inside .none {
+    font-size: var(--t-micro);
+    color: var(--ink-3);
+  }
+  :global(.when) button,
+  :global(.when) li > div {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 10px;
+    width: 100%;
+    padding: 4px 0;
+    font-size: var(--t-label);
+    line-height: 1.3;
+  }
+  :global(.when) b {
+    font-weight: 600;
+  }
+  :global(.when) span {
+    overflow-wrap: anywhere;
   }
   @container room (max-width:1090px) {
     .aside {

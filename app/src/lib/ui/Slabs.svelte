@@ -1,6 +1,6 @@
 <script module lang="ts">
   /** So the statement beside the stack can size itself to what is left. */
-  export const slabWidth = (stageWidth: number) => Math.round(Math.max(250, Math.min(520, stageWidth * 0.43)));
+  export const slabWidth = (stageWidth: number) => Math.round(Math.max(250, Math.min(640, stageWidth * 0.43)));
 </script>
 
 <script lang="ts">
@@ -30,7 +30,7 @@
     top?: number;
   } = $props();
   const W = $derived(slabWidth(width)),
-    avail = $derived(Math.max(0, Math.min(460, height - top))),
+    avail = $derived(Math.max(0, Math.min(560, height - top))),
     min = $derived(Math.min(34, avail / Math.max(1, slabs.length)));
   const total = $derived(slabs.reduce((n, s) => n + s.share, 0));
   const hs = $derived(slabs.map((s) => min + (avail - min * slabs.length) * (s.share / (total || 1))));

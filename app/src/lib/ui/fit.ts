@@ -1,7 +1,7 @@
 /** Keeps a headline short on the stage: the largest size that stays within its line budget.
  *  Two lines at display sizes, three once the type is smaller. Re-runs on text or width
  *  change. */
-const SIZES = [56, 48, 42, 36, 32, 28, 24];
+const SIZES = [72, 64, 56, 48, 42, 36, 32, 28, 24];
 
 export const fitLines = (_text: string) => (node: HTMLElement) => {
   let width = -1;
@@ -10,7 +10,7 @@ export const fitLines = (_text: string) => (node: HTMLElement) => {
   node.style.transitionProperty = 'none';
   const fit = () => {
     width = node.clientWidth;
-    const limit = Math.min(SIZES[0]!, Math.max(40, window.innerWidth * 0.039));
+    const limit = Math.min(SIZES[0]!, Math.max(40, window.innerWidth * 0.0385));
     for (const size of SIZES) {
       if (size > limit) continue;
       node.style.fontSize = `${size}px`;

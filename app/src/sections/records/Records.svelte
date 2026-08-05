@@ -89,6 +89,17 @@
     ];
     return all.filter(([has]) => !has).map(([, what, unlocks]) => ({ what, unlocks }));
   });
+  // The newest import of each kind of file, the longest ago first.
+  const ages = $derived.by(() => {
+    const newest = new Map<ImportBatch['source_kind'], string>();
+    for (const b of live)
+      if (b.committed_at && b.committed_at > (newest.get(b.source_kind) ?? ''))
+        newest.set(b.source_kind, b.committed_at);
+    return [...newest]
+      .map(([kind, at]) => ({ kind, at }))
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .slice(0, 6);
+  });
   const review = $derived(live.filter((b) => b.counts.needs_review || b.counts.rejected).slice(0, 3));
   const bankRows = $derived(latest.data?.total_count);
 
@@ -287,31 +298,45 @@
           ? `, file ${queue.at + 1} of ${queue.items.length}`
           : ''}
       </p>
+    {:else if live.length}
+      <p class="fold"><b>Imports are previewed first,</b> nothing is saved until you agree, and each can be undone.</p>
     {:else}
       <h2>How an import goes</h2>
       <p>Nothing is saved until the third step.</p>
     {/if}
-    <ol>
-      {#each ['What this file is', 'How columns map', 'What will happen', 'Done, with undo'] as s, i}
-        {const at = $derived(waiting ? (current()?.step ?? 1) : 0)}
-        <li class={[at === i + 1 && 'now', at > i + 1 && 'past']} aria-current={at === i + 1 ? 'step' : undefined}>
-          <span class="n">
-            {#if at > i + 1}<Icon name="check" size={13} w={2.4} />{:else}{i + 1}{/if}
-          </span>{s}
-        </li>
-      {/each}
-    </ol>
+    {#if waiting || !live.length}<ol>
+        {#each ['What this file is', 'How columns map', 'What will happen', 'Done, with undo'] as s, i}
+          {const at = $derived(waiting ? (current()?.step ?? 1) : 0)}
+          <li class={[at === i + 1 && 'now', at > i + 1 && 'past']} aria-current={at === i + 1 ? 'step' : undefined}>
+            <span class="n">
+              {#if at > i + 1}<Icon name="check" size={13} w={2.4} />{:else}{i + 1}{/if}
+            </span>{s}
+          </li>
+        {/each}
+      </ol>{/if}
     {#if waiting}<Button size="s" tone="dark" onclick={(e) => showImport(surface(e, '.panel'))}>Continue</Button>{/if}
   </Panel>
 
+  {#if live.length}<Panel class="fresh" r={42} ring={7} fill="var(--well)" edge="none">
+      <h2>How current</h2>
+      <p>
+        {bankThrough ? `Bank records reach ${day(bankThrough, asOf)}.` : 'No bank records yet.'} Oldest import first.
+      </p>
+      <ul>
+        {#each ages as a (a.kind)}
+          <li><span>{kinds[a.kind]}</span><b class="num">{day(a.at, asOf)}</b></li>
+        {/each}
+      </ul>
+    </Panel>{/if}
+
   <Panel class="missing" r={42} ring={7} fill="var(--well-2)" edge="none">
-    <h2>{gaps.length ? 'Still missing' : 'Every kind is here'}</h2>
+    <h2>{!data ? 'What is here' : gaps.length ? 'Still missing' : 'Every kind is here'}</h2>
     {#if gaps.length}
       <ul>
         {#each gaps.slice(0, 3) as g}<li><b>{g.what}</b><span>Answers: {g.unlocks}.</span></li>{/each}
       </ul>
       {#if gaps.length > 3}<p>And {plural(gaps.length - 3, 'more kind')}.</p>{/if}
-    {:else}
+    {:else if data}
       <p>
         Bank, sales, processor, invoices, bills and stock have all been imported. Add newer exports to stay current.
       </p>
@@ -618,7 +643,31 @@
     top: 0;
   }
   .aside {
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .aside :global(.fresh) {
+    padding: 18px 24px;
+    display: grid;
+    gap: 8px;
+  }
+  :global(.fresh) li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    font-size: var(--t-label);
+    line-height: 1.3;
+  }
+  :global(.fresh) li b {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .fold b {
+    font-weight: 600;
+    color: var(--ink);
   }
   .aside :global(.guide),
   .aside :global(.missing) {
@@ -721,11 +770,14 @@
   }
   @container room (max-width: 1090px) {
     .aside {
-      grid-template: 'a b' auto 'a c' auto / 1fr 1fr;
+      grid-template: 'a b' auto 'd b' auto 'c b' auto / 1fr 1fr;
       padding: 0 10px 14px;
     }
     .aside :global(.guide) {
       grid-area: a;
+    }
+    .aside :global(.fresh) {
+      grid-area: d;
     }
     .aside :global(.missing) {
       grid-area: b;

@@ -12,6 +12,7 @@
   import { query } from '../../lib/state/query.svelte';
   import { problem } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Figures from '../../lib/ui/Figures.svelte';
   import Missing from '../../lib/ui/Missing.svelte';
   import Orb from '../../lib/ui/Orb.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
@@ -111,7 +112,6 @@
         : 'No problems found in your bills',
   );
   const credit = $derived(credits.data?.[0]);
-  const room = $derived(Math.max(1, Math.floor((stage.h - stage.nestH - stage.shelfY - 8) / 56)));
 </script>
 
 {#if first.data && spend !== undefined}
@@ -165,21 +165,32 @@
       </div>
     </Panel>
 
-    <div class="figs" style:top="{stage.shelfY + 12}px" style:width="{stage.nestW - 14}px">
-      <button onclick={(e) => openDrill(e.currentTarget, first.data!.open_drill, 'Unpaid bills')}>
-        <span>Unpaid bills</span><b class="num">{money(first.data.open_total, { whole: true })}</b>
-      </button>
-      {#if room > 1 && spend}<button onclick={(e) => openDrill(e.currentTarget, spend.total_drill, 'Money out')}>
-          <span>Out this month</span><b class="num">{money(spend.total, { whole: true })}</b>
-        </button>{/if}
-      {#if room > 2 && spend}<button
-          onclick={(e) => openDrill(e.currentTarget, spend.uncategorised_drill, 'No category')}
-        >
-          <span>Without a category</span><b class="num">{money(spend.uncategorised, { whole: true })}</b>
-        </button>{/if}
-    </div>
+    <Figures
+      top={stage.shelfY}
+      items={[
+        {
+          label: 'Unpaid bills',
+          value: money(first.data.open_total, { whole: true }),
+          onopen: (el) => openDrill(el, first.data!.open_drill, 'Unpaid bills'),
+        },
+        ...(spend
+          ? [
+              {
+                label: 'Out this month',
+                value: money(spend.total, { whole: true }),
+                onopen: (el: HTMLElement) => openDrill(el, spend.total_drill, 'Money out'),
+              },
+              {
+                label: 'Without a category',
+                value: money(spend.uncategorised, { whole: true }),
+                onopen: (el: HTMLElement) => openDrill(el, spend.uncategorised_drill, 'No category'),
+              },
+            ]
+          : []),
+      ]}
+    />
 
-    <div class="list" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 12}px">
+    <div class="list" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 86}px">
       <Panel class="lp" r={36}>
         <header>
           <h2>Bills</h2>
@@ -216,7 +227,7 @@
                       {b.number ?? 'No number'}{b.due_on
                         ? `, due ${day(b.due_on, app.business?.as_of_date ?? undefined)}`
                         : ''}{#if b.flags.length}<em>
-                          {' '}· {flagWords[b.flags[0]!]}{b.flags.length > 1 ? ` +${b.flags.length - 1}` : ''}
+                          , {flagWords[b.flags[0]!]}{b.flags.length > 1 ? ` +${b.flags.length - 1}` : ''}
                         </em>{/if}
                     </small>
                   </span>
@@ -270,8 +281,8 @@
       <span>{loaded ? plural(found.length, 'finding') : ''}</span>
     </div>
     <div class="fl">
-      {#each found as f (f.key)}{const x = $derived(describe(f))}<SatinRow
-          tone={x.tone}
+      {#each found as f, i (f.key)}{const x = $derived(describe(f))}<SatinRow
+          tone={i < 3 ? x.tone : 'plain'}
           icon={x.icon}
           title={x.title}
           figures={[{ label: x.label, value: x.value }]}
@@ -340,33 +351,6 @@
   .ctl-b :global(.btn) {
     flex: 1;
     padding: 0 6px;
-  }
-  .figs {
-    position: absolute;
-    left: 12px;
-    display: grid;
-    gap: 4px;
-  }
-  .figs button {
-    display: grid;
-    padding: 4px 16px;
-    height: 52px;
-    border-radius: 18px;
-    align-content: center;
-  }
-  .figs button:hover {
-    background: color-mix(in srgb, var(--pearl) 45%, transparent);
-  }
-  .figs span {
-    font-size: var(--t-label);
-    color: var(--ink-2);
-    line-height: 1.2;
-  }
-  .figs b {
-    font-size: var(--t-figure);
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1.15;
   }
   .list {
     position: absolute;

@@ -13,9 +13,11 @@
   import Panel from '../../lib/ui/Panel.svelte';
   import Weeks from '../../lib/ui/Weeks.svelte';
   import AssumptionsSheet from './AssumptionsSheet.svelte';
+  import Figures from '../../lib/ui/Figures.svelte';
   import BalancePath from './BalancePath.svelte';
   import BridgeSheet from './BridgeSheet.svelte';
   import CanPay from './CanPay.svelte';
+  import LowPoint from './LowPoint.svelte';
   import ScenarioPanel from './ScenarioPanel.svelte';
   import WeekSheet from './WeekSheet.svelte';
   import { HORIZON, reset, run, what } from './scenario.svelte';
@@ -98,8 +100,6 @@
   );
   const habits = $derived((assumptions.data ?? []).filter((a) => a.kind === 'payment_delay').length);
   const averages = $derived((assumptions.data ?? []).filter((a) => a.kind === 'expected_inflow').length);
-  // How many figures fit between the shelf edge and the nested tile.
-  const room = $derived(Math.max(1, Math.floor((stage.h - stage.nestH - stage.shelfY - 8) / 56)));
   let assume = $state<HTMLElement>();
 </script>
 
@@ -143,26 +143,31 @@
       {/if}
     </Panel>
 
-    <div class="figs" style:top="{stage.shelfY + 12}px" style:width="{stage.nestW - 14}px">
-      {#if shownOutlook}
-        <button onclick={(e) => openDay(shownOutlook.lowest_low.date, e.currentTarget)}>
-          <span>Lowest without estimates</span>
-          <b class={['num', shownOutlook.lowest_low.low.minor < 0 && 'neg']}>
-            {money(shownOutlook.lowest_low.low, { whole: true })}
-          </b>
-        </button>
-        {#if room > 1}<button onclick={(e) => openDay(shownOutlook.lowest_expected.date, e.currentTarget)}>
-            <span>Lowest expected, {day(shownOutlook.lowest_expected.date)}</span>
-            <b class="num">{money(shownOutlook.lowest_expected.expected, { whole: true })}</b>
-          </button>{/if}
-        {#if room > 2}<button onclick={(e) => openDay(shownOutlook.as_of, e.currentTarget)}>
-            <span>In the bank, {day(shownOutlook.as_of)}</span>
-            <b class="num">{money(shownOutlook.opening, { whole: true })}</b>
-          </button>{/if}
-      {/if}
-    </div>
+    {#if shownOutlook}
+      <Figures
+        top={stage.shelfY}
+        items={[
+          {
+            label: 'Lowest without estimates',
+            value: money(shownOutlook.lowest_low.low, { whole: true }),
+            neg: shownOutlook.lowest_low.low.minor < 0,
+            onopen: (el) => openDay(shownOutlook.lowest_low.date, el),
+          },
+          {
+            label: `Lowest expected, ${day(shownOutlook.lowest_expected.date)}`,
+            value: money(shownOutlook.lowest_expected.expected, { whole: true }),
+            onopen: (el) => openDay(shownOutlook.lowest_expected.date, el),
+          },
+          {
+            label: `In the bank, ${day(shownOutlook.as_of)}`,
+            value: money(shownOutlook.opening, { whole: true }),
+            onopen: (el) => openDay(shownOutlook.as_of, el),
+          },
+        ]}
+      />
+    {/if}
 
-    <div class="path" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 12}px">
+    <div class="path" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 86}px">
       <Panel class="pathp" r={36}>
         <BalancePath {base} changed={trial} onopen={openDay} />
       </Panel>
@@ -192,6 +197,7 @@
   <div class="aside cash-aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
     <ScenarioPanel asOf={base.as_of} />
     <CanPay asOf={base.as_of} />
+    {#if shownOutlook}<LowPoint low={shownOutlook.lowest_low} {weeks} onopen={openWeek} />{/if}
   </div>
 {:else}
   <div class="content" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
@@ -258,37 +264,6 @@
     flex: 1;
     padding: 0 6px;
   }
-  .figs {
-    position: absolute;
-    left: 12px;
-    display: grid;
-    gap: 4px;
-  }
-  .figs button {
-    display: grid;
-    padding: 4px 16px;
-    height: 52px;
-    border-radius: 18px;
-    align-content: center;
-  }
-  .figs button:hover {
-    background: color-mix(in srgb, var(--pearl) 45%, transparent);
-  }
-  .figs span {
-    font-size: var(--t-label);
-    color: var(--ink-2);
-    line-height: 1.2;
-    white-space: nowrap;
-  }
-  .figs b {
-    font-size: var(--t-figure);
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1.15;
-  }
-  .neg {
-    color: var(--st-late);
-  }
   .path {
     position: absolute;
     right: 14px;
@@ -317,7 +292,8 @@
     overflow-wrap: break-word;
   }
   .nest :global(.asm p) {
-    margin-top: 14px;
+    margin-top: 16px;
+    max-width: 21ch;
     font-size: var(--t-label);
     color: var(--ink-3);
     line-height: 1.35;

@@ -11,15 +11,15 @@ const HOME: StageSpec = { shelf: 0.497, nestW: 0.33, nestH: 0.29 };
 export const specs: Record<string, StageSpec> = {
   home: HOME,
   in: { shelf: 0.48, nestW: 0.3, nestH: 0.25 },
-  out: { shelf: 0.5, nestW: 0.31, nestH: 0.27 },
-  cash: { shelf: 0.6, nestW: 0.36, nestH: 0.2 },
+  out: { shelf: 0.48, nestW: 0.31, nestH: 0.27 },
+  cash: { shelf: 0.54, nestW: 0.36, nestH: 0.2 },
   fees: { shelf: 0.54, nestW: 0.34, nestH: 0.26 },
-  recv: { shelf: 0.5, nestW: 0.31, nestH: 0.25 },
+  recv: { shelf: 0.48, nestW: 0.31, nestH: 0.25 },
   subs: { shelf: 0.5, nestW: 0.3, nestH: 0.24 },
   disp: { shelf: 0.5, nestW: 0.32, nestH: 0.25 },
   records: { shelf: 0.5, nestW: 0.3, nestH: 0.24 },
   settings: { shelf: 0.3, nestW: 0.28, nestH: 0.22 },
-  welcome: { shelf: 0.56, nestW: 0.26, nestH: 0.2 },
+  welcome: { shelf: 0.62, nestW: 0.26, nestH: 0.2 },
 };
 export const stage = $state({
   w: 0,
@@ -30,6 +30,8 @@ export const stage = $state({
   notch: { cx: 0, half: 88, depth: 66, run: 104 },
   section: 'home',
   receded: false,
+  /** The sample tour sits beside search, so the notch widens to hold both. */
+  tour: false,
   tint: null as string | null,
 });
 let raf = 0;
