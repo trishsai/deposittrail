@@ -87,7 +87,7 @@ const SQUARE_TRANSACTIONS: &[TargetField] = fields![
 
 const SQUARE_TRANSFERS: &[TargetField] = fields![
     "deposit_date", "Transfer date", Date, true, ["deposit date", "transfer date", "sent date", "date"], "The day Square sent the money.";
-    "arrival_date", "Expected arrival", Date, false, ["arrival date", "expected deposit date", "estimated arrival"], "";
+    "arrival_date", "Expected arrival", Date, false, ["arrival date", "expected deposit date", "estimated arrival", "estimated arrival date"], "";
     "deposit_id", "Deposit ID", Text, true, ["deposit id", "transfer id"], "Rows with the same ID arrive as one deposit.";
     "transaction_id", "Transaction ID", Text, false, ["transaction id", "payment id"], "";
     "type", "Type", Text, false, ["type"], "";

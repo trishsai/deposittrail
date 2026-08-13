@@ -24,10 +24,10 @@ mod text;
 
 pub use figures::evidence as figures_evidence;
 pub use figures::{Explained, Unexplained, explained, rows, unexplained};
-pub use route::{route_get, routes, routes_list};
+pub use route::{home as home_routes, route_get, routes, routes_list};
 pub use text::{add_business_days, business_days_after, is_business_day, normalize, payer_text};
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::{Connection, params};
 
@@ -121,6 +121,55 @@ pub fn run(conn: &Connection, business_id: i64) -> ApiResult<usize> {
     }
     exceptions::clear_stale(conn, business_id, "money_in_search/", &seen)?;
     Ok(changes)
+}
+
+/// Money that has very likely arrived but waits for the owner's word.
+#[derive(Debug, Clone)]
+pub struct Awaiting {
+    pub group_id: i64,
+    pub bank_transaction_id: i64,
+    pub received_on: String,
+    /// The whole deposit.
+    pub deposit: i64,
+    /// The part of it the suggestion applies to this invoice.
+    pub amount: i64,
+}
+
+/// Suggestions below this say too little to stop treating an invoice as unpaid.
+const STRONG_PPM: i64 = 500_000;
+
+/// Invoices covered by a strong suggested match: the only suggestion for its deposit, and
+/// more than an amount that happens to fit. Keyed by invoice id.
+pub fn awaiting_confirmation(
+    conn: &Connection,
+    business_id: i64,
+) -> ApiResult<BTreeMap<i64, Awaiting>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT i.record_id, g.id, t.id, t.posted_on, t.amount_minor, i.amount_minor
+         FROM match_groups g
+         JOIN match_members b ON b.match_group_id = g.id AND b.record_kind = 'bank_transaction'
+         JOIN bank_transactions t ON t.id = b.record_id
+         JOIN match_members i ON i.match_group_id = g.id AND i.record_kind = 'invoice'
+         JOIN customer_invoices ci ON ci.id = i.record_id AND ci.status IN ('open','partial')
+         WHERE g.business_id = ?1 AND g.status = 'proposed' AND g.kind = 'invoice_payment'
+           AND g.confidence_ppm >= ?2
+           AND (SELECT count(*) FROM match_members o
+                JOIN match_groups og ON og.id = o.match_group_id AND og.status = 'proposed'
+                WHERE o.record_kind = 'bank_transaction' AND o.record_id = t.id) = 1
+         ORDER BY t.posted_on, g.id, i.record_id",
+    )?;
+    let mut out = BTreeMap::new();
+    let mut rows = stmt.query(params![business_id, STRONG_PPM])?;
+    while let Some(r) = rows.next()? {
+        out.entry(r.get(0)?).or_insert(Awaiting {
+            group_id: r.get(1)?,
+            bank_transaction_id: r.get(2)?,
+            received_on: r.get(3)?,
+            deposit: r.get(4)?,
+            amount: r.get(5)?,
+        });
+    }
+    Ok(out)
 }
 
 /// Drop matches that refer to records about to be deleted (import undo), including ones the

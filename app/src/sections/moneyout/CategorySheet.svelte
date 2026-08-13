@@ -49,89 +49,103 @@
 
 {#if d}
   <SheetFrame
+    size="medium"
     title={d.spend.category.name}
     figure={money(d.spend.amount)}
     sub="{d.period.label}.{d.previous ? ` The period before was ${money(d.previous)}.` : ''}"
   >
-    <h2>By month</h2>
-    <div class="plot">
-      <FineBars
-        data={bars}
-        tint={catColor(d.spend.category)}
-        format={(n) => axis(n, currency)}
-        onselect={(b, el) => {
-          const s = d.series.find((x) => x.start === b.id);
-          if (s)
-            void openDrill(
-              el,
-              {
-                op: 'rows_query',
-                args: {
-                  business_id,
-                  query: {
-                    set: 'category',
-                    category_id: categoryId,
-                    period: { kind: 'custom', start: s.start, end: s.end },
+    <section class="well">
+      <h2>By month</h2>
+      <div class="plot">
+        <FineBars
+          data={bars}
+          tint={catColor(d.spend.category)}
+          format={(n) => axis(n, currency)}
+          onselect={(b, el) => {
+            const s = d.series.find((x) => x.start === b.id);
+            if (s)
+              void openDrill(
+                el,
+                {
+                  op: 'rows_query',
+                  args: {
+                    business_id,
+                    query: {
+                      set: 'category',
+                      category_id: categoryId,
+                      period: { kind: 'custom', start: s.start, end: s.end },
+                    },
                   },
                 },
-              },
-              `${d.spend.category.name}, ${s.label}`,
-            );
-        }}
-      />
-    </div>
-    <h2>Where it goes</h2>
-    <table>
-      <tbody>
-        {#each d.merchants.slice(0, 12) as m (m.name)}<tr>
-            <th scope="row">
-              <button class="link" onclick={(e) => openDrill(e.currentTarget.closest('tr')!, m.drill, m.name)}>
-                {m.name}
-              </button>
-            </th>
-            <td class="dim">{m.count} {m.count === 1 ? 'payment' : 'payments'}</td>
-            <td class="r num">{money(m.amount)}</td>
-          </tr>{/each}
-      </tbody>
-    </table>
-    <div class="rh">
-      <h2>Latest rows</h2>
-      <label><input type="checkbox" bind:checked={rule} />Also move future rows from the same name</label>
-    </div>
-    <table>
-      <tbody>
-        {#each d.recent.slice(0, 25) as r (r.ref.kind + r.ref.id)}<tr>
-            <th scope="row">
-              <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), r.ref, r.description)}>
-                {r.description}
-              </button>
-              <br /><span class="dim">{r.date ? day(r.date) : ''}</span>
-            </th>
-            <td class="mv">
-              <select
-                class="field"
-                aria-label="Move {r.description} to"
-                value={categoryId}
-                onchange={(e) => move(r, +e.currentTarget.value)}
-              >
-                {#each cats.data?.filter((c) => c.kind === 'expense') ?? [] as c (c.id)}<option value={c.id}>
-                    {c.name}
-                  </option>{/each}
-              </select>
-            </td>
-            <td class="r num">{money(r.amount)}</td>
-          </tr>{/each}
-      </tbody>
-    </table>
+                `${d.spend.category.name}, ${s.label}`,
+              );
+          }}
+        />
+      </div>
+    </section>
+    <section class="well">
+      <h2>Where it goes</h2>
+      <table>
+        <tbody>
+          {#each d.merchants.slice(0, 12) as m (m.name)}<tr>
+              <th scope="row">
+                <button class="link" onclick={(e) => openDrill(e.currentTarget.closest('tr')!, m.drill, m.name)}>
+                  {m.name}
+                </button>
+              </th>
+              <td class="dim">{m.count} {m.count === 1 ? 'payment' : 'payments'}</td>
+              <td class="r num">{money(m.amount)}</td>
+            </tr>{/each}
+        </tbody>
+      </table>
+    </section>
+    <section class="well">
+      <div class="rh">
+        <h2>Latest rows</h2>
+        <label class="tick">
+          <input type="checkbox" bind:checked={rule} />Also move future rows from the same name
+        </label>
+      </div>
+      <table>
+        <tbody>
+          {#each d.recent.slice(0, 25) as r (r.ref.kind + r.ref.id)}<tr>
+              <th scope="row">
+                <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), r.ref, r.description)}>
+                  {r.description}
+                </button>
+                <br /><span class="dim">{r.date ? day(r.date) : ''}</span>
+              </th>
+              <td class="mv">
+                <select
+                  class="field"
+                  aria-label="Move {r.description} to"
+                  value={categoryId}
+                  onchange={(e) => move(r, +e.currentTarget.value)}
+                >
+                  {#each cats.data?.filter((c) => c.kind === 'expense') ?? [] as c (c.id)}<option value={c.id}>
+                      {c.name}
+                    </option>{/each}
+                </select>
+              </td>
+              <td class="r num">{money(r.amount)}</td>
+            </tr>{/each}
+        </tbody>
+      </table>
+    </section>
     {#snippet footer()}
       <Button tone="dark" onclick={(e) => openDrill(e.currentTarget, d.spend.drill, d.spend.category.name)}>
         All rows this period
       </Button>
     {/snippet}
   </SheetFrame>
-{:else if q.error}<SheetFrame title="This category could not be opened" sub={q.error.message}>
-    <span></span>
-  </SheetFrame>{/if}
+{:else}
+  <SheetFrame
+    size="medium"
+    ready={!!q.error}
+    title={q.error ? 'This category could not be opened' : 'Category'}
+    sub={q.error?.message ?? ''}
+  />
+{/if}
 
 <style>
   .plot {

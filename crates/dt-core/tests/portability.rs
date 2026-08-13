@@ -127,6 +127,19 @@ fn an_encrypted_backup_restores_what_was_there_and_keeps_a_safety_copy() {
 }
 
 #[test]
+fn a_backup_shows_in_every_business_activity_log() {
+    let f = named("Bakehouse");
+    let out = tempfile::tempdir().unwrap();
+    let log = |business: i64| {
+        let page = dispatch(&f.ctx, "audit_list", json!({ "business_id": business })).unwrap();
+        page["rows"].as_array().unwrap().iter().filter(|r| r["action"] == "backup.create").count()
+    };
+    assert_eq!(log(f.business), 0);
+    backup(&f, out.path(), "one.dtbackup", PASS);
+    assert_eq!(log(f.business), 1);
+}
+
+#[test]
 fn a_wrong_or_damaged_backup_changes_nothing() {
     let f = open();
     records(&f.ctx, f.business, "ORIGINAL");

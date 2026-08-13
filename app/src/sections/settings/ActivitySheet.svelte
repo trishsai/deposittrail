@@ -7,7 +7,7 @@
   import { problem } from '../../lib/state/toast.svelte';
   import { stamp } from '../../lib/format';
   import Button from '../../lib/ui/Button.svelte';
-  import Frame from './Frame.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { actionWords } from './words';
 
   let rows = $state.raw<AuditEntry[]>([]),
@@ -27,18 +27,23 @@
   onMount(more);
 </script>
 
-<Frame title="Activity log" note="Every change made on this computer, newest first.">
-  {#if !loading && !rows.length}<p class="plain">Nothing has been changed yet.</p>{/if}
-  <ul>
+<SheetFrame
+  size="medium"
+  ready={!loading || rows.length > 0}
+  title="Activity log"
+  sub="Every change made on this computer, newest first."
+>
+  {#if !loading && !rows.length}<p class="note">Nothing has been changed yet.</p>{/if}
+  <ul class="well">
     {#each rows as r (r.id)}
       <li>
         <b>{actionWords(r.action)}</b>
-        <span class="num">{stamp(r.at)} · {r.actor === 'owner' ? 'You' : r.actor}</span>
+        <span class="num"><i>{r.actor === 'owner' ? 'You' : r.actor}</i>{stamp(r.at)}</span>
       </li>
     {/each}
   </ul>
   {#if next}<div><Button busy={loading} onclick={more}>Show more</Button></div>{/if}
-</Frame>
+</SheetFrame>
 
 <style>
   li {
@@ -47,9 +52,15 @@
     justify-content: space-between;
     gap: 2px 16px;
     padding: 10px 0;
-    box-shadow: inset 0 -1px 0 var(--line);
     content-visibility: auto;
     contain-intrinsic-size: auto 41px;
+  }
+  li + li {
+    box-shadow: inset 0 1px 0 var(--line);
+  }
+  i {
+    font-style: normal;
+    margin-right: 14px;
   }
   b {
     font-weight: 540;

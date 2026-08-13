@@ -54,14 +54,15 @@ const facts = {};
 const rects = {};
 let frameSize;
 
-/** Writes AVIF and WebP at each width and records the picture's shape. */
+/** Writes AVIF and WebP at each width and records the picture's shape.
+ *  The satin gradients show blocks below these qualities. */
 async function write(name, theme, buffer, widths) {
   const meta = await sharp(buffer).metadata();
   const made = [...new Set(widths.map((w) => Math.min(w, meta.width)))];
   for (const w of made) {
     const img = sharp(buffer).resize({ width: w });
-    await img.clone().avif({ quality: 52, effort: 4, chromaSubsampling: '4:4:4' }).toFile(`${out}/${name}-${theme}-${w}.avif`);
-    await img.clone().webp({ quality: 74, effort: 4 }).toFile(`${out}/${name}-${theme}-${w}.webp`);
+    await img.clone().avif({ quality: 70, effort: 6, chromaSubsampling: '4:4:4' }).toFile(`${out}/${name}-${theme}-${w}.avif`);
+    await img.clone().webp({ quality: 86, effort: 5 }).toFile(`${out}/${name}-${theme}-${w}.webp`);
   }
   shots[name] = { widths: made, width: meta.width, height: meta.height };
 }

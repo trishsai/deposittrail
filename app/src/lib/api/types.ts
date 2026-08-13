@@ -85,6 +85,8 @@ export type BillDetail = { summary: BillSummary, lines: Array<BillLine>, payment
  */
 prior: PriorBill | null, };
 
+export type BillDuplicateReq = { business_id: number, bill_id: number, duplicate_of: number, note: string | null, };
+
 export type BillFlag = "possible_duplicate" | "paid_twice" | "price_increase" | "new_surcharge" | "quantity_mismatch" | "credit_outstanding" | "overdue" | "needs_confirmation";
 
 export type BillLine = { line_no: number, kind: string, description: string, product: RecordRef | null, quantity_micro: number | null, unit: string | null, pack_size_micro: number | null, pack_unit: string | null, unit_price_micro: number | null, 
@@ -97,7 +99,11 @@ export type BillList = { rows: Array<BillSummary>, total_count: number, open_tot
 
 export type BillStatus = "received" | "approved" | "scheduled" | "partial" | "paid" | "void" | "disputed";
 
-export type BillSummary = { ref: RecordRef, vendor: RecordRef, vendor_name: string, number: string | null, issued_on: string | null, due_on: string | null, amount: Money, paid: Money, status: BillStatus, category: CategoryTag | null, flags: Array<BillFlag>, source_file_id: number, };
+export type BillSummary = { ref: RecordRef, vendor: RecordRef, vendor_name: string, number: string | null, issued_on: string | null, due_on: string | null, amount: Money, paid: Money, status: BillStatus, category: CategoryTag | null, flags: Array<BillFlag>, source_file_id: number, 
+/**
+ * Set when the owner marked this bill as a copy. A copy counts in no total.
+ */
+duplicate_of: RecordRef | null, };
 
 export type BillsListReq = { business_id: number, status?: BillStatus | null, vendor_id?: number | null, search?: string | null, page?: PageReq | null, };
 
@@ -427,7 +433,11 @@ export type Freshness = { last_import_at: string | null, bank_through: string | 
  */
 stale_days: number | null, };
 
-export type Headline = { text: string, tone: Tone, drill: Drill, reason_codes: Array<string>, };
+export type Headline = { text: string, 
+/**
+ * The same point in at most 34 characters.
+ */
+short: string, tone: Tone, drill: Drill, reason_codes: Array<string>, };
 
 export type IdReq = { business_id: number, id: number, };
 
@@ -509,7 +519,12 @@ export type InvoiceDetail = { summary: InvoiceSummary, sources: Array<SourceRef>
 
 export type InvoiceStatus = "open" | "partial" | "overdue" | "disputed" | "paid" | "void";
 
-export type InvoiceSummary = { ref: RecordRef, number: string, customer: RecordRef, customer_name: string, issued_on: string, due_on: string | null, amount: Money, paid: Money, open: Money, status: InvoiceStatus, days_overdue: number, };
+export type InvoiceSummary = { ref: RecordRef, number: string, customer: RecordRef, customer_name: string, issued_on: string, due_on: string | null, amount: Money, paid: Money, open: Money, status: InvoiceStatus, days_overdue: number, 
+/**
+ * Part of `open` that a strong suggested match covers, waiting to be confirmed.
+ * Such money is not late: review the match before chasing it.
+ */
+awaiting_confirmation: Money | null, };
 
 export type Job = { id: number, business_id: number | null, kind: string, status: JobStatus, current: number, total: number | null, message: string | null, 
 /**
@@ -624,7 +639,11 @@ export type OffersCompareReq = { business_id: number, processor_id?: number | nu
 
 export type Ok = { ok: boolean, };
 
-export type Outlook = { as_of: string, opening: Money, horizon_days: number, days: Array<OutlookDay>, lowest_expected: OutlookDay, lowest_low: OutlookDay, assumptions: Array<Assumption>, disclaimer: string, };
+export type Outlook = { as_of: string, opening: Money, horizon_days: number, days: Array<OutlookDay>, lowest_expected: OutlookDay, lowest_low: OutlookDay, assumptions: Array<Assumption>, disclaimer: string, 
+/**
+ * Which accounts `opening` counts, when some are left out.
+ */
+opening_note: string | null, };
 
 export type OutlookDay = { date: string, expected: Money, 
 /**
@@ -778,7 +797,12 @@ export type ReminderDraft = {
 /**
  * `null` until saved.
  */
-id?: number | null, invoice_id: number, stage: ReminderStage, to_email?: string | null, subject: string, body: string, exported_at?: string | null, };
+id?: number | null, invoice_id: number, stage: ReminderStage, to_email?: string | null, subject: string, body: string, exported_at?: string | null, 
+/**
+ * Set when a suggested match already covers part of the invoice. Show it with the
+ * draft.
+ */
+warning?: string | null, };
 
 export type ReminderDraftReq = { business_id: number, invoice_id: number, stage: ReminderStage, };
 
@@ -796,7 +820,11 @@ export type RenewalsReq = { business_id: number, start: string, end: string, };
 
 export type ReorderRow = { product: RecordRef, name: string, unit: string, on_hand_micro: number, counted_on: string, weekly_usage_micro: number | null, weeks_of_cover_ppm: number | null, suggested_quantity_micro: number | null, estimated_cost: Money | null, basis: string, };
 
-export type Route = { ref: RecordRef, title: string, amount: Money, date: string, state: StageState, stages: Array<RouteStage>, links: Array<RouteLink>, };
+export type Route = { ref: RecordRef, title: string, 
+/**
+ * Short plain name with no processor ids, such as "Square payout". `title` keeps them.
+ */
+label: string, amount: Money, date: string, state: StageState, stages: Array<RouteStage>, links: Array<RouteLink>, };
 
 export type RouteDetail = { ref: RecordRef, route: Route, 
 /**
@@ -1044,6 +1072,8 @@ export interface Ops {
   bill_get: { args: IdReq; result: BillDetail };
   bill_approve: { args: BillDecideReq; result: BillDecision };
   bill_unapprove: { args: BillDecideReq; result: BillDecision };
+  bill_mark_duplicate: { args: BillDuplicateReq; result: BillDecision };
+  bill_unmark_duplicate: { args: BillDecideReq; result: BillDecision };
   bill_duplicates: { args: BusinessIdReq; result: Array<DuplicateGroup> };
   credits_outstanding: { args: BusinessIdReq; result: Array<CreditRow> };
   bill_three_way: { args: ThreeWayReq; result: Avail<ThreeWay> };

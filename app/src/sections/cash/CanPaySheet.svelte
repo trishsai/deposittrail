@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CanPay } from '../../lib/api/types';
-  import { day, money } from '../../lib/format';
+  import { day, money, words } from '../../lib/format';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import CashRows from './CashRows.svelte';
   import { answers } from './answer';
@@ -8,8 +8,9 @@
 </script>
 
 <SheetFrame
+  size="medium"
   title="{answers[answer.answer].label}: {money(answer.amount)} on {day(answer.date)}"
-  sub="{answer.text} {answer.caveat}"
+  sub={words(`${answer.text} ${answer.caveat}`)}
 >
   {#snippet lead()}
     <dl>
@@ -27,8 +28,10 @@
         </div>{/if}
     </dl>
   {/snippet}
-  <h2>What drives it</h2>
-  <CashRows items={answer.items} />
+  <section class="well">
+    <h2>What drives it</h2>
+    <CashRows items={answer.items} />
+  </section>
 </SheetFrame>
 
 <style>

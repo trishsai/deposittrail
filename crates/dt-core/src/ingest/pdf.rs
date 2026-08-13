@@ -917,7 +917,10 @@ fn fee_kind(name: &str) -> &'static str {
         .any(|w| n.contains(w))
     {
         "monthly"
-    } else if ["processing", "transaction", "discount", "card fee"].iter().any(|w| n.contains(w)) {
+    } else if ["processing", "transaction", "discount", "card fee", "per-item", "per item"]
+        .iter()
+        .any(|w| n.contains(w))
+    {
         "transaction"
     } else {
         "other"
@@ -1356,7 +1359,7 @@ struct FileRow {
 fn pdf_file(ctx: &Ctx, business: i64, file: i64) -> ApiResult<FileRow> {
     let (stored, pages): (Option<String>, u32) = ctx.db.read(|c| {
         c.query_row(
-            "SELECT stored_path, coalesce(page_count, 1) FROM source_files WHERE business_id = ?1 AND id = ?2 AND media_type = 'application/pdf'",
+            "SELECT stored_path, coalesce(page_count, 1) FROM source_files WHERE business_id = ?1 AND id = ?2 AND media_type = 'application/pdf' AND stored_path IS NOT NULL",
             params![business, file],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
@@ -1562,6 +1565,14 @@ fn update_record(
 
 /// Op `pdf_confirm_field`. Confirm, correct or reject a field; updates what depends on it.
 pub fn confirm_field(ctx: &Ctx, req: PdfConfirmReq) -> ApiResult<PdfField> {
+    let business = req.business_id;
+    let field = confirm_field_deferred(ctx, req)?;
+    crate::pipeline::after_import(ctx, business)?;
+    Ok(field)
+}
+
+/// `confirm_field` without the pipeline that follows it.
+pub(crate) fn confirm_field_deferred(ctx: &Ctx, req: PdfConfirmReq) -> ApiResult<PdfField> {
     let field = ctx.db.write(|tx| {
         let (file, name): (i64, String) = tx
             .query_row("SELECT source_file_id, field FROM pdf_fields WHERE business_id = ?1 AND id = ?2", params![req.business_id, req.field_id], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -1611,6 +1622,5 @@ pub fn confirm_field(ctx: &Ctx, req: PdfConfirmReq) -> ApiResult<PdfField> {
             .next()
             .ok_or_else(|| ApiError::not_found("that value"))
     })?;
-    crate::pipeline::after_import(ctx, req.business_id)?;
     Ok(field)
 }

@@ -1,29 +1,46 @@
+<script module lang="ts">
+  import { specs } from '../../lib/stage/geometry.svelte';
+  // The same shelf as the other sections. Set as this module loads, before the stage takes its shape.
+  specs.settings = { shelf: 0.52, nestW: 0.29, nestH: 0.24 };
+</script>
+
 <script lang="ts">
-  // Business, money cushion and appearance on the shelf; data actions below; categories and AI beside.
+  // The business's own records stand behind the shelf; one settings topic at a time sits on it;
+  // the last backup is in the nest and the categories are beside.
   import type { Component } from 'svelte';
   import { fade } from 'svelte/transition';
   import { call, isTauri, revealFile } from '../../lib/api/client';
-  import { money, parseAmount, amountText } from '../../lib/format';
+  import type { RowSet } from '../../lib/api/types';
+  import { amountText, count, day, money, parseAmount, plural, stamp } from '../../lib/format';
   import { catColor } from '../../lib/design/category';
   import { applyTheme, theme, type Theme } from '../../lib/design/theme.svelte';
+  import { openDrill } from '../../lib/evidence/open';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { stage } from '../../lib/stage/geometry.svelte';
+  import { goto } from '../../lib/stage/navigate.svelte';
   import { app, changed, openBusiness } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
   import { showTour, tour } from '../../lib/tour/state.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Orb from '../../lib/ui/Orb.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
+  import { actionWords } from './words';
 
   const business = $derived(app.business!);
   const zones = Intl.supportedValuesOf('timeZone');
   const bid = () => ({ business_id: business.id });
   const settings = query('settings_get', bid);
+  const detail = query('business_get', bid);
+  const imports = query('import_list', bid);
   const categories = query('categories_list', bid);
+  const spending = query('spending_get', () => ({ business_id: business.id, period: { kind: 'month' } }));
+  const log = query('audit_list', () => ({ business_id: business.id, page: { limit: 200 } }));
   const info = query('app_info', () => ({}));
   const agent = query('agent_status', () => ({}));
 
+  let topic = $state('business');
   let name = $state(''),
     zone = $state(''),
     cushion = $state(''),
@@ -40,6 +57,33 @@
   const moved = $derived(!!settings.data && wanted !== null && wanted !== (typeof kept === 'number' ? kept : 0));
   const edited = $derived(!!name.trim() && (name.trim() !== business.name || zone !== business.timezone));
   const aiOff = $derived(settings.data?.values['ai.enabled'] === false);
+
+  const n = (label: string) => detail.data?.counts.find((c) => c.label === label)?.count ?? 0;
+  const documents = $derived(imports.data?.filter((b) => b.source_kind.startsWith('pdf_')).length ?? 0);
+  const rows = (el: HTMLElement, set: RowSet, title: string) =>
+    openDrill(el, { op: 'rows_query', args: { business_id: business.id, query: set } }, title);
+  const ledger = (el: HTMLElement) => sheet(el, () => import('../../lib/files/LedgerSheet.svelte'), 'All transactions');
+  const records = $derived([
+    { label: 'Bank', count: n('Bank transactions'), mat: 'm-row-mist', open: ledger },
+    {
+      label: 'Sales',
+      count: n('Sales'),
+      mat: 'm-champagne',
+      open: (el: HTMLElement) => rows(el, { set: 'sales', period: { kind: 'all' } }, 'Sales'),
+    },
+    { label: 'Payouts', count: n('Payouts'), mat: 'm-iris', open: () => goto('in') },
+    {
+      label: 'Bills',
+      count: n('Vendor bills'),
+      mat: 'm-tide',
+      open: (el: HTMLElement) => rows(el, { set: 'vendor_bills', vendor_id: null, open_only: false }, 'Vendor bills'),
+    },
+    { label: 'Invoices', count: n('Customer invoices'), mat: 'm-pearl', open: () => goto('recv') },
+    { label: 'Documents', count: documents, mat: 'm-row-gold', open: () => goto('records') },
+  ]);
+  const backup = $derived(log.data?.rows.find((r) => r.action === 'backup.create') ?? null);
+  const finder = $derived(info.data?.platform === 'windows' ? 'Show in File Explorer' : 'Show in Finder');
+  const spent = $derived(spending.data?.state === 'ok' ? spending.data.data.categories : []);
 
   async function saveBusiness(e: SubmitEvent) {
     e.preventDefault();
@@ -69,55 +113,108 @@
     }
     saving = '';
   }
-  async function sheet(e: Event, load: () => Promise<{ default: Component<any> }>, label: string) {
-    const from = (e.currentTarget as HTMLElement).closest<HTMLElement>('.panel');
+  async function sheet(el: HTMLElement, load: () => Promise<{ default: Component<any> }>, label: string) {
+    const from = el.closest<HTMLElement>('.panel') ?? el;
     try {
       openLayer(from, (await load()).default, {}, label);
     } catch (err) {
       problem(err);
     }
   }
+  const open = (e: Event, load: () => Promise<{ default: Component<any> }>, label: string) =>
+    sheet(e.currentTarget as HTMLElement, load, label);
+  const backupSheet = (e: Event) => open(e, () => import('./BackupSheet.svelte'), 'Backup and restore');
 </script>
 
 <div class="content" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
-  <h1 class="statement">Settings</h1>
-  <p class="sub">Everything here stays on this computer.</p>
+  <div class="say">
+    <h1>Everything is on this computer</h1>
+    <p>
+      {business.name}.
+      {#if detail.data}{plural(n('Bank transactions'), 'bank transaction')} and {plural(n('Sales'), 'sale')} from {plural(
+          n('Imported files'),
+          'file',
+        )}.{/if}<br />
+      {!log.data ? '' : backup ? `Last backup ${stamp(backup.at)}.` : 'No backup has been made yet.'}
+    </p>
+  </div>
 
-  <div class="upper" style:top="{stage.shelfY + 18}px" style:bottom="{stage.nestH + 14}px">
-    <Panel class="tile" r={30}>
-      <form class="fields" onsubmit={saveBusiness}>
-        <h2>Business</h2>
-        <label>Name<input bind:value={name} maxlength="80" autocomplete="off" required /></label>
-        <label>
-          Time zone
-          <select bind:value={zone}>
-            {#each zones.includes(zone) || !zone ? zones : [zone, ...zones] as z (z)}
-              <option value={z}>{z.replaceAll('_', ' ')}</option>
-            {/each}
-          </select>
-        </label>
-        <div class="actions">
-          <Button type="submit" size="s" tone="dark" busy={saving === 'business'} disabled={!edited}>Save</Button>
-          <span class="hint">Amounts are in {business.currency}.</span>
-        </div>
-      </form>
-    </Panel>
-    <Panel class="tile" r={30}>
-      <form class="fields" onsubmit={saveCushion}>
-        <h2>Cash cushion</h2>
-        <label>
-          Keep at least, in {business.currency}
-          <input bind:value={cushion} inputmode="decimal" placeholder="0" autocomplete="off" />
-          <span class="hint">
-            {wanted === null ? 'Type an amount such as 5,000.' : 'The forecast warns when cash would drop below this.'}
-          </span>
-        </label>
-        <div class="actions">
-          <Button type="submit" size="s" busy={saving === 'cushion'} disabled={!moved}>Save cushion</Button>
-        </div>
-      </form>
-      <div class="look">
+  <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+    <b>Keep it safe</b>
+    <Button size="s" tone="dark" onclick={backupSheet}>Back up now</Button>
+    <Button size="s" onclick={backupSheet}>Restore</Button>
+    {#if isTauri}<Button size="s" tone="quiet" onclick={() => info.data && revealFile(info.data.data_dir)}>
+        {finder}
+      </Button>{/if}
+    <p class="path" title={info.data?.data_dir}><bdi>{info.data?.data_dir ?? ''}</bdi></p>
+  </Panel>
+
+  <ul class="shelved" style:height="{Math.max(64, Math.min(170, stage.shelfY - 244))}px" style:top="{stage.shelfY}px">
+    {#each records as r, i (r.label)}
+      <li style:--step={[0.82, 0.92, 1, 0.94, 0.86, 0.76][i]}>
+        <button class="rec press" onclick={(e) => r.open(e.currentTarget)}>
+          <span class="mat {r.mat}"></span>
+          <span>{r.label}</span>
+          <b class="num">{detail.data ? count(r.count) : ''}</b>
+        </button>
+      </li>
+    {/each}
+  </ul>
+
+  <div class="topics" style:top="{stage.shelfY + 14}px">
+    <Segmented
+      label="Settings topic"
+      options={[
+        { id: 'business', label: 'Business' },
+        { id: 'cushion', label: 'Cash cushion' },
+        { id: 'look', label: 'Appearance' },
+        { id: 'ai', label: 'Local AI' },
+        { id: 'activity', label: 'Activity' },
+      ]}
+      bind:value={topic}
+    />
+  </div>
+
+  <div class="surface" style:left="{stage.nestW + 18}px" style:top="{stage.shelfY + 70}px">
+    <Panel class="topic" r={34}>
+      {#if topic === 'business'}
+        <form class="fields two" onsubmit={saveBusiness}>
+          <h2>Business</h2>
+          <label>Name<input bind:value={name} maxlength="80" autocomplete="off" required /></label>
+          <label>
+            Time zone
+            <select bind:value={zone}>
+              {#each zones.includes(zone) || !zone ? zones : [zone, ...zones] as z (z)}
+                <option value={z}>{z.replaceAll('_', ' ')}</option>
+              {/each}
+            </select>
+          </label>
+          <div class="actions">
+            <Button type="submit" size="s" tone="dark" busy={saving === 'business'} disabled={!edited}>Save</Button>
+            <span class="hint">Amounts are in {business.currency}.</span>
+          </div>
+        </form>
+      {:else if topic === 'cushion'}
+        <form class="fields" onsubmit={saveCushion}>
+          <h2>Cash cushion</h2>
+          <label>
+            Keep at least, in {business.currency}
+            <input bind:value={cushion} inputmode="decimal" placeholder="0" autocomplete="off" />
+            <span class="hint">
+              {wanted === null
+                ? 'Type an amount such as 5,000.'
+                : 'The forecast warns when cash would drop below this.'}
+            </span>
+          </label>
+          <div class="actions">
+            <Button type="submit" size="s" tone="dark" busy={saving === 'cushion'} disabled={!moved}>
+              Save cushion
+            </Button>
+          </div>
+        </form>
+      {:else if topic === 'look'}
         <h2>Appearance</h2>
+        <p>System follows the setting of this computer.</p>
         <Segmented
           label="Theme"
           size="s"
@@ -129,85 +226,79 @@
           ]}
           onchange={(v) => applyTheme(v as Theme)}
         />
-      </div>
-    </Panel>
-  </div>
-
-  <div class="where" style:width="{stage.nestW - 18}px" style:height="{stage.nestH - 8}px">
-    <Panel class="tile" r={28}>
-      <h2>Your data</h2>
-      <p class="path" title={info.data?.data_dir}><bdi>{info.data?.data_dir ?? ''}</bdi></p>
-      {#if isTauri}
-        <Button size="s" onclick={() => info.data && revealFile(info.data.data_dir)}>Show folder</Button>
+      {:else if topic === 'ai'}
+        <h2>Local AI</h2>
+        <p>
+          {aiOff
+            ? 'Turned off.'
+            : !agent.data
+              ? 'Looking for a local model.'
+              : !agent.data.installed
+                ? 'Not installed. Everything works without it.'
+                : agent.data.models.length
+                  ? `Ready with ${agent.data.selected_model ?? agent.data.models[0]!.name}.`
+                  : 'Installed, with no model yet.'}
+        </p>
+        <Button size="s" onclick={(e: Event) => open(e, () => import('./AiSheet.svelte'), 'Local AI')}>Set up</Button>
+      {:else}
+        <h2>Latest changes</h2>
+        <ul class="log">
+          {#each log.data?.rows.slice(0, 4) ?? [] as r (r.id)}
+            <li><span>{actionWords(r.action)}</span><small class="num">{day(r.at.slice(0, 10))}</small></li>
+          {:else}<li>{log.data ? 'Nothing has been changed yet.' : ''}</li>{/each}
+        </ul>
+        <Button size="s" onclick={(e: Event) => open(e, () => import('./ActivitySheet.svelte'), 'Activity log')}>
+          Open the activity log
+        </Button>
       {/if}
     </Panel>
   </div>
 
-  <div class="lower" style:left="{stage.nestW + 20}px" style:height="{stage.nestH - 8}px">
-    <Panel class="tile" r={28}>
-      <h2>Keep it safe</h2>
-      <p>Backup, or take this business out.</p>
-      <div class="actions">
-        <Button size="s" onclick={(e: Event) => sheet(e, () => import('./BackupSheet.svelte'), 'Backup and restore')}>
-          Backup
-        </Button>
-        <Button
-          size="s"
-          tone="quiet"
-          onclick={(e: Event) => sheet(e, () => import('./BusinessDataSheet.svelte'), 'Export or delete')}
-        >
-          Export or delete
-        </Button>
-      </div>
+  <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
+    <Panel class="last" shape="knob-tr" r={38} bite={72} ring={9} fill="var(--well)" edge="none">
+      <h2>Last backup</h2>
+      <p>{!log.data ? '' : backup ? stamp(backup.at) : 'None yet. A backup holds every business.'}</p>
     </Panel>
-    <Panel class="tile" r={28}>
-      <h2>Record</h2>
-      <p>What changed, and what this app is made of.</p>
-      <div class="actions">
-        <Button size="s" onclick={(e: Event) => sheet(e, () => import('./ActivitySheet.svelte'), 'Activity log')}>
-          Activity log
-        </Button>
-        <Button size="s" tone="quiet" onclick={(e: Event) => sheet(e, () => import('./AboutSheet.svelte'), 'About')}>
-          About
-        </Button>
-      </div>
-    </Panel>
+    <div class="kn">
+      <Orb size={62} tone="dark" label="Back up now" onclick={backupSheet} />
+    </div>
   </div>
 </div>
 
 <div class="aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
-  <div class="stack">
-    <Panel class="tile" r={34}>
-      <h2>Categories</h2>
-      <ul>
-        {#each categories.data?.slice(0, 8) ?? [] as c (c.id)}
-          <li><i style:background={catColor(c)}></i><span title={c.name}>{c.name}</span></li>
-        {/each}
-      </ul>
-      <Button size="s" onclick={(e: Event) => sheet(e, () => import('./CategoriesSheet.svelte'), 'Categories')}>
-        {categories.data && categories.data.length > 8 ? `Edit all ${categories.data.length}` : 'Edit categories'}
-      </Button>
-    </Panel>
-    <Panel class="tile" r={34}>
-      <h2>Local AI</h2>
-      <p>
-        {aiOff
-          ? 'Turned off.'
-          : !agent.data
-            ? 'Looking for a local model.'
-            : !agent.data.installed
-              ? 'Not installed. Everything works without it.'
-              : agent.data.models.length
-                ? `Ready with ${agent.data.selected_model ?? agent.data.models[0]!.name}.`
-                : 'Installed, with no model yet.'}
-      </p>
-      <Button size="s" onclick={(e: Event) => sheet(e, () => import('./AiSheet.svelte'), 'Local AI')}>Set up</Button>
-    </Panel>
+  <Panel class="side cats" r={42} ring={7} fill="var(--well)" edge="none">
+    <h2>Categories</h2>
+    <p>Spent this month.</p>
+    <ul>
+      {#each spent.slice(0, 6) as s (s.category.ref.id)}
+        <li>
+          <i style:background={catColor(s.category)}></i>
+          <span title={s.category.name}>{s.category.name}</span>
+          <b class="num">{money(s.amount)}</b>
+        </li>
+      {/each}
+    </ul>
+    <Button size="s" onclick={(e: Event) => open(e, () => import('./CategoriesSheet.svelte'), 'Categories')}>
+      {categories.data ? `Edit all ${categories.data.length}` : 'Edit categories'}
+    </Button>
+  </Panel>
+  <Panel class="side" r={42} ring={7} fill="var(--well-2)" edge="none">
+    <h2>This business</h2>
+    <p>Take it out as a file, or remove it.</p>
+    <Button size="s" onclick={(e: Event) => open(e, () => import('./BusinessDataSheet.svelte'), 'Export or delete')}>
+      Export or delete
+    </Button>
+  </Panel>
+  <Panel class="side" r={42} ring={7} fill="var(--well-2)" edge="none">
     {#if business.is_sample}
-      <Panel class="tile" r={34}>
-        <h2>Sample tour</h2>
-        <p>The planted problems, one at a time.</p>
-        <Button
+      <h2>Sample tour</h2>
+      <p>The planted problems, one at a time.</p>
+    {:else}
+      <h2>About</h2>
+      <p>What this app is made of.</p>
+    {/if}
+    <div class="row">
+      {#if business.is_sample}<Button
           size="s"
           disabled={!tour.hidden}
           onclick={() => {
@@ -216,169 +307,283 @@
           }}
         >
           {tour.hidden ? 'Reopen the tour' : 'The tour is open'}
-        </Button>
-      </Panel>
-    {/if}
-  </div>
+        </Button>{/if}
+      <Button size="s" tone="quiet" onclick={(e: Event) => open(e, () => import('./AboutSheet.svelte'), 'About')}>
+        About
+      </Button>
+    </div>
+  </Panel>
 </div>
 
 <style>
-  .sub {
+  .say {
     position: absolute;
     left: 32px;
-    top: 140px;
-    color: var(--ink-2);
+    top: 82px;
+    width: min(calc(100% - 340px), 440px);
   }
-  h2 {
-    font-size: var(--t-title);
+  h1 {
+    font-size: var(--t-display);
     font-weight: 600;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.036em;
+    word-spacing: 0.05em;
+    line-height: 1.01;
+    text-wrap: balance;
   }
-  .upper {
-    position: absolute;
-    left: 24px;
-    right: 24px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 100%;
-    gap: 14px;
-  }
-  .upper :global(.tile) {
-    padding: 20px 22px;
-    overflow: auto;
-  }
-  .look {
-    margin-top: 18px;
-    display: grid;
-    gap: 8px;
-    justify-items: start;
-  }
-  .look h2 {
-    font-size: var(--t-body);
-  }
-  .where {
-    position: absolute;
-    left: 10px;
-    bottom: 10px;
-  }
-  .lower {
-    position: absolute;
-    right: 24px;
-    bottom: 14px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .where :global(.tile),
-  .lower :global(.tile) {
-    height: 100%;
-    padding: 16px 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    overflow: hidden;
-  }
-  .where h2,
-  .lower h2 {
-    font-size: var(--t-body);
-  }
-  .where p,
-  .lower p {
+  .say p {
+    margin-top: 12px;
     color: var(--ink-2);
-    font-size: var(--t-label);
-    line-height: 1.35;
+    font-size: 0.9375rem;
+    line-height: 1.4;
   }
-  .where .path {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+  .content :global(.ctl) {
+    position: absolute;
+    right: 22px;
+    top: 80px;
+    width: 230px;
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .content :global(.ctl .btn) {
+    box-shadow: none;
+  }
+  .content :global(.ctl b) {
+    font-size: var(--t-lead);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  /* The end of the folder path is the part that says where it is. */
+  .path {
+    white-space: nowrap;
     overflow: hidden;
-    overflow-wrap: anywhere;
-    flex: none;
+    text-overflow: ellipsis;
+    direction: rtl;
+    text-align: left;
+    color: var(--ink-3);
+    font-size: var(--t-micro);
     user-select: text;
     -webkit-user-select: text;
   }
-  .where :global(.btn),
-  .lower .actions {
-    margin-top: auto;
-    align-self: start;
+  .shelved {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    translate: 0 -100%;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: end;
+    gap: 8px;
   }
-  .lower .actions {
+  .shelved li {
+    height: calc(var(--step) * 100%);
+    min-height: 60px;
+  }
+  .rec {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    height: 100%;
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 12px 12px 10px;
+    border-radius: 20px 20px 6px 6px;
+    color: #1a1a1b;
+    text-align: left;
+    overflow: hidden;
+  }
+  .mat {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .rec span:not(.mat) {
+    font: 360 0.9375rem/1.2 var(--serif);
+  }
+  .rec b {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .topics {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    display: flex;
+  }
+  .topics :global(.seg) {
     flex-wrap: wrap;
-    gap: 6px;
   }
-  .stack {
-    display: grid;
-    align-content: start;
-    gap: 14px;
-    min-height: 0;
+  .surface {
+    position: absolute;
+    right: 18px;
+    bottom: 16px;
+  }
+  .surface :global(.topic) {
+    height: 100%;
     overflow: auto;
-    scrollbar-width: none;
-  }
-  .stack :global(.tile) {
-    padding: 22px 24px;
-    display: grid;
-    justify-items: start;
+    padding: 18px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 10px;
   }
-  .stack p {
+  .two {
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    align-content: start;
+  }
+  .two h2,
+  .two .actions {
+    grid-column: 1 / -1;
+  }
+  .fields {
+    width: 100%;
+    max-width: 560px;
+  }
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+  p {
     color: var(--ink-2);
     font-size: var(--t-label);
+    line-height: 1.4;
   }
-  ul {
+  .say p {
+    font-size: 0.9375rem;
+  }
+  .log {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 14px;
+    max-width: 480px;
+  }
+  .log li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
     font-size: var(--t-label);
   }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
+  .log li + li {
+    box-shadow: inset 0 1px 0 var(--line);
   }
-  li span {
+  small {
+    color: var(--ink-3);
+    font-size: var(--t-micro);
+  }
+  .nest {
+    position: absolute;
+    left: 4px;
+    bottom: 3px;
+  }
+  .nest :global(.last) {
+    height: 100%;
+    padding: 18px 20px;
+    overflow: hidden;
+  }
+  .nest p {
+    margin-top: 6px;
+    max-width: calc(100% - 46px);
+  }
+  .kn {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  .aside {
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  .aside :global(.side) {
+    padding: 18px 24px;
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 8px;
+    min-height: 0;
+  }
+  .aside :global(.cats) {
+    overflow: auto;
+  }
+  .aside ul {
+    width: 100%;
+  }
+  .aside li {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: var(--t-label);
+  }
+  .aside li + li {
+    box-shadow: inset 0 1px 0 var(--line);
+  }
+  .aside li span {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .aside li b {
+    font-weight: 600;
+  }
   i {
     width: 10px;
     height: 10px;
-    flex: none;
     border-radius: 50%;
   }
-  /* Short windows: tighter tiles, so both forms show whole. */
-  @media (max-height: 860px) {
-    .upper :global(.tile) {
-      padding: 14px 18px;
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  /* Short windows: smaller statement and tighter side cards. */
+  @media (max-height: 760px) {
+    h1 {
+      font-size: 2rem;
     }
-    .upper .fields {
-      gap: 7px;
+    .say {
+      top: 74px;
     }
-    .upper .fields label {
-      gap: 3px;
+    .aside :global(.side) {
+      padding: 12px 18px;
+      gap: 4px;
     }
-    .upper .fields input,
-    .upper .fields select {
-      height: 34px;
-    }
-    .upper h2 {
-      font-size: var(--t-body);
-    }
-    .look {
-      margin-top: 8px;
-      gap: 5px;
+    .surface :global(.topic) {
+      padding: 12px 18px;
+      gap: 6px;
     }
   }
-  /* As a second scene below the stage it takes its natural height; the page scrolls. */
-  @container room (max-width:1090px) {
-    .stack {
+  /* Below the stage the side cards sit in two columns at their natural height. */
+  @container room (max-width: 1090px) {
+    .aside {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto;
+      padding: 0 10px 14px;
+    }
+    .aside :global(.side) {
       min-height: auto;
+    }
+    .aside :global(.cats) {
+      grid-row: span 2;
       overflow: visible;
+    }
+  }
+  @container room (max-width: 860px) {
+    h1 {
+      font-size: 2.25rem;
+    }
+    .content :global(.ctl) {
+      width: 200px;
+    }
+    .say {
+      width: calc(100% - 270px);
     }
   }
 </style>

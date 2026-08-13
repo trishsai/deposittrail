@@ -23,7 +23,14 @@
   });
 </script>
 
-<SheetFrame title="Promises to pay" sub="What customers said they would pay and whether it arrived.">
-  {#if promises.length}<PromiseList {promises} {names} />
-  {:else if ready}<p>No promises recorded. Open an invoice to record one when a customer gives a date.</p>{/if}
+<SheetFrame
+  size="small"
+  {ready}
+  title="Promises to pay"
+  sub="What customers said they would pay and whether it arrived."
+>
+  {#if promises.length}<div class="well"><PromiseList {promises} {names} /></div>
+  {:else if ready}<p class="well">
+      No promises recorded. Open an invoice to record one when a customer gives a date.
+    </p>{/if}
 </SheetFrame>

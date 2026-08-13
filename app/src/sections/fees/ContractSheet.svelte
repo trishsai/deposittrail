@@ -8,8 +8,9 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
-  import Surface from '../../lib/ui/Surface.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { decimal, plain, shortName } from './words';
+  import DateField from '../../lib/ui/DateField.svelte';
 
   let {
     processorId,
@@ -148,7 +149,8 @@
   };
 </script>
 
-<Surface
+<SheetFrame
+  ready={!!saved.data || !saved.loading}
   title="Agreed rates for {name}"
   sub="Charges are compared with these. They are your contract, not market rates."
 >
@@ -163,7 +165,7 @@
       </div>{/if}
   {/snippet}
   <div class={['cols', page && 'split']}>
-    <div>
+    <div class="well">
       <form id="rates" onsubmit={save}>
         <label class="field wide">Name for these rates<input bind:value={form.label} maxlength="80" /></label>
         <label class="field">
@@ -175,7 +177,7 @@
         <label class="field">
           Monthly fee<input bind:value={form.monthly} inputmode="decimal" placeholder="10.00" />
         </label>
-        <label class="field">Starts on<input type="date" bind:value={form.from} /></label>
+        <label class="field">Starts on<DateField bind:value={form.from} /></label>
       </form>
       {#if error}<p class="problem" role="alert">{error}</p>{/if}
 
@@ -195,7 +197,7 @@
           {#each fields as f (f.id)}
             <li class={[at === f.id && 'at']} onpointerenter={() => (at = f.id)} onpointerleave={() => (at = null)}>
               <div>
-                <small>{f.label} · {status[f.status]}</small>
+                <small>{f.label}, {status[f.status].toLowerCase()}</small>
                 <b>{f.money ? money(f.money) : f.value}</b>
               </div>
               {#if fixing === f.id}
@@ -266,7 +268,7 @@
     <Button onclick={close}>Close without saving</Button>
     <Button tone="dark" type="submit" form="rates" {busy}>Save agreed rates</Button>
   {/snippet}
-</Surface>
+</SheetFrame>
 
 <style>
   .who {
@@ -310,10 +312,12 @@
     gap: 8px;
     padding: 9px 10px;
     border-radius: 16px;
-    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  li + li {
+    box-shadow: inset 0 1px 0 var(--line);
   }
   li.at {
-    background: var(--sheet-2);
+    background: var(--pearl);
   }
   li small {
     display: block;

@@ -85,6 +85,8 @@
 </script>
 
 <SheetFrame
+  size="medium"
+  ready={!!draft || !!inv.error}
   title={s ? `Reminder for ${s.customer_name}` : 'Reminder'}
   sub="Edit it, then copy it or save it. DepositTrail never sends anything to a customer."
 >
@@ -103,16 +105,18 @@
     </div>
   {/snippet}
   {#if draft}
-    <label class="lbl">Subject<input class="field" bind:value={draft.subject} /></label>
-    <label class="lbl body">Message<textarea class="field" rows="12" bind:value={draft.body}></textarea></label>
-    <label class="lbl">
-      Their email, optional<input
-        class="field"
-        type="email"
-        value={draft.to_email ?? ''}
-        oninput={(e) => (draft!.to_email = e.currentTarget.value || null)}
-      />
-    </label>
+    <section class="well">
+      <label class="lbl">Subject<input class="field" bind:value={draft.subject} /></label>
+      <label class="lbl body">Message<textarea class="field" rows="12" bind:value={draft.body}></textarea></label>
+      <label class="lbl">
+        Their email, optional<input
+          class="field"
+          type="email"
+          value={draft.to_email ?? ''}
+          oninput={(e) => (draft!.to_email = e.currentTarget.value || null)}
+        />
+      </label>
+    </section>
   {:else if inv.error}<p role="alert">{inv.error.message}</p>{/if}
   {#snippet side()}
     {#if s && inv.data}

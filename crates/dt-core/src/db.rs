@@ -36,11 +36,13 @@ fn configure(conn: &Connection) -> rusqlite::Result<()> {
 impl Db {
     /// Open (creating if needed) and migrate the database at `path`.
     pub fn open(path: &Path) -> ApiResult<Self> {
+        // SQLite gives the -wal and -shm files the database's own mode, so the file has to
+        // be private before the first connection, not after it.
+        create_private(path)?;
         let mut conn = Connection::open(path)?;
         configure(&conn)?;
         conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
         crate::migrations::migrate(&mut conn)?;
-        restrict_permissions(path)?;
         Ok(Self { path: path.to_path_buf(), writer: Mutex::new(conn), readers: Mutex::default() })
     }
 
@@ -90,6 +92,29 @@ impl Db {
     pub fn close_readers(&self) {
         lock(&self.readers).clear();
     }
+}
+
+/// Make an empty owner-only file if there is none, and close off one already there,
+/// together with the files SQLite keeps beside it.
+fn create_private(path: &Path) -> std::io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)?;
+    restrict_permissions(path)?;
+    for suffix in ["-wal", "-shm"] {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        let side = PathBuf::from(name);
+        if side.exists() {
+            restrict_permissions(&side)?;
+        }
+    }
+    Ok(())
 }
 
 /// Owner-only access for data files and directories (no effect on Windows, where the

@@ -7,7 +7,7 @@
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Surface from '../../lib/ui/Surface.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import ContractSheet from './ContractSheet.svelte';
 
   let {
@@ -23,7 +23,9 @@
     minor === 0 ? 'as agreed' : `${money({ minor: Math.abs(minor), currency })} ${minor > 0 ? 'over' : 'under'}`;
 </script>
 
-<Surface
+<SheetFrame
+  size="medium"
+  ready={!!q.data || !!q.error}
   title={c ? `${c.processor.name}: charged ${over(c.difference.minor, c.difference.currency)}` : 'Contract check'}
   sub={c ? `${c.period.label}. Your agreed rates applied to your own card sales.` : ''}
 >
@@ -37,31 +39,35 @@
     {/if}
   {/snippet}
   {#if c}
-    <h2>How it adds up</h2>
-    {#each c.lines as l (l.label)}
-      <div class="row">
-        <div>
-          <b>{l.label}</b>
-          <p class="note">{l.calculation}</p>
-          {#if l.certainty === 'estimate'}<p class="note">Estimate</p>{/if}
+    <section class="well">
+      <h2>How it adds up</h2>
+      {#each c.lines as l (l.label)}
+        <div class="row">
+          <div>
+            <b>{l.label}</b>
+            <p class="note">{l.calculation}</p>
+            {#if l.certainty === 'estimate'}<p class="note">Estimate</p>{/if}
+          </div>
+          <dl class="num">
+            <dt>Agreed</dt>
+            <dd>{money(l.expected)}</dd>
+            <dt>Charged</dt>
+            <dd>{money(l.observed)}</dd>
+            <dt>Difference</dt>
+            <dd><b>{money(l.difference, { sign: true })}</b></dd>
+          </dl>
+          <Button size="s" onclick={(e) => openDrill(surface(e, '.row'), l.drill, l.label)}>Open rows</Button>
         </div>
-        <dl class="num">
-          <dt>Agreed</dt>
-          <dd>{money(l.expected)}</dd>
-          <dt>Charged</dt>
-          <dd>{money(l.observed)}</dd>
-          <dt>Difference</dt>
-          <dd><b>{money(l.difference, { sign: true })}</b></dd>
-        </dl>
-        <Button size="s" onclick={(e) => openDrill(surface(e, '.row'), l.drill, l.label)}>Open rows</Button>
-      </div>
-    {/each}
+      {/each}
+    </section>
     {#if c.uncertainties.length}
-      <h2 class="gap">What is not certain</h2>
-      {#each c.uncertainties as u (u)}<p class="note">{u}</p>{/each}
+      <section class="well">
+        <h2>What is not certain</h2>
+        {#each c.uncertainties as u (u)}<p class="note">{u}</p>{/each}
+      </section>
     {/if}
   {:else if q.data?.state === 'not_available'}
-    <p>{q.data.reason}</p>
+    <section class="well"><p>{q.data.reason}</p></section>
   {:else if q.error}<p class="problem" role="alert">{q.error.message}</p>{/if}
   {#snippet footer()}
     <Button
@@ -71,7 +77,7 @@
       Edit agreed rates
     </Button>
   {/snippet}
-</Surface>
+</SheetFrame>
 
 <style>
   .pair {
@@ -96,7 +102,9 @@
     align-items: center;
     gap: 20px;
     padding: 14px 0;
-    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  .row + .row {
+    box-shadow: inset 0 1px 0 var(--line);
   }
   dl {
     display: grid;
@@ -111,8 +119,5 @@
   dd {
     margin: 0;
     text-align: right;
-  }
-  .gap {
-    margin-top: 22px;
   }
 </style>

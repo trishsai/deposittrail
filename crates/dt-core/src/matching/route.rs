@@ -1049,6 +1049,16 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
     } else {
         "Sale".into()
     };
+    let label = if let Some(p) = trail.payouts.first() {
+        let noun = if trail.payouts.len() == 1 { "payout" } else { "payouts" };
+        format!("{} {noun}", p.processor)
+    } else if let Some(i) = trail.invoices.first() {
+        format!("{} payment", i.customer)
+    } else if trail.banks.is_empty() {
+        "Sale".into()
+    } else {
+        "Bank deposit".into()
+    };
     let route_state =
         if bank_state == StageState::Matched && processor_stage.state == StageState::Partial {
             StageState::Partial
@@ -1201,6 +1211,7 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
     let route = Route {
         r#ref: anchor_ref,
         title,
+        label,
         amount: money(target),
         date,
         state: route_state,
@@ -1409,6 +1420,52 @@ impl Unzip3 for Option<(String, String, i64)> {
 /// Op `routes_list`. Money-in routes, newest first.
 pub fn routes_list(ctx: &Ctx, req: RoutesListReq) -> ApiResult<RouteList> {
     ctx.db.read(|c| list(c, &req))
+}
+
+/// The routes the home screen shows, in the order the headline speaks of them: payouts that
+/// are missing, deposits nothing explains yet, payouts that are late, the next ones expected,
+/// then the newest finished ones.
+pub fn home(conn: &Connection, business_id: i64, limit: usize) -> ApiResult<Vec<Route>> {
+    let as_of = business::as_of(conn, business_id)?;
+    let (first, through): (Option<String>, Option<String>) = conn.query_row(
+        "SELECT MIN(posted_on), MAX(posted_on) FROM bank_transactions WHERE business_id = ?1",
+        [business_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let checked = through.as_deref().map(parse_iso).transpose()?.map_or(as_of, |d| d.min(as_of));
+    let recent = iso(crate::dates::add_days(as_of, -89)?);
+    let keys: Vec<(String, i64)> = conn
+        .prepare(&format!(
+            "{ROUTES}, ranked AS (
+                SELECT kind, id, day, CASE
+                    WHEN state = 'missing' AND day >= ?3 THEN 0
+                    WHEN state IN ('uncertain','partial') AND day >= ?4 THEN 1
+                    WHEN state = 'in_transit' AND day < ?5 THEN 2
+                    WHEN state = 'in_transit' THEN 3
+                    ELSE 4 END AS urgency
+                  FROM routes)
+             SELECT kind, id FROM ranked
+             ORDER BY urgency, CASE WHEN urgency IN (2, 3) THEN day END, day DESC, id DESC
+             LIMIT ?6"
+        ))?
+        .query_map(
+            params![
+                business_id,
+                iso(late_cutoff(checked, 3)),
+                first.unwrap_or_default(),
+                recent,
+                iso(checked),
+                limit as i64
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?
+        .collect::<Result<_, _>>()?;
+    keys.into_iter()
+        .map(|(kind, id)| {
+            let kind = if kind == "payout" { RefKind::Payout } else { RefKind::BankTransaction };
+            Ok(build(conn, business_id, RecordRef { kind, id })?.detail.route)
+        })
+        .collect()
 }
 
 /// The newest routes, for the home screen.

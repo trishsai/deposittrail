@@ -13,6 +13,7 @@
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import PromiseList from './PromiseList.svelte';
   import ReminderSheet from './ReminderSheet.svelte';
+  import DateField from '../../lib/ui/DateField.svelte';
   let { ref }: { ref: RecordRef; close?: () => void } = $props();
   const business_id = app.business!.id,
     currency = app.business!.currency;
@@ -62,61 +63,67 @@
 </script>
 
 {#if d && s}
-  <SheetFrame title="{s.number}, {s.customer_name}" figure={money(s.open)} sub="Still open. {standing}">
-    <table>
-      <tbody>
-        <tr><th scope="row">Issued</th><td class="r">{day(s.issued_on, asOf)}</td></tr>
-        {#if s.due_on}<tr><th scope="row">Due</th><td class="r">{day(s.due_on, asOf)}</td></tr>{/if}
-        <tr><th scope="row">Amount</th><td class="r num">{money(s.amount)}</td></tr>
-        <tr><th scope="row">Paid</th><td class="r num">{money(s.paid)}</td></tr>
-        {#if s.status !== 'paid' && d.expected_payment_date}<tr>
-            <th scope="row">Expected (estimate)<br /><span class="dim">{d.expected_basis}</span></th>
-            <td class="r">{day(d.expected_payment_date, asOf)}</td>
-          </tr>{/if}
-        {#if d.notes}<tr><th scope="row">Note</th><td class="r">{d.notes}</td></tr>{/if}
-      </tbody>
-    </table>
-    {#if d.sources.length}<p class="dim">From <Sources sources={d.sources} max={3} /></p>{/if}
-    <h2>Payments matched to it</h2>
-    {#if d.allocations.length}
+  <SheetFrame size="medium" title="{s.number}, {s.customer_name}" figure={money(s.open)} sub="Still open. {standing}">
+    <section class="well">
       <table>
         <tbody>
-          {#each d.allocations as a (a.ref.kind + a.ref.id)}<tr>
-              <th scope="row">
-                <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), a.ref, a.description)}>
-                  {a.description}
-                </button>
-              </th>
-              <td>{a.date ? day(a.date, asOf) : ''}</td>
-              <td class="r num">{money(a.amount)}</td>
-            </tr>{/each}
+          <tr><th scope="row">Issued</th><td class="r">{day(s.issued_on, asOf)}</td></tr>
+          {#if s.due_on}<tr><th scope="row">Due</th><td class="r">{day(s.due_on, asOf)}</td></tr>{/if}
+          <tr><th scope="row">Amount</th><td class="r num">{money(s.amount)}</td></tr>
+          <tr><th scope="row">Paid</th><td class="r num">{money(s.paid)}</td></tr>
+          {#if s.status !== 'paid' && d.expected_payment_date}<tr>
+              <th scope="row">Expected (estimate)<br /><span class="dim">{d.expected_basis}</span></th>
+              <td class="r">{day(d.expected_payment_date, asOf)}</td>
+            </tr>{/if}
+          {#if d.notes}<tr><th scope="row">Note</th><td class="r">{d.notes}</td></tr>{/if}
         </tbody>
       </table>
-    {:else}<p class="none">No payment has been matched to this invoice.</p>{/if}
-    <h2>Promises</h2>
-    {#if d.promises.length}<PromiseList promises={d.promises} />{/if}
-    {#if s.open.minor > 0}
-      <form onsubmit={record}>
-        <label class="lbl">Promised by<input class="field" type="date" required bind:value={on} /></label>
-        <label class="lbl">Amount, optional<input class="field num" inputmode="decimal" bind:value={text} /></label>
-        <label class="lbl">
-          Note<input class="field" maxlength="300" placeholder="Who said it" bind:value={note} />
-        </label>
-        <Button size="s" type="submit" disabled={!on}>Record promise</Button>
-      </form>
-    {/if}
-    {#if d.reminders.length}<h2>Saved reminders</h2>
-      <ul>
-        {#each d.reminders as r (r.id)}<li>
-            <button
-              class="link"
-              onclick={(e) =>
-                openLayer(e.currentTarget, ReminderSheet, { invoiceId: ref.id, draftId: r.id }, r.subject)}
-            >
-              {r.subject}
-            </button>
-          </li>{/each}
-      </ul>{/if}
+      {#if d.sources.length}<p class="dim">From <Sources sources={d.sources} max={3} /></p>{/if}
+    </section>
+    <section class="well">
+      <h2>Payments matched to it</h2>
+      {#if d.allocations.length}
+        <table>
+          <tbody>
+            {#each d.allocations as a (a.ref.kind + a.ref.id)}<tr>
+                <th scope="row">
+                  <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), a.ref, a.description)}>
+                    {a.description}
+                  </button>
+                </th>
+                <td>{a.date ? day(a.date, asOf) : ''}</td>
+                <td class="r num">{money(a.amount)}</td>
+              </tr>{/each}
+          </tbody>
+        </table>
+      {:else}<p class="none">No payment has been matched to this invoice.</p>{/if}
+    </section>
+    <section class="well">
+      <h2>Promises</h2>
+      {#if d.promises.length}<PromiseList promises={d.promises} />{/if}
+      {#if s.open.minor > 0}
+        <form onsubmit={record}>
+          <label class="lbl">Promised by<DateField required hint="Date" bind:value={on} /></label>
+          <label class="lbl">Amount, optional<input class="field num" inputmode="decimal" bind:value={text} /></label>
+          <label class="lbl">
+            Note<input class="field" maxlength="300" placeholder="Who said it" bind:value={note} />
+          </label>
+          <Button size="s" type="submit" disabled={!on}>Record promise</Button>
+        </form>
+      {/if}
+      {#if d.reminders.length}<h2>Saved reminders</h2>
+        <ul>
+          {#each d.reminders as r (r.id)}<li>
+              <button
+                class="link"
+                onclick={(e) =>
+                  openLayer(e.currentTarget, ReminderSheet, { invoiceId: ref.id, draftId: r.id }, r.subject)}
+              >
+                {r.subject}
+              </button>
+            </li>{/each}
+        </ul>{/if}
+    </section>
     {#snippet footer()}
       <Button onclick={(e) => openRef(e.currentTarget, s.customer, s.customer_name)}>Open customer</Button>
       {#if s.open.minor > 0}<Button
@@ -127,9 +134,14 @@
         </Button>{/if}
     {/snippet}
   </SheetFrame>
-{:else if q.error}<SheetFrame title="This invoice could not be opened" sub={q.error.message}>
-    <span></span>
-  </SheetFrame>{/if}
+{:else}
+  <SheetFrame
+    size="medium"
+    ready={!!q.error}
+    title={q.error ? 'This invoice could not be opened' : 'Invoice'}
+    sub={q.error?.message ?? ''}
+  />
+{/if}
 
 <style>
   form {
@@ -137,7 +149,7 @@
     grid-template-columns: 150px 130px minmax(0, 1fr) auto;
     gap: 8px;
     align-items: end;
-    margin: 10px 0 20px;
+    margin: 10px 0 0;
   }
   form :global(.btn) {
     height: 36px;
@@ -145,7 +157,7 @@
   .none {
     color: var(--ink-3);
     font-size: var(--t-label);
-    margin: 0 0 20px;
+    margin: 0;
   }
   .link {
     text-align: left;

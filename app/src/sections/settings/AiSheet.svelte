@@ -6,7 +6,7 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import { gigabytes } from './words';
   import Button from '../../lib/ui/Button.svelte';
-  import Frame from './Frame.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
 
   const status = query('agent_status', () => ({}));
   const settings = query('settings_get', () => ({}));
@@ -44,13 +44,18 @@
   );
 </script>
 
-<Frame title="Local AI" note="Optional. Everything else in the app works without it.">
-  <section>
+<SheetFrame
+  size="medium"
+  ready={!!s || !!status.error}
+  title="Local AI"
+  sub="Optional. Everything else in the app works without it."
+>
+  <section class="well">
     <h2>{state}</h2>
-    {#if status.error}<p class="plain" role="alert">{status.error.message}</p>{/if}
-    {#if s}<p class="plain">{s.memory_note}</p>{/if}
+    {#if status.error}<p class="note" role="alert">{status.error.message}</p>{/if}
+    {#if s}<p class="note">{s.memory_note}</p>{/if}
   </section>
-  <label class="switch">
+  <label class="well tick">
     <input
       type="checkbox"
       checked={on}
@@ -60,7 +65,7 @@
     Use a local model when one is available
   </label>
   {#if s?.models.length}
-    <div class="fields">
+    <div class="well fields">
       <label>
         Model
         <select
@@ -69,14 +74,14 @@
           onchange={(e) => set('ai.model', e.currentTarget.value, `Using ${e.currentTarget.value}.`)}
         >
           {#each s.models as m (m.name)}
-            <option value={m.name}>{m.name}{m.size_bytes ? ` · ${gigabytes(m.size_bytes)} on disk` : ''}</option>
+            <option value={m.name}>{m.name}{m.size_bytes ? `, ${gigabytes(m.size_bytes)} on disk` : ''}</option>
           {/each}
         </select>
       </label>
       <div class="actions"><Button onclick={stop}>Stop now</Button></div>
     </div>
   {:else if s}
-    <section>
+    <section class="well">
       <h2>How to install</h2>
       <ol>
         <li>Install Ollama from ollama.com.</li>
@@ -85,19 +90,18 @@
       </ol>
     </section>
   {/if}
-</Frame>
+</SheetFrame>
 
 <style>
-  .switch {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 40px;
+  .tick {
+    font-size: var(--t-body);
+    margin-top: 10px;
   }
-  .switch input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--ink);
+  .well {
+    margin-top: 10px;
+  }
+  .well:first-child {
+    margin-top: 0;
   }
   ol {
     display: grid;

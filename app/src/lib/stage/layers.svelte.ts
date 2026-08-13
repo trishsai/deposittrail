@@ -1,4 +1,4 @@
-import type { Component } from 'svelte';
+import { getContext, setContext, type Component } from 'svelte';
 /** Evidence surfaces. A layer always grows out of the element that opened it
  *  and folds back into the same element. */
 export interface Layer {
@@ -36,4 +36,24 @@ export function closeLayer(id?: number) {
 }
 export function dropLayer(id: number) {
   layers.list = layers.list.filter((x) => x.id !== id);
+}
+
+/** Widths: `small` 520, `medium` 760, `large` the room beside the rail. */
+export type SheetSize = 'small' | 'medium' | 'large';
+export interface SheetShape {
+  size: SheetSize;
+  /** False while the first figures are still on their way, so the sheet can wait a moment. */
+  ready: boolean;
+  /** Takes the whole height (long lists, page images) instead of hugging its content. */
+  fill: boolean;
+}
+export const defaultShape: SheetShape = { size: 'large', ready: true, fill: true };
+const SHAPE = Symbol('sheet-shape');
+export const hostShape = (report: (s: SheetShape) => void) => setContext(SHAPE, report);
+/** A view says what shape it needs, while it initialises and again whenever that changes. */
+export function sheetShape(get: () => Partial<SheetShape>) {
+  const report = getContext<((s: SheetShape) => void) | undefined>(SHAPE);
+  if (!report) return;
+  report({ ...defaultShape, ...get() });
+  $effect.pre(() => report({ ...defaultShape, ...get() }));
 }

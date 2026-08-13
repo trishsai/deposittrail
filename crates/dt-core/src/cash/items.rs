@@ -13,12 +13,14 @@ use crate::api::types::{
     RowSet,
 };
 use crate::dates::{add_days, days_between, iso, parse_iso};
-use crate::error::ApiResult;
+use crate::error::{ApiError, ApiResult};
 
 /// Items are collected this far ahead; callers cut to their own horizon.
 pub const MAX_HORIZON_DAYS: i64 = 200;
 /// Payouts and processor entries older than this past due are left out of projections.
 const STALE_BUSINESS_DAYS: i64 = 10;
+/// A payout this many business days past its arrival date is missing, not on its way.
+pub const MISSING_AFTER_BUSINESS_DAYS: i64 = 3;
 /// Weeks of history behind the weekday sales baseline.
 const BASELINE_DAYS: i64 = 56;
 
@@ -165,7 +167,7 @@ fn payout_items(conn: &Connection, biz: &Biz, out: &mut Inputs) -> ApiResult<()>
         if p.arrival_on >= biz.as_of {
             item.certainty = Certainty::Confirmed;
             item.basis = "Arrival date stated by the processor".into();
-        } else if business_days_between(p.arrival_on, biz.as_of) <= STALE_BUSINESS_DAYS {
+        } else if business_days_between(p.arrival_on, biz.as_of) < MISSING_AFTER_BUSINESS_DAYS {
             item.date = add_business_days(biz.as_of, 1)?;
             item.basis = format!(
                 "Expected {} but not seen in the bank; assumed the next business day",
@@ -173,7 +175,7 @@ fn payout_items(conn: &Connection, biz: &Biz, out: &mut Inputs) -> ApiResult<()>
             );
         } else {
             out.missing.push(format!(
-                "{} payout {} was due {} and is left out of the projection",
+                "{} payout {} was due {} and has not arrived, so it is not counted",
                 p.processor, p.external_id, p.arrival_on
             ));
             continue;
@@ -279,6 +281,8 @@ pub struct OpenInvoice {
     pub source_row_id: i64,
     pub expected_on: Date,
     pub basis: String,
+    /// False when it is overdue and nothing says when it will be paid.
+    pub dated: bool,
 }
 
 /// Days late on each paid invoice, per customer, sorted.
@@ -378,8 +382,11 @@ pub fn open_invoices(
             (None, None) => (0, format!("Due {due_on}; not enough payment history yet")),
         };
         let mut expected_on = add_days(due_on, delay)?;
+        let mut dated =
+            due_on >= biz.as_of || (delays.contains_key(&customer_id) && expected_on > biz.as_of);
         match promises.get(&id) {
             Some(&p) if p >= biz.as_of => {
+                dated = true;
                 expected_on = p;
                 basis = format!("The customer promised to pay on {p}");
             }
@@ -402,6 +409,7 @@ pub fn open_invoices(
             source_row_id: r.get(7)?,
             expected_on,
             basis,
+            dated,
         });
     }
     Ok(out)
@@ -445,6 +453,7 @@ pub fn bills(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Bill>> {
          FROM vendor_bills b JOIN vendors v ON v.id = b.vendor_id
          WHERE b.business_id = ?1 AND b.currency = ?2 AND b.status <> 'void'
            AND b.issued_on <= ?3
+           AND b.id NOT IN (SELECT bill_id FROM bill_duplicate_marks)
          ORDER BY b.id",
     )?;
     let mut out: Vec<Bill> = Vec::new();
@@ -706,6 +715,7 @@ fn recurring_items(
          FROM recurring_series
          WHERE business_id = ?1 AND currency = ?2 AND classification <> 'canceled' ORDER BY id",
     )?;
+    let cards = card_cycles(conn, biz)?;
     let mut rows = stmt.query(params![biz.id, biz.currency])?;
     while let Some(r) = rows.next()? {
         let id: i64 = r.get(0)?;
@@ -739,6 +749,7 @@ fn recurring_items(
             Some("rent") => CashItemKind::Rent,
             _ => CashItemKind::Recurring,
         };
+        let card = cards.iter().find(|c| c.series.contains(&id));
         for k in 0..2000 {
             let Some(mut date) = nth_date(anchor, &cadence, k) else { break };
             if date > end {
@@ -756,12 +767,126 @@ fn recurring_items(
             if covered_by_bill(bills, vendor, &[&name, &merchant], amount, date, interval) {
                 continue;
             }
+            if let Some(card) = card {
+                let pays = next_bank_day(payment_after(date, card.day)?)?;
+                basis = format!(
+                    "Charged to {} about {date}; leaves checking when the card is paid",
+                    card.name
+                );
+                date = pays;
+            }
             let mut item = Item::new(kind, name.clone(), date, -amount);
             item.basis = basis;
             item.category_id = category;
             item.r#ref = record(RefKind::RecurringSeries, id);
             out.items.push(item);
         }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------- credit cards
+
+/// A card that is paid from the bank once a month, learnt from its latest payment.
+struct CardCycle {
+    name: String,
+    /// Usual day of the month it is paid.
+    day: i8,
+    /// Charges since the statement the latest payment settled.
+    owed: i64,
+    due: Date,
+    owed_rows: Vec<RecordRef>,
+    /// Repeating charges that go on this card.
+    series: HashSet<i64>,
+}
+
+/// The card payment date for a charge made on `charged`: the usual day of the next month.
+fn payment_after(charged: Date, day: i8) -> ApiResult<Date> {
+    let next = charged
+        .first_of_month()
+        .checked_add(1.month())
+        .map_err(|_| ApiError::internal("date out of range"))?;
+    Date::new(next.year(), next.month(), day.min(next.days_in_month()))
+        .map_err(|_| ApiError::internal("date out of range"))
+}
+
+fn next_bank_day(mut date: Date) -> ApiResult<Date> {
+    while matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday) {
+        date = add_days(date, 1)?;
+    }
+    Ok(date)
+}
+
+/// Cards with a payment in the last 45 days. A card without one has no known timing, so its
+/// charges are projected on their own dates.
+fn card_cycles(conn: &Connection, biz: &Biz) -> ApiResult<Vec<CardCycle>> {
+    let cards: Vec<(i64, String, String)> = conn
+        .prepare(
+            "SELECT a.id, a.name, max(t.posted_on) FROM accounts a
+             JOIN bank_transactions t ON t.account_id = a.id
+             WHERE a.business_id = ?1 AND a.currency = ?2 AND a.kind = 'credit_card'
+               AND a.is_active = 1 AND t.amount_minor > 0 AND t.posted_on <= ?3
+               AND upper(t.description_raw) LIKE '%PAYMENT%'
+             GROUP BY a.id ORDER BY a.id",
+        )?
+        .query_map(params![biz.id, biz.currency, iso(biz.as_of)], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for (account, name, paid) in cards {
+        let paid = parse_iso(&paid)?;
+        if days_between(paid, biz.as_of) > 45 {
+            continue;
+        }
+        let day = paid.day();
+        let since = paid.first_of_month();
+        let mut owed = 0;
+        let mut owed_rows = Vec::new();
+        let mut stmt = conn.prepare(
+            "SELECT id, amount_minor FROM bank_transactions
+             WHERE account_id = ?1 AND posted_on >= ?2 AND posted_on <= ?3
+               AND NOT (amount_minor > 0 AND upper(description_raw) LIKE '%PAYMENT%')
+             ORDER BY posted_on, id",
+        )?;
+        let mut rows = stmt.query(params![account, iso(since), iso(biz.as_of)])?;
+        while let Some(r) = rows.next()? {
+            owed -= r.get::<_, i64>(1)?;
+            owed_rows.push(RecordRef { kind: RefKind::BankTransaction, id: r.get(0)? });
+        }
+        let series = conn
+            .prepare(
+                "SELECT DISTINCT o.series_id FROM recurring_occurrences o
+                 JOIN bank_transactions t ON t.id = o.bank_transaction_id
+                 WHERE t.account_id = ?1",
+            )?
+            .query_map([account], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        out.push(CardCycle {
+            name,
+            day,
+            owed,
+            // A payment falling on a weekend leaves the bank on Monday.
+            due: next_bank_day(payment_after(since, day)?)?.max(biz.as_of),
+            owed_rows,
+            series,
+        });
+    }
+    Ok(out)
+}
+
+fn card_items(conn: &Connection, biz: &Biz, out: &mut Inputs) -> ApiResult<()> {
+    for card in card_cycles(conn, biz)? {
+        if card.owed <= 0 {
+            continue;
+        }
+        let label = format!("{} payment", card.name);
+        let mut item = Item::new(CashItemKind::Recurring, label, card.due, -card.owed);
+        item.certainty = Certainty::Confirmed;
+        item.basis = "Charges already on the card, paid on its usual day".into();
+        item.r#ref = card.owed_rows.first().copied();
+        item.parts = card.owed_rows;
+        out.items.push(item);
     }
     Ok(())
 }
@@ -924,17 +1049,36 @@ pub fn collect(conn: &Connection, biz: &Biz) -> ApiResult<Inputs> {
 
     payout_items(conn, biz, &mut out)?;
     unpaid_items(conn, biz, &mut out)?;
+    let awaiting = crate::matching::awaiting_confirmation(conn, biz.id)?;
+    let (mut undated, mut undated_total) = (0, 0);
     for inv in open_invoices(conn, biz, &delays)? {
+        // Money a suggested match points at is already in the balance.
+        let open = inv.open - awaiting.get(&inv.id).map_or(0, |a| a.amount);
+        if open <= 0 {
+            continue;
+        }
+        if !inv.dated {
+            undated += 1;
+            undated_total += open;
+            continue;
+        }
         let label = format!("{} invoice {}", inv.customer, inv.number);
-        let mut item = Item::new(CashItemKind::CustomerPayment, label, inv.expected_on, inv.open);
+        let mut item = Item::new(CashItemKind::CustomerPayment, label, inv.expected_on, open);
         item.basis = inv.basis;
         item.r#ref = record(RefKind::Invoice, inv.id);
         item.source_row_id = Some(inv.source_row_id);
         item.customer_id = Some(inv.customer_id);
         out.items.push(item);
     }
+    if undated > 0 {
+        out.missing.push(format!(
+            "{undated} overdue invoices totalling {} are not counted until they have a date",
+            biz.money(undated_total)
+        ));
+    }
     bill_items(biz, &bills, &mut out);
     recurring_items(conn, biz, &bills, &stored, &mut out)?;
+    card_items(conn, biz, &mut out)?;
     assumption_items(biz, &stored, &bills, &mut out);
     sales_items(conn, biz, &stored, &mut out)?;
 

@@ -170,7 +170,7 @@ fn every_figure_matches_hand_work_and_its_rows() {
 #[test]
 fn collision_week_and_priority_items() {
     let f = fixture();
-    f.shop.call("settings_set", json!({ "key": "cash.buffer_minor", "value": 800_000 }));
+    f.shop.call("settings_set", json!({ "key": "cash.buffer_minor", "value": 600_000 }));
     for (title, score, severity, status, due) in [
         ("Small", 1100, "watch", "open", None::<&str>),
         ("Payout missing", 3725, "urgent", "open", Some("2026-12-18")),
@@ -195,7 +195,7 @@ fn collision_week_and_priority_items() {
     assert!(items[0]["score_explanation"].as_str().unwrap().contains("475"));
     assert!(items[0]["score_explanation"].as_str().unwrap().contains("250"));
 
-    // With the bill, software and overdue amounts the low case stays above 8,000.00 until
+    // With the bill, software and overdue amounts the low case stays above 6,000.00 until
     // payroll on 31 December, which is the only payment that week.
     let week = &d["collision_week"];
     assert!(week.is_null(), "{week}");
@@ -222,7 +222,11 @@ fn brief_states_the_same_facts_with_rows() {
     assert_eq!(money(&fact("due_soon")["amount"]), 715_000);
     let un = fact("unexplained");
     f.shop.check_drill(&un["drill"], money(&un["amount"]));
-    assert!(brief["rule_text"].as_str().unwrap().starts_with("A $2,100.00 payout"));
+    let text = brief["rule_text"].as_str().unwrap();
+    assert!(text.starts_with("The bank records "), "{text}");
+    assert!(text.contains("A $2,100.00 payout"), "{text}");
+    // Dates are spoken, never ISO, and no sentence uses a dash to bolt on a clause.
+    assert!(!text.contains("2026-") && !text.contains('\u{2014}'), "{text}");
     assert_eq!(brief["ai_text"], Value::Null);
 }
 

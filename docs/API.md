@@ -27,7 +27,7 @@ label must say so.
   (b) processor charges, net of fees and refunds, not yet in any payout, plus (c) the open
   amount of invoices that are not void or disputed. `count` is the number of rows;
   `next_date` is the earliest expected date on or after `as_of`.
-- **Due soon.** Window 14 days. Unpaid part of bills (not void or disputed) due on or before
+- **Due soon.** Window 14 days. Unpaid part of bills (not void, disputed or marked as a copy) due on or before
   `as_of + 14`, overdue included, plus known commitments and expected recurring charges in the
   window. A recurring charge that matches a listed bill is counted once.
 - **Unexplained.** Sum of absolute amounts of (a) deposits in the last 90 days with no confirmed
@@ -44,7 +44,9 @@ label must say so.
   dispute, instant payout, adjustments and other, less fees returned) divided by card volume:
   the gross of processor `charge` entries dated in the period, before refunds, including tax and
   tips. Cash, check and bank-transfer sales are excluded. Disputed amounts are not fees.
-  Rounded half away from zero. Zero volume: no rate.
+  Rounded half away from zero. Zero volume: no rate. A processor with card volume but no fee
+  records for the period (its statement is not issued yet) is left out of both the fees and the
+  volume, never counted as free.
 - **Cash movement.** Calendar months ending with the month of `as_of`: 3, 6 or 12 buckets.
   `in` and `out` are positive sums of bank transactions on checking, savings and cash accounts,
   excluding transfers between own accounts; `net = in − out`.
@@ -60,6 +62,9 @@ label must say so.
 - **Headline.** Built from the facts above by fixed rules, in this order: projected shortfall,
   missing payout, unexplained deposits, bills due, otherwise accounted for. `reason_codes` name
   the rules that fired. It never says everything is accounted for while data is missing.
+  `short` says the same in at most 34 characters. The first incoming route is the one the
+  headline is about (missing first, then late, then nearest expected); `label` names each route
+  in plain words, with no processor id.
 - **Freshness.** `bank_through` is the latest bank transaction date; `stale_days` is the number
   of days from it to `as_of`.
 
@@ -75,9 +80,17 @@ after three.
 - **Customer payment date estimate**: due date plus the customer's median days late over paid
   invoices (at least three), otherwise the due date; a recorded open promise wins. Each is an
   `estimate` with the basis stated.
-- **Collision week** (Monday to Sunday, `as_of` onward): at least two obligations fall due and
-  the low balance drops below the buffer (setting `cash.buffer_minor`, default 0) during the
-  week.
+- **Spending accounts.** The forecast and calendar start from checking and cash accounts.
+  Savings is a reserve and is used only when there is no other account; `opening_note` on the
+  outlook says when money was left out.
+- **What is not projected.** A payout three or more business days late; an overdue invoice with
+  neither a recorded promise nor an owner-set delay; the part of an invoice that a deposit
+  waiting for confirmation already covers.
+- **Card charges** expected to recur leave checking on the card's payment day (moved to Monday
+  from a weekend), not on the day they are charged. The balance owed on a card is one payment.
+- **Collision week** (Monday to Sunday, `as_of` onward): at least two obligations fall due,
+  money out exceeds expected money in, and the low balance drops below the buffer (setting
+  `cash.buffer_minor`, default 0) during the week.
 - **Bridge**: `start_cash + Σ steps.amount = end_cash` exactly, with any remainder as its own
   step.
 - **Scenario**: an estimate from stated assumptions, not a guaranteed balance.
@@ -97,6 +110,14 @@ after three.
 - **Recurring monthly equivalent**: weekly × 52/12, biweekly × 26/12, monthly × 1, quarterly
   / 3, annual / 12, rounded half away from zero.
 - **Aging buckets**: not yet due; 1–30, 31–60, 61–90 and over 90 days past `due_on`.
+
+### Proposed money and copied bills
+
+- An invoice with a strong proposed match (the only suggestion for its deposit) stays open but
+  carries `awaiting_confirmation`; it raises one "confirm this deposit" item instead of a chase
+  item, and any reminder drafted for it has a `warning`.
+- A bill marked with `bill_mark_duplicate` stays listed, with `duplicate_of`, and counts in no
+  total, forecast, match or check until `bill_unmark_duplicate`.
 
 ## Operations
 
@@ -304,6 +325,8 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `bill_get` | `IdReq` | `BillDetail` | Lines, payments, sources and fields. |
 | `bill_approve` | `BillDecideReq` | `BillDecision` | Owner approves a bill for payment (does not pay). |
 | `bill_unapprove` | `BillDecideReq` | `BillDecision` | Withdraw approval. |
+| `bill_mark_duplicate` | `BillDuplicateReq` | `BillDecision` | Owner says a bill is a copy of another from the same vendor. Refused when a payment is matched to it. Logged. |
+| `bill_unmark_duplicate` | `BillDecideReq` | `BillDecision` | The bill counts again. |
 | `bill_duplicates` | `BusinessIdReq` | `Vec<DuplicateGroup>` | Probable duplicate bills, card charges and double payments. |
 | `credits_outstanding` | `BusinessIdReq` | `Vec<CreditRow>` | Vendor credits not yet applied. |
 | `bill_three_way` | `ThreeWayReq` | `Avail<ThreeWay>` | Purchase order, receiving and bill compared. |
@@ -368,6 +391,6 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `agent_release` | `Empty` | `AgentReleased` | Unload the model and stop the runtime if the app started it. |
 
 `action_propose` accepts only these ops: `match_approve`, `match_reject`, `bill_approve`,
-`exception_note`, `exception_resolve`, `exception_snooze`, `recurring_classify`,
+`bill_mark_duplicate`, `exception_note`, `exception_resolve`, `exception_snooze`, `recurring_classify`,
 `category_assign` and `promise_record`. In the desktop app, `path` and `dest_path` arguments
 must be files the owner chose in a file dialog or dropped on the window.

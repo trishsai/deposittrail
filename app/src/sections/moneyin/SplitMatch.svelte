@@ -48,7 +48,8 @@
     margin: 0;
     padding: 16px 18px;
     border-radius: 24px;
-    background: var(--sheet-2);
+    background: var(--well);
+    --field-fill: var(--pearl);
     display: grid;
     gap: 7px;
   }
@@ -66,11 +67,6 @@
     align-items: center;
     min-height: 34px;
     font-size: var(--t-label);
-  }
-  input {
-    accent-color: var(--graphite);
-    width: 17px;
-    height: 17px;
   }
   p {
     font-size: var(--t-micro);

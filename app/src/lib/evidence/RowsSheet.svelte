@@ -2,10 +2,10 @@
   // The exact rows behind a figure. The total printed here equals the figure that was opened.
   import { ApiError, follow } from '../api/client';
   import type { Drill, EvidenceRow, RowPage } from '../api/types';
-  import { day, money, plural } from '../format';
+  import { day, money, plural, words } from '../format';
   import { app } from '../state/app.svelte';
   import { catColor } from '../design/category';
-  import Panel from '../ui/Panel.svelte';
+  import SheetFrame from '../ui/SheetFrame.svelte';
   import State from '../ui/State.svelte';
   import Sources from './Sources.svelte';
   import { openRef } from './open';
@@ -44,6 +44,9 @@
     void load(null);
   });
 
+  // Up to eight rows make a medium sheet as tall as its rows; a longer list takes the large one.
+  const short = $derived(!!page && page.total_count <= 8);
+
   // Only the rows in view are in the page, so a hundred thousand of them scroll like ten.
   const from = $derived(Math.max(0, Math.floor(top / ROW) - 6)),
     to = $derived(Math.min(rows.length, Math.ceil((top + view) / ROW) + 6));
@@ -53,16 +56,14 @@
   }
 </script>
 
-<div class="sheet-rows">
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-    <h1>{page?.title ?? label}</h1>
-    <div class="total">
-      {#if page?.total}<b class="num">{money(page.total)}</b>{/if}{#if page}<span>
-          {plural(page.total_count, 'record')}
-        </span>{/if}
-    </div>
-    {#if page?.definition}<p>{page.definition}</p>{/if}
-  </Panel>
+<SheetFrame
+  size={short ? 'medium' : 'large'}
+  fill={!short}
+  ready={!!page || !!error}
+  title={page?.title ?? label}
+  figure={page?.total ? money(page.total) : ''}
+  sub={page ? `${plural(page.total_count, 'record')}. ${words(page.definition ?? '')}` : ''}
+>
   {#if error}<p class="note" role="alert">{error}</p>
   {:else if page && !rows.length}<p class="note">No records in this period.</p>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -83,7 +84,7 @@
           <button class="t" onclick={(e) => openRef(e.currentTarget.parentElement, r.ref, r.description)}>
             <b>{r.description}</b>
             {#if r.sources.length}<Sources sources={r.sources} max={1} />{:else if r.basis}<span class="basis">
-                Estimate: {r.basis}
+                Estimate: {words(r.basis)}
               </span>{/if}
           </button>
           <span role="cell" class="c">
@@ -97,56 +98,14 @@
       {/each}
     </div>
   </div>
-</div>
+</SheetFrame>
 
 <style>
-  .sheet-rows {
-    height: 100%;
-    display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    padding: 12px 14px 14px 12px;
-  }
-  .sheet-rows :global(.lead) {
-    padding: 28px 84px 26px 32px;
-  }
-  h1 {
-    font-size: 1.75rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.12;
-    max-width: 24em;
-    text-wrap: balance;
-  }
-  .total {
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-    margin-top: 8px;
-  }
-  .total b {
-    font-size: var(--t-hero-figure);
-    font-weight: 600;
-    letter-spacing: -0.042em;
-    line-height: 1.1;
-  }
-  .total span {
-    color: var(--ink-2);
-  }
-  p {
-    color: var(--ink-2);
-    font-size: var(--t-label);
-    max-width: 74ch;
-    margin-top: 8px;
-  }
-  .note {
-    padding: 20px 32px;
-  }
   .list {
-    grid-row: 3;
+    flex: 1;
+    min-height: 0;
     overflow: auto;
-    margin-top: 10px;
-    padding: 0 12px;
-    contain: strict;
+    container: rows / inline-size;
   }
   .pad {
     position: relative;
@@ -162,12 +121,23 @@
     grid-template-columns: 78px minmax(0, 1fr) minmax(0, 150px) auto 116px;
     align-items: center;
     gap: 14px;
-    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  /* A straight hairline, inset to the text; hover is a rounded fill. */
+  .r::after {
+    content: '';
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
   }
   @media (hover: hover) {
     .r:hover {
-      background: var(--sheet-2);
-      box-shadow: none;
+      background: var(--well);
+    }
+    .r:hover::after {
+      opacity: 0;
     }
   }
   .d {
@@ -177,6 +147,8 @@
   .t {
     min-width: 0;
     display: grid;
+    justify-items: start;
+    text-align: left;
   }
   .t b {
     font-weight: 560;
@@ -210,5 +182,13 @@
   .a {
     text-align: right;
     font-weight: 580;
+  }
+  @container rows (max-width: 640px) {
+    .r {
+      grid-template-columns: 64px minmax(0, 1fr) auto 100px;
+    }
+    .c {
+      display: none;
+    }
   }
 </style>

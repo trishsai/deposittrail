@@ -1176,9 +1176,33 @@ pub fn commit(ctx: &Ctx, req: ImportPlanReq) -> ApiResult<JobRef> {
     Result::Ok(JobRef { job_id: id })
 }
 
+/// Commit a mapped CSV file now, without a job and without the pipeline that follows.
+pub(crate) fn commit_deferred(ctx: &Ctx, req: ImportPlanReq) -> ApiResult<()> {
+    let staged = load_staged(ctx, req.business_id, &req.inspection_id)?;
+    let plan = csv_plan(ctx, &req, staged)?;
+    commit_csv(ctx, req.business_id, &plan, req.save_template_name.as_deref(), &mut |_, _| {
+        Result::Ok(())
+    })?;
+    Result::Ok(())
+}
+
 /// Inspect and commit one file synchronously with the suggested mapping plus `overrides`,
-/// on the same code path as the UI. Used by the sample loader and `dt-cli`.
+/// on the same code path as the UI. Used by `dt-cli` and tests.
 pub fn import_file(
+    ctx: &Ctx,
+    business_id: i64,
+    path: &Path,
+    source_kind: Option<SourceKind>,
+    overrides: ParseOptions,
+) -> ApiResult<ImportSummary> {
+    let summary = import_file_deferred(ctx, business_id, path, source_kind, overrides)?;
+    crate::pipeline::after_import(ctx, business_id)?;
+    Result::Ok(summary)
+}
+
+/// `import_file` without the pipeline that follows it, for a caller that imports many files
+/// and runs `pipeline::after_import` once at the end.
+pub(crate) fn import_file_deferred(
     ctx: &Ctx,
     business_id: i64,
     path: &Path,
@@ -1214,7 +1238,6 @@ pub fn import_file(
         let plan = csv_plan(ctx, &req, staged)?;
         commit_csv(ctx, business_id, &plan, None, &mut |_, _| Result::Ok(()))?
     };
-    crate::pipeline::after_import(ctx, business_id)?;
     Result::Ok(summary)
 }
 

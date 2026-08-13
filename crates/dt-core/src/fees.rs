@@ -15,11 +15,11 @@ use serde_json::{Value, json};
 
 use crate::api::types::{
     Avail, BusinessIdReq, Certainty, CompareLine, Contract, ContractComparison, ContractGetReq,
-    ContractPdfReq, ContractSetReq, Drill, ExpectedRate, ExportFormat, ExportResult, FeeComponent,
-    FeeExportReq, FeeIncrease, FeeKind, FeeLineItemsReq, FeePoint, FeesOverview, FeesReq, IdReq,
-    NewFeeName, Offer, OfferComparison, OfferEstimate, OfferLine, OfferSaveReq, OffersCompareReq,
-    Ok, PdfField, PdfFieldsReq, Period, PeriodSelector, ProcessorFeeSummary, ProcessorInfo,
-    RecordRef, RefKind, RowPage, RowSet, RowsQueryReq, TransactionMix,
+    ContractPdfReq, ContractSetReq, Drill, EffectiveFee, ExpectedRate, ExportFormat, ExportResult,
+    FeeComponent, FeeExportReq, FeeIncrease, FeeKind, FeeLineItemsReq, FeePoint, FeesOverview,
+    FeesReq, IdReq, NewFeeName, Offer, OfferComparison, OfferEstimate, OfferLine, OfferSaveReq,
+    OffersCompareReq, Ok, PdfField, PdfFieldsReq, Period, PeriodSelector, ProcessorFeeSummary,
+    ProcessorInfo, RecordRef, RefKind, RowPage, RowSet, RowsQueryReq, TransactionMix,
 };
 use crate::context::Ctx;
 use crate::dates::{iso, month_bounds};
@@ -95,6 +95,17 @@ fn within(date: &str, p: &Period) -> bool {
 
 impl Ledger {
     fn load(conn: &Connection, biz: &Biz, processor: Option<i64>) -> ApiResult<Self> {
+        Self::load_between(conn, biz, processor, "", "9999-12-31")
+    }
+
+    /// Only the fees and charges dated in `from..=to`.
+    fn load_between(
+        conn: &Connection,
+        biz: &Biz,
+        processor: Option<i64>,
+        from: &str,
+        to: &str,
+    ) -> ApiResult<Self> {
         let processors: BTreeMap<i64, ProcessorInfo> = conn
             .prepare("SELECT id, key, name FROM processors WHERE business_id = ?1")?
             .query_map([biz.id], |r| {
@@ -111,9 +122,10 @@ impl Ledger {
                 "SELECT id, processor_id, fee_kind, original_name, amount_minor, charged_on,
                         source_row_id
                  FROM processor_fees WHERE business_id = ?1 AND currency = ?2
-                   AND (?3 IS NULL OR processor_id = ?3) ORDER BY charged_on, id",
+                   AND (?3 IS NULL OR processor_id = ?3)
+                   AND charged_on BETWEEN ?4 AND ?5 ORDER BY charged_on, id",
             )?
-            .query_map(params![biz.id, biz.currency, processor], |r| {
+            .query_map(params![biz.id, biz.currency, processor, from, to], |r| {
                 Ok(Fee {
                     id: r.get(0)?,
                     processor: r.get(1)?,
@@ -131,9 +143,10 @@ impl Ledger {
                         COALESCE(description, 'Card charge ' || external_id), source_row_id
                  FROM processor_balance_entries
                  WHERE business_id = ?1 AND entry_type = 'charge' AND currency = ?2
-                   AND (?3 IS NULL OR processor_id = ?3) ORDER BY occurred_date, id",
+                   AND (?3 IS NULL OR processor_id = ?3)
+                   AND occurred_date BETWEEN ?4 AND ?5 ORDER BY occurred_date, id",
             )?
-            .query_map(params![biz.id, biz.currency, processor], |r| {
+            .query_map(params![biz.id, biz.currency, processor, from, to], |r| {
                 Ok(Charge {
                     id: r.get(0)?,
                     processor: r.get(1)?,
@@ -319,6 +332,40 @@ fn build_overview(
                 biz.id,
                 RowSet::CardVolume { processor_id, period: custom(&period.start, &period.end) },
             ),
+            period: support::labelled(&biz, period, previous.as_ref())?,
+        },
+    })
+}
+
+/// The home screen's fee rate: this month and the one before, without the history, the
+/// breakdown or the drill rows of the full overview.
+pub fn headline_rate(conn: &Connection, business_id: i64) -> ApiResult<Avail<EffectiveFee>> {
+    let biz = Biz::load(conn, business_id)?;
+    let any: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM processor_fees WHERE business_id = ?1 AND currency = ?2)",
+        params![biz.id, biz.currency],
+        |r| r.get(0),
+    )?;
+    if !any {
+        let (reason, needs) = no_data();
+        return Ok(Avail::NotAvailable { reason, needs });
+    }
+    let period = resolve_period(None, biz.as_of)?;
+    let previous = support::previous_period(support::kind_of(None), &period)?;
+    let from = previous.as_ref().map_or(period.start.as_str(), |p| p.start.as_str());
+    let ledger = Ledger::load_between(conn, &biz, None, from, &period.end)?;
+    let Some(rate_ppm) = ledger.totals(&period, None).2 else {
+        return Ok(Avail::NotAvailable {
+            reason: "No card volume in this period".into(),
+            needs: vec!["Processor exports".into()],
+        });
+    };
+    Ok(Avail::Ok {
+        data: EffectiveFee {
+            rate_ppm,
+            previous_rate_ppm: previous.as_ref().and_then(|p| ledger.totals(p, None).2),
+            definition: definition_for(&ledger, &period),
+            drill: fees_drill(&biz, None, &period),
             period: support::labelled(&biz, period, previous.as_ref())?,
         },
     })

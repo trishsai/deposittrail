@@ -4,7 +4,7 @@
   import type { DateOrder, ParseOptions, RecordCount, SourceKind } from '../api/types';
   import { count, day, plural } from '../format';
   import { surface } from '../evidence/open';
-  import { closeLayer, openLayer } from '../stage/layers.svelte';
+  import { closeLayer, openLayer, sheetShape } from '../stage/layers.svelte';
   import { goto } from '../stage/navigate.svelte';
   import { app } from '../state/app.svelte';
   import { problem } from '../state/toast.svelte';
@@ -31,6 +31,8 @@
   let { close }: { close: () => void } = $props();
 
   const item = $derived(current());
+  // Nothing queued is one sentence, so it takes a small sheet.
+  sheetShape(() => ({ size: item ? 'large' : 'small', fill: !!item, ready: true }));
   const insp = $derived(item?.inspection ?? null);
   const pdf = $derived(
     !!insp && isPdfKind(insp.detected === 'unknown' ? 'pdf_invoice' : insp.detected) && !insp.delimiter,
@@ -180,7 +182,7 @@
   };
 </script>
 
-<div class="imp">
+<div class={['imp', !item && 'empty']}>
   <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
     {#if !item}
       <h1>Nothing to import</h1>
@@ -384,7 +386,7 @@
                     {#if values(col).length}<span class="eg num">
                         {values(col)
                           .map((v) => clip(v, 36))
-                          .join('   ·   ')}
+                          .join(';  ')}
                       </span>{/if}
                   </div>
                   <span
@@ -501,7 +503,7 @@
                   {#each problems.slice(0, 50) as r (r.row_number)}<li>
                       <span class="rn num">{pdf ? r.raw[0] : `Row ${count(r.row_number)}`}</span>
                       <span class="orig">
-                        {clip((pdf ? r.raw.slice(1) : r.raw.filter(Boolean)).join('  ·  '), 150)}
+                        {clip((pdf ? r.raw.slice(1) : r.raw.filter(Boolean)).join(', '), 150)}
                       </span>
                       <span class="rs">{r.reasons.map((x) => x.message).join(' ')}</span>
                       <Outcome outcome={r.outcome} />
@@ -647,6 +649,10 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     padding: 12px 14px 12px 12px;
     gap: 8px;
+  }
+  .imp.empty {
+    height: auto;
+    grid-template-rows: none;
   }
   .imp :global(.lead) {
     padding: 22px 84px 20px 30px;

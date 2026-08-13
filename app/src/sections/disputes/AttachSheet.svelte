@@ -1,12 +1,13 @@
 <script lang="ts">
   // Attach evidence from records already imported, or from a file.
-  import { call, isTauri, pickFiles } from '../../lib/api/client';
+  import { call } from '../../lib/api/client';
   import type { EvidenceKind, EvidenceRow, ImportSource, RecordRef, SearchHit } from '../../lib/api/types';
   import { day, money } from '../../lib/format';
   import { app, changed } from '../../lib/state/app.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Surface from '../../lib/ui/Surface.svelte';
+  import FilePick from '../../lib/ui/FilePick.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { howToGet } from './words';
 
   let {
@@ -77,15 +78,7 @@
       busy = false;
     }
   }
-  async function native() {
-    const [path] = await pickFiles(false);
-    if (path) void attach(path.split(/[\\/]/).pop()!, { source: { kind: 'path', path } });
-  }
-  function chosen(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  function chosen(file: File) {
     if (file.size > 20 * 1024 * 1024) return problem(new Error('That file is over 20 MB. Attach a smaller copy.'));
     const reader = new FileReader();
     reader.onload = () => {
@@ -97,48 +90,52 @@
   }
 </script>
 
-<Surface title="Attach {label.toLowerCase()}" sub={howToGet[kind]}>
-  <h2>From a file</h2>
-  {#if isTauri}<Button onclick={native} {busy}>Choose a file</Button>
-  {:else}<label class="field file">A PDF or a photo<input type="file" onchange={chosen} disabled={busy} /></label>{/if}
-  <label class="field gap">Note, optional<input bind:value={note} maxlength="200" /></label>
-
-  <h2 class="gap">From your records</h2>
-  <label class="field">Search<input type="search" bind:value={text} placeholder="Name, amount or file" /></label>
-  {#each hits as h (h.ref.kind + h.ref.id)}
-    <div class="line">
-      <span>
-        {h.title}<small>{h.subtitle}{h.date ? ` · ${day(h.date, app.business?.as_of_date ?? undefined)}` : ''}</small>
-      </span>
-      <span class="end">
-        {#if h.amount}<b class="num">{money(h.amount)}</b>{/if}
-        <Button size="s" {busy} onclick={() => attach(h.title, { ref: h.ref })}>Attach</Button>
-      </span>
-    </div>
-  {:else}
-    {#if searched}<p class="note">Nothing matches “{searched}”.</p>{/if}
-  {/each}
-  {#if !searched && related.length}
-    <p class="note gap">Records already linked to this dispute</p>
-    {#each related as r (r.ref.kind + r.ref.id + r.description)}
+<SheetFrame size="small" title="Attach {label.toLowerCase()}" sub={howToGet[kind]}>
+  <section class="well">
+    <h2>From a file</h2>
+    <FilePick
+      accept=".pdf,image/*"
+      {busy}
+      action="Attach file"
+      onfile={chosen}
+      onpath={(path) => attach(path.split(/[\\/]/).pop()!, { source: { kind: 'path', path } })}
+    />
+    <label class="field gap">Note, optional<input bind:value={note} maxlength="200" /></label>
+  </section>
+  <section class="well">
+    <h2>From your records</h2>
+    <label class="field">Search<input type="search" bind:value={text} placeholder="Name, amount or file" /></label>
+    {#each hits as h (h.ref.kind + h.ref.id)}
       <div class="line">
-        <span>{r.description}<small>{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</small></span>
+        <span>
+          {h.title}<small>{h.subtitle}{h.date ? `, ${day(h.date, app.business?.as_of_date ?? undefined)}` : ''}</small>
+        </span>
         <span class="end">
-          <b class="num">{money(r.amount)}</b>
-          <Button size="s" {busy} onclick={() => attach(r.description, { ref: r.ref })}>Attach</Button>
+          {#if h.amount}<b class="num">{money(h.amount)}</b>{/if}
+          <Button size="s" {busy} onclick={() => attach(h.title, { ref: h.ref })}>Attach</Button>
         </span>
       </div>
+    {:else}
+      {#if searched}<p class="note">Nothing matches “{searched}”.</p>{/if}
     {/each}
-  {/if}
-</Surface>
+    {#if !searched && related.length}
+      <p class="note gap">Records already linked to this dispute</p>
+      {#each related as r (r.ref.kind + r.ref.id + r.description)}
+        <div class="line">
+          <span>{r.description}<small>{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</small></span>
+          <span class="end">
+            <b class="num">{money(r.amount)}</b>
+            <Button size="s" {busy} onclick={() => attach(r.description, { ref: r.ref })}>Attach</Button>
+          </span>
+        </div>
+      {/each}
+    {/if}
+  </section>
+</SheetFrame>
 
 <style>
   .gap {
     margin-top: 18px;
-  }
-  .file input {
-    padding-top: 9px;
-    max-width: 420px;
   }
   .end {
     display: flex;

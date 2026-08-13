@@ -1,13 +1,13 @@
 <script lang="ts">
-  // The whole review queue, including what was snoozed, dismissed or resolved.
-  import type { ExceptionStatus, ExceptionSummary } from '../../lib/api/types';
+  // The whole review queue, grouped by urgency, including what was snoozed, dismissed or resolved.
+  import type { ExceptionStatus, ExceptionSummary, Severity } from '../../lib/api/types';
   import { openRef } from '../../lib/evidence/open';
   import { plural } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
-  import Panel from '../../lib/ui/Panel.svelte';
+  import Button from '../../lib/ui/Button.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
-  import VirtualList from '../../lib/ui/VirtualList.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { call } from '../../lib/api/client';
   import { problem } from '../../lib/state/toast.svelte';
   import { untrack } from 'svelte';
@@ -17,7 +17,7 @@
   let status = $state<ExceptionStatus>('open');
   let extra = $state.raw<ExceptionSummary[]>([]),
     cursor = $state<string | null>(null),
-    at = $state(0);
+    busy = $state(false);
   const q = query('exceptions_list', () => ({ business_id: app.business!.id, status, page: { limit: 200 } }));
   $effect(() => {
     const d = q.data;
@@ -27,7 +27,25 @@
     });
   });
   const rows = $derived([...(q.data?.rows ?? []), ...extra]);
-  let busy = false;
+  const titles: [Severity, string][] = [
+    ['urgent', 'Urgent'],
+    ['soon', 'This week'],
+    ['watch', 'Keep an eye on'],
+  ];
+  const groups = $derived(
+    titles
+      .map(([id, title]) => ({ id, title, rows: rows.filter((r) => r.severity === id) }))
+      .filter((g) => g.rows.length),
+  );
+  // The first three urgent items keep the satin row; the rest are calm.
+  const loud = $derived(
+    new Set(
+      rows
+        .filter((r) => r.severity === 'urgent')
+        .slice(0, 3)
+        .map((r) => r.id),
+    ),
+  );
   async function more() {
     if (!cursor || busy) return;
     busy = true;
@@ -41,6 +59,14 @@
       busy = false;
     }
   }
+  function arrows(e: KeyboardEvent) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const all = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button.item')];
+    const next = all[all.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+  }
   const empty: Record<ExceptionStatus, string> = {
     open: 'Nothing needs a decision right now.',
     snoozed: 'Nothing is snoozed.',
@@ -49,68 +75,114 @@
   };
 </script>
 
-<div class="qs">
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-    <h1>Review queue</h1>
-    <p>{q.data ? plural(q.data.total_count, 'item') : ''}, most urgent first.</p>
-    <Segmented
-      label="Which items"
-      options={[
-        { id: 'open', label: 'Open' },
-        { id: 'snoozed', label: 'Snoozed' },
-        { id: 'dismissed', label: 'Dismissed' },
-        { id: 'resolved', label: 'Resolved' },
-      ]}
-      bind:value={status}
-      onchange={() => (at = 0)}
-    />
-  </Panel>
-  <div class="list">
-    {#if q.error}<p class="note" role="alert">{q.error.message}</p>
-    {:else if q.data && !rows.length}<p class="note">{empty[status]}</p>
-    {:else}
-      <VirtualList
-        count={rows.length}
-        rowHeight={70}
-        bind:selected={at}
-        openOnClick
-        label="Review items. Press Enter to open one."
-        onopen={(i, el) => void openRef(el, rows[i]!.ref, rows[i]!.title)}
-        onend={more}
-      >
-        {#snippet row(i: number)}<QueueRow item={rows[i]!} />{/snippet}
-      </VirtualList>
-    {/if}
-  </div>
-</div>
+<SheetFrame
+  title="Review queue"
+  sub="{q.data ? plural(q.data.total_count, 'item') : 'Loading'}, most urgent first."
+  ready={!!q.data || !!q.error}
+  fill
+>
+  {#snippet lead()}
+    <div class="pick">
+      <Segmented
+        label="Which items"
+        options={[
+          { id: 'open', label: 'Open' },
+          { id: 'snoozed', label: 'Snoozed' },
+          { id: 'dismissed', label: 'Dismissed' },
+          { id: 'resolved', label: 'Resolved' },
+        ]}
+        bind:value={status}
+      />
+    </div>
+  {/snippet}
+  {#if q.error}<p class="note" role="alert">{q.error.message}</p>
+  {:else if q.data && !rows.length}<p class="note empty">{empty[status]}</p>
+  {:else}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="groups" onkeydown={arrows}>
+      {#each groups as g (g.id)}
+        <section>
+          <h2>{g.title} <span class="num">{g.rows.length}{cursor ? ' or more' : ''}</span></h2>
+          <ul>
+            {#each g.rows as r (r.id)}
+              <li class={{ loud: loud.has(r.id) }}>
+                <button class="item" onclick={(e) => openRef(e.currentTarget, r.ref, r.title)}>
+                  <QueueRow item={r} plain={!loud.has(r.id)} columns />
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/each}
+      {#if cursor}<div class="more"><Button {busy} onclick={more}>Show more</Button></div>{/if}
+    </div>
+  {/if}
+</SheetFrame>
 
 <style>
-  .qs {
-    height: 100%;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 12px;
-    padding: 12px 14px 14px 12px;
+  .pick {
+    margin-top: 14px;
   }
-  .qs :global(.lead) {
-    padding: 26px 84px 22px 30px;
+  .empty {
+    padding: 12px 18px;
   }
-  h1 {
-    font-size: 1.875rem;
-    font-weight: 600;
-    letter-spacing: -0.033em;
-    line-height: 1.1;
+  .groups {
+    padding: 0 6px 6px;
   }
-  p {
-    color: var(--ink-2);
-    margin: 6px 0 14px;
+  h2 {
+    position: sticky;
+    top: -12px;
+    z-index: 1;
+    background: var(--sheet);
+    padding: 12px 12px 6px;
   }
-  .list {
-    min-height: 0;
-    padding: 0 8px;
+  .groups h2 {
+    margin: 0;
   }
-  .note {
-    padding: 16px 22px;
-    color: var(--ink-2);
+  h2 span {
+    color: var(--ink-3);
+    font-weight: 500;
+    margin-left: 6px;
+  }
+  li {
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 62px;
+    padding: 1px 0;
+  }
+  .item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border-radius: 26px;
+  }
+  .item:focus-visible {
+    outline-offset: -2px;
+  }
+  .loud {
+    padding: 3px 0;
+  }
+  li:not(.loud) + li:not(.loud)::before {
+    content: '';
+    position: absolute;
+    left: 58px;
+    right: 12px;
+    top: 0;
+    height: 1px;
+    background: var(--line);
+  }
+  @media (hover: hover) {
+    li:not(.loud) .item:hover {
+      background: var(--well);
+    }
+    li:hover::before,
+    li:hover + li::before {
+      opacity: 0;
+    }
+  }
+  .more {
+    display: flex;
+    justify-content: center;
+    padding-top: 10px;
   }
 </style>

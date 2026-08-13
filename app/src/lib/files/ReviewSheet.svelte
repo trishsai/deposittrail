@@ -11,11 +11,11 @@
   import { app } from '../state/app.svelte';
   import { problem, say } from '../state/toast.svelte';
   import Button from '../ui/Button.svelte';
-  import Panel from '../ui/Panel.svelte';
+  import SheetFrame from '../ui/SheetFrame.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import Outcome from './Outcome.svelte';
   import Virtual from './Virtual.svelte';
-  import { breakable, clip, kinds, outcomes } from './labels';
+  import { breakable, kinds, outcomes } from './labels';
   import { take } from './intake.svelte';
   import { fileSource } from './queue.svelte';
 
@@ -112,24 +112,54 @@
       { id: 'duplicate', label: c ? `Duplicate ${count(c.duplicate)}` : 'Duplicate' },
     ];
   });
-  const short = (r: ImportRow) =>
-    clip(
-      r.raw
-        .map((f) => f.value)
-        .filter((v) => v && !/^X{3,}\d*$/.test(v))
-        .join('  ·  '),
-      58,
-    );
-  const readLine = (r: ImportRow) => {
-    const e = r.record && read.get(r.record.kind + r.record.id);
-    if (!e) return r.reasons[0] ? clip(r.reasons[0].message, 58) : r.record ? 'Saved' : 'No record of its own';
-    return clip(
-      [e.date ? day(e.date, app.business?.as_of_date ?? undefined) : '', money(e.amount), e.description]
-        .filter(Boolean)
-        .join('  ·  '),
-      58,
-    );
+  // The file's own values and what was read from them, field by field.
+  const fields = {
+    date: /date|posted|paid on/i,
+    text: /desc|payee|name|memo|customer|vendor|item/i,
+    amount: /amount|total|net|gross|debit|credit/i,
   };
+  const original = (r: ImportRow, kind: keyof typeof fields) =>
+    r.raw.find((f) => f.value && fields[kind].test(f.field))?.value ?? '';
+  const readOf = (r: ImportRow) => (r.record ? read.get(r.record.kind + r.record.id) : undefined);
+  const plain = (v: string) => v.toLowerCase().replace(/\s+/g, ' ').trim();
+  const isoOf = (v: string) => {
+    const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? `${m[3]}-${m[1]!.padStart(2, '0')}-${m[2]!.padStart(2, '0')}` : v.slice(0, 10);
+  };
+  function cellsOf(r: ImportRow) {
+    const e = readOf(r);
+    const date = original(r, 'date'),
+      text =
+        original(r, 'text') ||
+        r.raw
+          .map((f) => f.value)
+          .filter(Boolean)
+          .join(', '),
+      amount = original(r, 'amount');
+    // A comparison only, to mark what was read differently. No amount is worked out here.
+    const figure = Number(amount.replace(/[$,\s()]/g, ''));
+    return [
+      {
+        name: 'date',
+        was: date,
+        now: e?.date ? day(e.date, app.business?.as_of_date ?? undefined) : '',
+        // A row can state several dates (billed, due); any of them counts as the one read.
+        differs: !!e?.date && !!date && !r.raw.some((f) => fields.date.test(f.field) && isoOf(f.value) === e.date),
+      },
+      {
+        name: 'text',
+        was: text,
+        now: e ? e.description : (r.reasons[0]?.message ?? (r.record ? 'Saved' : 'No record of its own')),
+        differs: !!e && !!original(r, 'text') && !plain(e.description).includes(plain(text)),
+      },
+      {
+        name: 'amount',
+        was: amount,
+        now: e ? money(e.amount) : '',
+        differs: !!e && !!amount && Math.round(Math.abs(figure) * 100) !== Math.abs(e.amount.minor),
+      },
+    ];
+  }
 
   const cells = (r: ImportRow) => r.raw.map((f) => f.value);
   const correct = (r: ImportRow) => (fixes[r.source.source_row_id] = cells(r));
@@ -165,16 +195,20 @@
   }
 </script>
 
-<div class="review">
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-    <h1>{info ? breakable(info.batch.file_name) : 'Rows'}</h1>
-    {#if info}
-      <p>
-        {kinds[info.batch.source_kind]}, {plural(info.batch.counts.total, 'row')}. {info.batch.status === 'undone'
+<SheetFrame
+  title={info ? breakable(info.batch.file_name) : 'Rows'}
+  sub={info
+    ? `${kinds[info.batch.source_kind]}, ${plural(info.batch.counts.total, 'row')}. ${
+        info.batch.status === 'undone'
           ? 'This import was undone.'
-          : `Imported ${day(info.batch.committed_at ?? '', app.business?.as_of_date ?? undefined)}.`}
-      </p>
-    {/if}
+          : `Imported ${day(info.batch.committed_at ?? '', app.business?.as_of_date ?? undefined)}.`
+      }`
+    : ''}
+  ready={!!info || !!error}
+  side={selected ? detail : undefined}
+  fill
+>
+  {#snippet lead()}
     <div class="tools">
       <Segmented size="s" label="Show rows by outcome" {options} bind:value={filter} />
       <input
@@ -185,94 +219,55 @@
         bind:value={search}
       />
     </div>
-  </Panel>
-
-  <div class="split">
-    <div class="list">
-      <div class="head" aria-hidden="true">
-        <span>Row</span><span>Original text</span><span>Read as, or why not</span><span></span>
-      </div>
-      {#if error}<p class="note" role="alert">{error}</p>
-      {:else if info && !rows.length}
-        <p class="note">
-          {search || filter !== 'all'
-            ? `No ${filter === 'all' ? '' : outcomes[filter as RowOutcome].label.toLowerCase() + ' '}rows match.`
-            : 'This file has no rows.'}
-        </p>
-      {/if}
-      <div class="vl">
-        <Virtual
-          bind:this={list}
-          items={rows}
-          height={58}
-          label="Rows"
-          bind:active
-          key={(r) => r.source.source_row_id}
-          onend={more}
-        >
-          {#snippet row(r: ImportRow, i: number, on: boolean)}
-            <button
-              class={['r', on && 'on']}
-              data-open
-              aria-current={on}
-              tabindex={on ? 0 : -1}
-              onclick={() => (active = i)}
-            >
-              <span class="num rn">{count(r.source.row_number)}</span>
-              <span class="orig">{short(r)}</span>
-              <span class="as">{readLine(r)}</span>
-              <span>
-                {#if fixes[r.source.source_row_id]}<small class="mark">Being corrected</small>{:else}<Outcome
-                    outcome={r.outcome}
-                  />{/if}
-              </span>
-            </button>
-          {/snippet}
-        </Virtual>
-      </div>
+  {/snippet}
+  <div class="list">
+    <div class="head" aria-hidden="true">
+      <span>Row</span><span>Date</span><span>Description</span><span class="amt">Amount</span><span></span>
     </div>
-
-    <aside class="detail" aria-label="Selected row">
-      {#if selected}
-        <div class="dh">
-          <h2>Row {count(selected.source.row_number)}</h2>
-          <Outcome outcome={selected.outcome} />
-        </div>
-        {#each selected.reasons as r}<p class="why">{r.message}</p>{/each}
-        <dl>
-          {#each selected.raw as f, i (i)}
-            <dt>{f.field}</dt>
-            <dd>
-              {#if draft}<input
-                  class="field"
-                  aria-label={f.field}
-                  bind:value={fixes[selected.source.source_row_id]![i]}
-                />
-              {:else}{f.value || '—'}{/if}
-            </dd>
-          {/each}
-        </dl>
-        <div class="acts">
-          {#if draft}<Button size="s" onclick={() => leave(selected)}>Leave this row out</Button>
-          {:else if fixable(selected.outcome) && info?.batch.status === 'committed'}
-            <Button size="s" tone="dark" onclick={() => correct(selected)}>Correct this row</Button>
-          {/if}
-          {#if selected.record}<Button
-              size="s"
-              icon="open"
-              onclick={(e) => openRef(surface(e), selected.record!, `Row ${selected.source.row_number}`)}
-            >
-              Open the record
-            </Button>{/if}
-        </div>
-        {#if selected.outcome === 'duplicate'}<p class="dim">
-            This line is already in your records, so it is not counted twice.
-          </p>{/if}
-      {/if}
-    </aside>
+    {#if error}<p class="note" role="alert">{error}</p>
+    {:else if info && !rows.length}
+      <p class="note">
+        {search || filter !== 'all'
+          ? `No ${filter === 'all' ? '' : outcomes[filter as RowOutcome].label.toLowerCase() + ' '}rows match.`
+          : 'This file has no rows.'}
+      </p>
+    {/if}
+    <div class="vl">
+      <Virtual
+        bind:this={list}
+        items={rows}
+        height={58}
+        label="Rows"
+        bind:active
+        key={(r) => r.source.source_row_id}
+        onend={more}
+      >
+        {#snippet row(r: ImportRow, i: number, on: boolean)}
+          <button
+            class={['r', on && 'on']}
+            data-open
+            aria-current={on}
+            tabindex={on ? 0 : -1}
+            onclick={() => (active = i)}
+          >
+            <span class="num rn">{count(r.source.row_number)}</span>
+            {#each cellsOf(r) as c (c.name)}
+              <span class={['cell', c.name, c.differs && 'differs']}>
+                <small>{c.was}</small>
+                <span title={c.differs ? 'Read differently from the file' : undefined}>{c.now}</span>
+              </span>
+            {/each}
+            <span>
+              {#if fixes[r.source.source_row_id]}<small class="mark">Being corrected</small>{:else}<Outcome
+                  outcome={r.outcome}
+                />{/if}
+            </span>
+          </button>
+        {/snippet}
+      </Virtual>
+    </div>
   </div>
-
-  <footer>
+  {#snippet footer()}
     {#if info?.batch.status === 'committed'}<Button size="s" tone="quiet" onclick={undo}>Undo this import</Button>{/if}
     <span class="grow"></span>
     {#if fixing}
@@ -281,31 +276,51 @@
     {:else if (filter === 'rejected' || filter === 'needs_review') && rows.length && info?.batch.status === 'committed'}
       <Button size="s" onclick={correctAll}>Correct all {count(rows.length)} shown</Button>
     {/if}
-  </footer>
-</div>
+  {/snippet}
+</SheetFrame>
+
+{#snippet detail()}
+  <div class="detail well" role="group" aria-label="Selected row">
+    {#if selected}
+      <div class="dh">
+        <h2>Row {count(selected.source.row_number)}</h2>
+        <Outcome outcome={selected.outcome} />
+      </div>
+      {#each selected.reasons as r}<p class="why">{r.message}</p>{/each}
+      <dl>
+        {#each selected.raw as f, i (i)}
+          <dt>{f.field}</dt>
+          <dd>
+            {#if draft}<input
+                class="field"
+                aria-label={f.field}
+                bind:value={fixes[selected.source.source_row_id]![i]}
+              />
+            {:else}{f.value || '—'}{/if}
+          </dd>
+        {/each}
+      </dl>
+      <div class="acts">
+        {#if draft}<Button size="s" onclick={() => leave(selected)}>Leave this row out</Button>
+        {:else if fixable(selected.outcome) && info?.batch.status === 'committed'}
+          <Button size="s" tone="dark" onclick={() => correct(selected)}>Correct this row</Button>
+        {/if}
+        {#if selected.record}<Button
+            size="s"
+            icon="open"
+            onclick={(e) => openRef(surface(e), selected.record!, `Row ${selected.source.row_number}`)}
+          >
+            Open the record
+          </Button>{/if}
+      </div>
+      {#if selected.outcome === 'duplicate'}<p class="dim">
+          This line is already in your records, so it is not counted twice.
+        </p>{/if}
+    {/if}
+  </div>
+{/snippet}
 
 <style>
-  .review {
-    height: 100%;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 8px;
-    padding: 12px 14px 12px 12px;
-  }
-  .review :global(.lead) {
-    padding: 22px 84px 18px 30px;
-  }
-  h1 {
-    font-size: 1.625rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-  .review :global(.lead > p) {
-    color: var(--ink-2);
-    margin-top: 4px;
-  }
   .tools {
     display: flex;
     flex-wrap: wrap;
@@ -322,31 +337,30 @@
     height: 34px;
     border-radius: 99px;
   }
-  .split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(250px, 30%, 340px);
-    gap: 12px;
-    min-height: 0;
-  }
   .list {
+    flex: 1;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
-    min-height: 0;
-    padding: 0 4px 0 10px;
+    min-height: 320px;
     container-type: inline-size;
   }
   .head,
   .r {
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 132px;
+    grid-template-columns: 44px 92px minmax(0, 1fr) 100px 124px;
     gap: 12px;
     align-items: center;
+    padding: 0 14px;
   }
   .head {
-    padding: 4px 14px 6px;
+    padding-block: 4px 6px;
     color: var(--ink-3);
     font-size: var(--t-micro);
     box-shadow: inset 0 -1px 0 var(--line);
+  }
+  .amt,
+  .amount {
+    text-align: right;
   }
   .vl {
     grid-row: 3;
@@ -357,32 +371,53 @@
     color: var(--ink-2);
   }
   .r {
+    position: relative;
     width: 100%;
     height: 56px;
-    padding: 0 14px;
     border-radius: 18px;
     font-size: var(--t-label);
-    box-shadow: inset 0 -1px 0 var(--line);
+    text-align: left;
     outline-offset: -2px;
   }
+  .r::after {
+    content: '';
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
+  }
   .r.on {
-    background: var(--sheet-2);
-    box-shadow: inset 0 0 0 1px var(--line);
+    background: var(--well);
+  }
+  .r.on::after {
+    opacity: 0;
   }
   .rn {
     color: var(--ink-3);
   }
-  .orig,
-  .as {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  .cell {
+    display: grid;
+    min-width: 0;
     line-height: 1.35;
+    font-variant-numeric: tabular-nums;
   }
-  .as {
-    color: var(--ink-2);
+  .cell > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 1.35em;
+  }
+  .cell small {
+    color: var(--ink-3);
+    font-size: var(--t-micro);
+  }
+  /* What was read differently from the file is marked, with a shape as well as a fill. */
+  .differs > span {
+    font-weight: 600;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
   }
   .mark {
     font-size: var(--t-micro);
@@ -391,18 +426,14 @@
   @container (max-width: 640px) {
     .head,
     .r {
-      grid-template-columns: 44px minmax(0, 1fr) 128px;
+      grid-template-columns: 34px 74px minmax(0, 1fr) 84px;
     }
-    .head span:nth-child(3),
-    .as {
+    .r > :last-child,
+    .head > :last-child {
       display: none;
     }
   }
   .detail {
-    overflow: auto;
-    padding: 18px 20px;
-    border-radius: var(--r-tile);
-    background: var(--well);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -448,15 +479,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  footer {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    padding: 2px 16px;
-    min-height: 44px;
-  }
-  .grow {
-    flex: 1;
   }
 </style>

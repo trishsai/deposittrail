@@ -4,11 +4,12 @@
   import { call } from '../../lib/api/client';
   import type { ExceptionSummary, RecordRef } from '../../lib/api/types';
   import { openRef } from '../../lib/evidence/open';
-  import { day, figure, money, plural, stamp } from '../../lib/format';
+  import { day, figure, money, plural, stamp, words } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import Investigate from '../../lib/investigate/Investigate.svelte';
   import SourceLinks from '../../lib/investigate/SourceLinks.svelte';
   import CaseTools from './CaseTools.svelte';
@@ -21,8 +22,7 @@
   let id = $state(untrack(() => ref.id)),
     done = $state(''),
     busy = $state(false),
-    closing = $state(''),
-    box: HTMLElement | undefined = $state();
+    note = $state('');
   const q = query('exception_get', () => ({ business_id, id }));
   const queue = query('exceptions_list', () => ({ business_id, status: 'open', page: { limit: 2 } }));
   const d = $derived(q.data?.summary.id === id ? q.data : null);
@@ -46,10 +46,14 @@
 
   async function decide(what: 'resolve' | 'dismiss') {
     busy = true;
-    const note = closing.trim() || item!.note || null;
     const r = await caseDecision(
       business_id,
-      () => call(what === 'resolve' ? 'exception_resolve' : 'exception_dismiss', { business_id, id, note }),
+      () =>
+        call(what === 'resolve' ? 'exception_resolve' : 'exception_dismiss', {
+          business_id,
+          id,
+          note: note.trim() || null,
+        }),
       what === 'resolve' ? 'Marked resolved.' : 'Dismissed.',
     );
     busy = false;
@@ -72,168 +76,164 @@
   }
   function openNext(n: ExceptionSummary) {
     done = '';
-    closing = '';
     id = n.id;
-    box?.scrollTo(0, 0);
   }
   const suggested = $derived(d?.actions.filter((a) => a.op === 'match_approve') ?? []);
 </script>
 
-{#if item && d && kind}
-  <div class="case" bind:this={box}>
-    <div class="grid">
-      <section class="main">
-        <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-          <p class="kicker">
-            <span class="sev {item.severity}">{severity[item.severity].label}</span>
-            <span>{kind.label}</span>
-            {#if item.status !== 'open'}<span>
-                · {item.status}{item.status === 'snoozed' && item.snooze_until
-                  ? ` until ${day(item.snooze_until)}`
-                  : ''}
-              </span>{/if}
-          </p>
-          <h1>{item.title}</h1>
-          <p class="sum">{item.summary}</p>
-        </Panel>
-        <div class="block">
-          <h2>Why it matters now</h2>
-          {#if d.figures.length}<dl class="figs">
-              {#each d.figures as f (f.label)}<div>
-                  <dt>{f.label}</dt>
-                  <dd class="num">{figure(f.value)}</dd>
-                </div>{/each}
-            </dl>{/if}
+<SheetFrame
+  title={item && d ? words(item.title, app.business?.as_of_date ?? undefined) : 'Review item'}
+  ready={!!d || !!q.error}
+  lead={d ? lead : undefined}
+  side={d ? aside : undefined}
+  footer={d ? decisions : undefined}
+>
+  {#if item && d && kind}
+    <div class="stack">
+      <section class="well">
+        <h2>Why it matters now</h2>
+        <p>{words(d.explanation || item.summary, app.business?.as_of_date ?? undefined)}</p>
+        {#if d.figures.length}<dl class="figs">
+            {#each d.figures as f (f.label)}<div>
+                <dt>{f.label}</dt>
+                <dd class="num">{f.value.type === 'money' ? money(f.value.money) : figure(f.value)}</dd>
+              </div>{/each}
+          </dl>{/if}
+        <details>
+          <summary>How this is ranked</summary>
           <p>{d.score_explanation}</p>
-          {#if d.explanation !== item.summary}<p>{d.explanation}</p>{/if}
-        </div>
-        <div class="block">
-          <h2>Evidence</h2>
-          {#if d.evidence.length}
-            <ul class="ev">
-              {#each d.evidence.slice(0, 40) as r (r.ref.kind + r.ref.id)}<li>
-                  <button class="row" onclick={(e) => openRef(e.currentTarget, r.ref, r.description)}>
-                    <span class="when num">{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</span>
-                    <span class="what">
-                      <b>{r.description}</b>{#if r.counterparty}<small>{r.counterparty}</small>{/if}
-                    </span>
-                    <b class="num">{money(r.amount)}</b>
-                  </button>
-                  <SourceLinks sources={r.sources} max={1} />
-                </li>{/each}
-            </ul>
-            {#if d.evidence.length > 40}<p>{plural(d.evidence.length - 40, 'more record')} in the money trail.</p>{/if}
-          {:else}<p>
-              This item comes from a comparison across several records. The explanation above states what was compared.
-            </p>{/if}
-        </div>
-        <div class="block">
-          <h2>What to do</h2>
-          <p>{kind.todo}</p>
-          <div class="acts">
-            {#if trail}<Button size="s" tone="dark" onclick={(e) => openRef(e.currentTarget, d.subject, item.title)}>
-                Open the money trail
-              </Button>{/if}
-            {#if kind.go}<Button size="s" onclick={() => leaveFor(kind.go![0])}>{kind.go[1]}</Button>{/if}
-            {#if item.status === 'open'}
-              {#each suggested as s, i (i)}<Button
-                  size="s"
-                  {busy}
-                  onclick={() => approve((s.args as { match_group_id: number }).match_group_id)}
-                >
-                  {s.label}
-                </Button>{/each}
-            {/if}
-          </div>
+        </details>
+      </section>
+      <section class="well">
+        <h2>What to do</h2>
+        <p>{kind.todo}</p>
+        <div class="acts">
+          {#if trail}<Button size="s" tone="dark" onclick={(e) => openRef(e.currentTarget, d.subject, item.title)}>
+              Open the money trail
+            </Button>{/if}
+          {#if kind.go}<Button size="s" onclick={() => leaveFor(kind.go![0])}>{kind.go[1]}</Button>{/if}
+          {#if item.status === 'open'}
+            {#each suggested as s, i (i)}<Button
+                size="s"
+                {busy}
+                onclick={() => approve((s.args as { match_group_id: number }).match_group_id)}
+              >
+                {s.label}
+              </Button>{/each}
+          {/if}
         </div>
       </section>
-
-      <aside>
-        <Panel class="side" r={34} fill="var(--well)" edge="none">
-          <Investigate context={d.subject.kind === 'processor' ? null : d.subject} />
-        </Panel>
-        <Panel class="side" r={34} fill="var(--well-2)" edge="none">
-          <CaseTools {item} ondecided={(w) => (done = w)} />
-        </Panel>
-        <Panel class="side" r={34} fill="var(--well-2)" edge="none">
-          <h2>History</h2>
-          <ul class="hist">
-            {#each d.history as h, i (i)}<li>
-                <b>{history[h.action.split('.').at(-1)!] ?? h.action}</b><small>
-                  {stamp(h.at)}{h.note ? ` · ${h.note}` : ''}
-                </small>
+      <section class="well">
+        <h2>Evidence</h2>
+        {#if d.evidence.length}
+          <ul class="ev">
+            {#each d.evidence.slice(0, 40) as r (r.ref.kind + r.ref.id)}<li>
+                <button class="row" onclick={(e) => openRef(e.currentTarget, r.ref, r.description)}>
+                  <span class="when num">{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</span>
+                  <span class="what">
+                    <b>{r.description}</b>{#if r.counterparty}<small>{r.counterparty}</small>{/if}
+                  </span>
+                  <b class="num">{money(r.amount)}</b>
+                </button>
+                <SourceLinks sources={r.sources} max={1} />
               </li>{/each}
           </ul>
-        </Panel>
-      </aside>
+          {#if d.evidence.length > 40}<p>{plural(d.evidence.length - 40, 'more record')} in the money trail.</p>{/if}
+        {:else}<p>
+            This item comes from a comparison across several records. The explanation above states what was compared.
+          </p>{/if}
+      </section>
     </div>
+  {:else if q.error}<p class="note" role="alert">{q.error.message}</p>
+  {:else}<p class="note loading" role="status">Gathering the evidence</p>{/if}
+</SheetFrame>
 
-    <footer>
-      {#if done}
-        <p class="donemsg" role="status">
-          <b>{done}.</b>
-          {next ? `Next: ${next.title}` : 'Nothing else needs a decision.'}
-        </p>
-        {#if next}<Button tone="dark" onclick={() => openNext(next)}>Open next item</Button>{/if}
-        <Button onclick={close}>Close</Button>
-      {:else if item.status !== 'open'}
-        <p class="donemsg">This item is {item.status}.</p>
-        <Button tone="dark" {busy} onclick={reopen}>Reopen</Button>
-      {:else}
-        <label class="why">
-          <span class="vh">Note to keep with your decision</span><input
-            bind:value={closing}
-            placeholder="Note to keep with the decision (optional)"
-          />
-        </label>
-        <Button disabled={busy} onclick={() => decide('dismiss')}>Dismiss</Button>
-        <Button tone="dark" {busy} onclick={() => decide('resolve')}>Mark resolved</Button>
-      {/if}
-    </footer>
-  </div>
-{:else if q.error}<p class="fail" role="alert">{q.error.message}</p>{/if}
+{#snippet lead()}
+  {#if item && kind}
+    <p class="kicker">
+      <span class="sev {item.severity}">{severity[item.severity].label}</span>
+      <span>{kind.label}</span>
+      {#if item.status !== 'open'}<span class="sev">
+          {history[item.status]}{item.status === 'snoozed' && item.snooze_until
+            ? ` until ${day(item.snooze_until)}`
+            : ''}
+        </span>{/if}
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet aside()}
+  {#if item && d}
+    <Panel class="side tile" r={34} fill="var(--well)" edge="none">
+      <Investigate context={d.subject.kind === 'processor' ? null : d.subject} />
+    </Panel>
+    <Panel class="side tile" r={34} fill="var(--well-2)" edge="none">
+      <CaseTools {item} bind:draft={note} ondecided={(w) => (done = w)} />
+    </Panel>
+    <Panel class="side tile" r={34} fill="var(--well-2)" edge="none">
+      <h2>History</h2>
+      <ul class="hist">
+        {#each d.history as h, i (i)}<li>
+            <b>{history[h.action.split('.').at(-1)!] ?? h.action}</b>
+            <small>{stamp(h.at)}</small>
+            {#if h.note}<small>{h.note}</small>{/if}
+          </li>{/each}
+      </ul>
+    </Panel>
+  {/if}
+{/snippet}
+
+{#snippet decisions()}
+  {#if item}
+    {#if done}
+      <p class="donemsg" role="status">
+        <b>{done}.</b>
+        {next ? `Next: ${next.title}` : 'Nothing else needs a decision.'}
+      </p>
+      {#if next}<Button tone="dark" onclick={() => openNext(next)}>Open next item</Button>{/if}
+      <Button onclick={close}>Close</Button>
+    {:else if item.status !== 'open'}
+      <p class="donemsg">This item is {item.status}.</p>
+      <Button tone="dark" {busy} onclick={reopen}>Reopen</Button>
+    {:else}
+      <Button disabled={busy} onclick={() => decide('dismiss')}>Dismiss</Button>
+      <Button tone="dark" {busy} onclick={() => decide('resolve')}>Mark resolved</Button>
+    {/if}
+  {/if}
+{/snippet}
 
 <style>
-  .case {
-    height: 100%;
+  .loading {
+    min-height: 360px;
+    padding: 12px 18px;
+  }
+  .stack {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    padding: 12px 14px 16px 12px;
-    container: case / size;
+    gap: 10px;
   }
-  .grid {
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 14px;
+  .stack > .well + .well {
+    margin-top: 0;
   }
-  .main,
-  aside {
-    min-height: 0;
-    overflow: auto;
+  .well > p {
+    color: var(--ink-2);
+    max-width: 70ch;
+    margin-bottom: 10px;
   }
-  .main {
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
+  details p {
+    color: var(--ink-2);
+    font-size: var(--t-label);
+    margin-top: 6px;
   }
-  .main > :global(*) {
-    flex: none;
+  summary {
+    margin-top: 10px;
+    min-height: 28px;
+    font-size: var(--t-label);
+    color: var(--ink-2);
   }
-  aside {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 58px;
-    border-radius: 34px;
+  .kicker {
+    margin-top: 10px;
   }
-  aside > :global(*) {
-    flex: none;
-  }
-  .case :global(.lead) {
-    padding: 26px 30px 24px;
-  }
-  .case :global(.side) {
+  :global(.sf-side .side) {
     padding: 20px;
   }
   .kicker {
@@ -255,29 +255,6 @@
   .sev.urgent {
     background: var(--graphite);
     color: var(--on-graphite);
-  }
-  h1 {
-    font-size: 1.75rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.12;
-    margin-top: 10px;
-    text-wrap: balance;
-  }
-  .sum {
-    color: var(--ink-2);
-    margin-top: 10px;
-    max-width: 68ch;
-    font-size: 0.9375rem;
-  }
-  .block {
-    padding: 0 26px;
-    display: grid;
-    gap: 8px;
-  }
-  .block > p {
-    color: var(--ink-2);
-    max-width: 70ch;
   }
   h2 {
     font-size: 1.0625rem;
@@ -341,50 +318,9 @@
     margin-top: 10px;
     font-size: var(--t-label);
   }
-  footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    padding: 14px 6px 0 26px;
-    min-height: 54px;
-  }
   .donemsg {
     margin-right: auto;
     color: var(--ink-2);
     min-width: 0;
-  }
-  .why {
-    flex: 1;
-    margin-right: auto;
-    max-width: 440px;
-  }
-  .why input {
-    width: 100%;
-    height: 40px;
-    border: 0;
-    border-radius: 99px;
-    padding: 0 16px;
-    background: var(--sheet-2);
-    color: var(--ink);
-    user-select: text;
-    -webkit-user-select: text;
-  }
-  .fail {
-    padding: 40px;
-    color: var(--ink-2);
-  }
-  @container case (max-width: 800px) {
-    .grid {
-      display: block;
-      overflow: auto;
-    }
-    .main,
-    aside {
-      overflow: visible;
-    }
-    aside {
-      margin-top: 16px;
-    }
   }
 </style>

@@ -107,3 +107,6 @@ export const parseAmount = (text: string, currency = 'USD') => {
   if (!m || (m[2]?.length ?? 0) > digits) return null;
   return Number(m[1] + (m[2] ?? '').padEnd(digits, '0'));
 };
+
+/** Engine sentences carry ISO dates; on screen a date is written in words. */
+export const words = (text: string, asOf?: string) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d, asOf));

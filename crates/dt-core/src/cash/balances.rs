@@ -140,13 +140,34 @@ pub fn position(conn: &Connection, biz: &Biz) -> ApiResult<CashPosition> {
     })
 }
 
-/// Where a projection starts: the stated balances rolled forward over any rows imported
-/// after each statement date.
+/// The accounts a projection spends from, then the ones held back. Savings is a reserve:
+/// it counts only when no other account has a stated balance.
+fn spending(accounts: Vec<AccountPosition>) -> (Vec<AccountPosition>, Vec<AccountPosition>) {
+    let (reserve, spending): (Vec<_>, Vec<_>) =
+        accounts.into_iter().partition(|a| a.kind == AccountKind::Savings);
+    if spending.is_empty() { (reserve, spending) } else { (spending, reserve) }
+}
+
+/// What a projection starts from, in words, when a reserve is left out.
+pub fn opening_note(conn: &Connection, biz: &Biz) -> ApiResult<Option<String>> {
+    let CashPosition::Stated { accounts, .. } = position(conn, biz)? else { return Ok(None) };
+    let (used, reserve) = spending(accounts);
+    let names: Vec<&str> = used.iter().map(|a| a.name.as_str()).collect();
+    Ok((!reserve.is_empty()).then(|| {
+        format!(
+            "Starts from {}. Savings is kept as a reserve and not counted.",
+            names.join(" and ")
+        )
+    }))
+}
+
+/// Where a projection starts: the stated balances of the spending accounts, rolled forward
+/// over any rows imported after each statement date.
 pub fn opening_for_forecast(conn: &Connection, biz: &Biz) -> ApiResult<Option<i64>> {
     Ok(match position(conn, biz)? {
         CashPosition::Stated { accounts, .. } => {
             let mut total = 0;
-            for a in accounts {
+            for a in spending(accounts).0 {
                 total += a.amount + movement(conn, a.id, a.date, biz.as_of)?;
             }
             Some(total)
@@ -158,7 +179,28 @@ pub fn opening_for_forecast(conn: &Connection, biz: &Biz) -> ApiResult<Option<i6
 /// End-of-day balance on `day`, rebuilt from the nearest stated balance. `None` when the
 /// records do not reach that day. Covers the same accounts as [`position`].
 pub fn balance_on(conn: &Connection, biz: &Biz, day: Date) -> ApiResult<Option<i64>> {
-    match position(conn, biz)? {
+    balance_of(conn, biz, position(conn, biz)?, day)
+}
+
+/// [`balance_on`] for the accounts a projection starts from, so the past days of a calendar
+/// meet its future ones.
+pub fn forecast_balance_on(conn: &Connection, biz: &Biz, day: Date) -> ApiResult<Option<i64>> {
+    let position = match position(conn, biz)? {
+        CashPosition::Stated { accounts, missing } => {
+            CashPosition::Stated { accounts: spending(accounts).0, missing }
+        }
+        other => other,
+    };
+    balance_of(conn, biz, position, day)
+}
+
+fn balance_of(
+    conn: &Connection,
+    biz: &Biz,
+    position: CashPosition,
+    day: Date,
+) -> ApiResult<Option<i64>> {
+    match position {
         CashPosition::Stated { accounts, .. } => {
             let mut total = 0;
             for a in accounts {

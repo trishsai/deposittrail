@@ -121,16 +121,12 @@ pub const CONFIRMED: &str = "('auto_confirmed','approved')";
 
 /// SQL condition: the bank row `t` is a move between the business's own accounts, either by
 /// its category or by a confirmed transfer match.
-///
-/// The matched rows are listed once per statement, not once per bank row; naming every
-/// business lets that list seek on the match groups' index instead of reading all matches.
 pub const INTERNAL_TRANSFER: &str = "(EXISTS (SELECT 1 FROM categories tc
-    WHERE tc.id = t.category_id AND tc.kind = 'transfer')
-  OR t.id IN (SELECT tm.record_id
-              FROM match_groups tg CROSS JOIN match_members tm ON tm.match_group_id = tg.id
-              WHERE tg.business_id IN (SELECT id FROM businesses)
-                AND tg.status IN ('auto_confirmed','approved') AND tg.kind = 'transfer'
-                AND tm.record_kind = 'bank_transaction'))";
+     WHERE tc.id = t.category_id AND tc.business_id = t.business_id AND tc.kind = 'transfer')
+  OR EXISTS (SELECT 1 FROM match_members tm JOIN match_groups tg ON tg.id = tm.match_group_id
+              WHERE tm.record_kind = 'bank_transaction' AND tm.record_id = t.id
+                AND tg.business_id = t.business_id AND tg.kind = 'transfer'
+                AND tg.status IN ('auto_confirmed','approved')))";
 
 /// Accounts that hold spendable money.
 pub const CASH_ACCOUNTS: &str = "('checking','savings','cash')";

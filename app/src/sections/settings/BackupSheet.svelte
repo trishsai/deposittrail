@@ -6,7 +6,7 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import { stamp } from '../../lib/format';
   import Button from '../../lib/ui/Button.svelte';
-  import Frame from './Frame.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { gigabytes } from './words';
 
   let { close }: { close: () => void } = $props();
@@ -66,11 +66,12 @@
   }
 </script>
 
-<Frame
+<SheetFrame
+  size="medium"
   title="Backup and restore"
-  note="A backup holds every business and the original files, locked with your passphrase."
+  sub="A backup holds every business and the original files, locked with your passphrase."
 >
-  <form class="fields" onsubmit={create}>
+  <form class="well fields" onsubmit={create}>
     <h2>Make a backup</h2>
     <label>
       Passphrase
@@ -83,11 +84,11 @@
       {#if again && pass !== again}<span class="hint">The two do not match yet.</span>{/if}
     </div>
     {#if made}
-      <p class="plain path" role="status">{gigabytes(made.bytes)} written to {made.path}</p>
+      <p class="note path" role="status">{gigabytes(made.bytes)} written to {made.path}</p>
       {#if isTauri}<div class="actions"><Button onclick={() => revealFile(made!.path)}>Show file</Button></div>{/if}
     {/if}
   </form>
-  <form class="fields" onsubmit={inspect}>
+  <form class="well fields" onsubmit={inspect}>
     <h2>Restore from a backup</h2>
     <label>Backup file<input bind:value={path} oninput={() => (found = null)} spellcheck="false" /></label>
     {#if isTauri}<div class="actions"><Button size="s" onclick={choose}>Choose file</Button></div>{/if}
@@ -96,10 +97,10 @@
       <Button type="submit" busy={busy === 'inspect'} disabled={!path.trim() || !openPass}>Look inside</Button>
     </div>
     {#if found}
-      <p class="plain">
+      <p class="note">
         Made {stamp(found.created_at)}. Holds {found.businesses.join(', ') || 'no business'}.
       </p>
-      <p class="plain">
+      <p class="note">
         Restoring replaces everything on this computer with this backup. A copy of what is here now is saved first.
       </p>
       <div class="actions">
@@ -107,9 +108,12 @@
       </div>
     {/if}
   </form>
-</Frame>
+</SheetFrame>
 
 <style>
+  .well {
+    align-content: start;
+  }
   .path {
     overflow-wrap: anywhere;
     user-select: text;

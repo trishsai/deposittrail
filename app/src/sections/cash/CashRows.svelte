@@ -2,7 +2,7 @@
   // Money in and out, item by item. Known amounts are solid; estimates are outlined and say so.
   import type { CashItem } from '../../lib/api/types';
   import { openDrill, openRef } from '../../lib/evidence/open';
-  import { day, money, weekday } from '../../lib/format';
+  import { day, money, plural, weekday, words } from '../../lib/format';
   import { payoutTitle } from '../../lib/ui/route';
   import Pill from '../../lib/ui/Pill.svelte';
   let { items }: { items: CashItem[] } = $props();
@@ -11,6 +11,17 @@
     for (const i of items) by.set(i.date, [...(by.get(i.date) ?? []), i]);
     return [...by.entries()];
   });
+  const solid = (list: CashItem[]) => list.filter((i) => i.certainty !== 'estimate');
+  // The estimates of one day fold into one dashed line each for money in and money out. The engine
+  // gives no total for them, so the line lists the amounts; it never adds them up.
+  const guesses = (list: CashItem[]) => {
+    const est = list.filter((i) => i.certainty === 'estimate');
+    return [est.filter((i) => i.amount.minor >= 0), est.filter((i) => i.amount.minor < 0)].filter((g) => g.length);
+  };
+  const named = (group: CashItem[]) => {
+    if (group[0]!.amount.minor < 0) return 'Expected costs';
+    return group.every((i) => i.kind === 'processor_payout') ? 'Expected card sales' : 'Expected money in';
+  };
   function open(el: HTMLElement, i: CashItem) {
     if (i.ref && (i.ref.kind === 'vendor_bill' || i.ref.kind === 'invoice'))
       void openRef(el, i.ref, payoutTitle(i.label));
@@ -19,31 +30,71 @@
   }
 </script>
 
+{#snippet item(i: CashItem)}
+  <button class={['it', i.certainty]} disabled={!i.drill && !i.ref} onclick={(e) => open(e.currentTarget, i)}>
+    <span class="t">
+      <b>{words(payoutTitle(i.label))}</b>
+      <small>{words(i.basis)}</small>
+    </span>
+    {#if i.certainty === 'estimate'}<Pill tone="unsure" icon="gap" label="Estimate" />{:else}<Pill
+        tone="ok"
+        icon="check"
+        label="Confirmed"
+      />{/if}
+    <span class="a num">{money(i.amount, { sign: true })}</span>
+  </button>
+{/snippet}
+
 {#each days as [date, list] (date)}
-  <h3>{weekday(date)}, {day(date)}</h3>
-  <ul>
-    {#each list as i, n (n)}<li>
-        <button class={['it', i.certainty]} disabled={!i.drill && !i.ref} onclick={(e) => open(e.currentTarget, i)}>
-          <span class="t">
-            <b>{payoutTitle(i.label)}</b>
-            <small>{i.basis}</small>
-          </span>
-          {#if i.certainty === 'estimate'}<Pill tone="unsure" icon="gap" label="Estimate" />{:else}<Pill
-              tone="ok"
-              icon="check"
-              label="Confirmed"
-            />{/if}
-          <span class="a num">{money(i.amount, { sign: true })}</span>
-        </button>
-      </li>{/each}
-  </ul>
+  <section>
+    <h3>{weekday(date)}, {day(date)}</h3>
+    <ul>
+      {#each solid(list) as i, n (n)}<li>{@render item(i)}</li>{/each}
+      {#each guesses(list) as est, g (g)}
+        <li>
+          {#if est.length === 1}{@render item(est[0]!)}{:else}
+            <details>
+              <summary class="it estimate">
+                <span class="t"><b>{named(est)}, {plural(est.length, 'estimate')}</b></span>
+                <span class="a num">{est.map((i) => money(i.amount, { sign: true })).join(', ')}</span>
+              </summary>
+              <ul>
+                {#each est as i, n (n)}<li>{@render item(i)}</li>{/each}
+              </ul>
+            </details>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </section>
 {/each}
 
 <style>
   h3 {
+    position: sticky;
+    top: -12px;
+    z-index: 1;
     font-size: var(--t-label);
     font-weight: 600;
-    margin: 14px 0 6px;
+    padding: 14px 0 6px;
+    background: var(--sheet);
+  }
+  /* Inside a well the day heading stays put: a sheet-coloured band would cut the well. */
+  :global(.well) h3 {
+    position: static;
+    background: none;
+  }
+  details ul {
+    margin-top: 5px;
+  }
+  summary {
+    list-style: none;
+    display: flex !important;
+    justify-content: space-between;
+    min-height: 44px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
   }
   ul {
     display: grid;

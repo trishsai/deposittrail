@@ -1,7 +1,7 @@
 <script lang="ts">
   // Why cash moved: the steps build from the starting balance to the ending one.
   import { openDrill } from '../../lib/evidence/open';
-  import { day, money } from '../../lib/format';
+  import { day, money, words } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import Missing from '../../lib/ui/Missing.svelte';
@@ -35,7 +35,11 @@
   const up = $derived(!!b?.previous_sales && b.sales.minor > b.previous_sales.minor);
 </script>
 
-<SheetFrame title={up ? 'Why cash is tight when sales are up' : 'Where the cash went'} sub={b?.headline ?? ''}>
+<SheetFrame
+  title={up ? 'Why cash is tight when sales are up' : 'Where the cash went'}
+  sub={words(b?.headline ?? '')}
+  ready={!!q.data || !!q.error}
+>
   {#snippet lead()}
     <div class="pick">
       <Segmented
@@ -55,34 +59,36 @@
   {:else if q.data?.state === 'not_available'}<Missing reason={q.data.reason} needs={q.data.needs} />
   {:else if b}
     {#key b.period.label}
-      <ol>
-        {#each bars as r, i (r.key)}<li style:--i={i}>
-            <svelte:element
-              this={r.step ? 'button' : 'div'}
-              class={['row', !r.step && 'total']}
-              role={r.step ? 'button' : undefined}
-              onclick={r.step
-                ? (e: Event) => openDrill(e.currentTarget as HTMLElement, r.step!.drill, r.step!.label)
-                : undefined}
-            >
-              <span class="t">
-                <b>
-                  {r.step?.label ??
-                    (r.key === 'start' ? `Cash on ${day(b.period.start)}` : `Cash on ${day(b.period.end)}`)}
-                </b>
-                {#if r.step}<small>{r.step.explanation}</small>{/if}
-              </span>
-              <span class="track" aria-hidden="true">
-                <i
-                  class={[!r.step ? 'sum' : r.amount.minor < 0 ? 'down' : 'up']}
-                  style:left="{r.left}%"
-                  style:width="{r.width}%"
-                ></i>
-              </span>
-              <span class="a num">{money(r.amount, { sign: !!r.step })}</span>
-            </svelte:element>
-          </li>{/each}
-      </ol>
+      <div class="well">
+        <ol>
+          {#each bars as r, i (r.key)}<li style:--i={i}>
+              <svelte:element
+                this={r.step ? 'button' : 'div'}
+                class={['row', !r.step && 'total']}
+                role={r.step ? 'button' : undefined}
+                onclick={r.step
+                  ? (e: Event) => openDrill(e.currentTarget as HTMLElement, r.step!.drill, r.step!.label)
+                  : undefined}
+              >
+                <span class="t">
+                  <b>
+                    {r.step?.label ??
+                      (r.key === 'start' ? `Cash on ${day(b.period.start)}` : `Cash on ${day(b.period.end)}`)}
+                  </b>
+                  {#if r.step}<small>{r.step.explanation}</small>{/if}
+                </span>
+                <span class="track" aria-hidden="true">
+                  <i
+                    class={[!r.step ? 'sum' : r.amount.minor < 0 ? 'down' : 'up']}
+                    style:left="{r.left}%"
+                    style:width="{r.width}%"
+                  ></i>
+                </span>
+                <span class="a num">{money(r.amount, { sign: !!r.step })}</span>
+              </svelte:element>
+            </li>{/each}
+        </ol>
+      </div>
     {/key}
     {#if b.missing_data.length}<p class="dim">Not included: {b.missing_data.join('; ')}.</p>{/if}
   {/if}

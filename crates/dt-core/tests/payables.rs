@@ -257,3 +257,42 @@ fn reorder_view_uses_only_counted_stock_and_item_sales() {
     assert_eq!(item["suggested_quantity_micro"], 6_000_000);
     assert_eq!(cents(&item["estimated_cost"]), 3_600);
 }
+
+#[test]
+fn a_bill_marked_as_a_copy_stops_counting_until_the_mark_is_undone() {
+    let shop = Shop::new();
+    let flour = shop.vendor("Cascade Flour Co.");
+    let bank = shop.account("checking", "Checking");
+    let original = shop.bill(flour, Some("CF-20931"), "2026-12-03", "2026-12-22", 184_600);
+    let copy = shop.bill(flour, Some("CF-2O931"), "2026-12-03", "2026-12-22", 184_600);
+    let open = || cents(&shop.call("bills_list", json!({}))["open_total"]);
+    // Two bills of 1,846.00.
+    assert_eq!(open(), 369_200);
+
+    let other = shop.vendor("Northbank Dairy");
+    let dairy = shop.bill(other, Some("ND-1"), "2026-12-03", "2026-12-20", 100);
+    let mark = |bill: i64, of: i64| json!({ "bill_id": bill, "duplicate_of": of });
+    assert!(shop.fail("bill_mark_duplicate", mark(copy, copy)).contains("itself"));
+    assert!(shop.fail("bill_mark_duplicate", mark(copy, dairy)).contains("different vendors"));
+
+    let done = shop.call("bill_mark_duplicate", mark(copy, original));
+    assert_eq!(done["bill"]["duplicate_of"]["id"], original);
+    assert_eq!(done["decision"]["state"], "approved");
+    assert_eq!(open(), 184_600 + 100);
+    let list_after = shop.call("bills_list", json!({}));
+    // Still visible, all three.
+    assert_eq!(list(&list_after["rows"]).len(), 3);
+    assert_eq!(shop.drill(&list_after["open_drill"]), (184_700, 2));
+    assert!(shop.fail("bill_mark_duplicate", mark(original, copy)).contains("marked"));
+    assert!(shop.fail("bill_mark_duplicate", mark(copy, original)).contains("marked"));
+
+    let back = shop.call("bill_unmark_duplicate", json!({ "bill_id": copy }));
+    assert_eq!(back["decision"]["state"], "undone");
+    assert!(back["bill"]["duplicate_of"].is_null());
+    assert_eq!(open(), 369_300);
+    assert!(shop.fail("bill_unmark_duplicate", json!({ "bill_id": copy })).contains("not marked"));
+    assert_eq!(shop.count("SELECT count(*) FROM audit_events WHERE action LIKE 'bill.%'"), 2);
+
+    shop.pay_bill(bank, original, "2026-12-10", 184_600, "CASCADE FLOUR ACH");
+    assert!(shop.fail("bill_mark_duplicate", mark(original, copy)).contains("payment"));
+}

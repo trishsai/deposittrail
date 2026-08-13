@@ -533,3 +533,32 @@ fn a_file_can_be_opened_at_one_row() {
     assert_eq!(got["rows"][0]["source"]["row_number"], 23);
     assert_eq!(got["total_count"], 40);
 }
+
+/// A whole import of the same bank file with the given line ending: every row arrives, the
+/// first one included, and each keeps the row number the file shows it on.
+fn every_row_arrives_with(newline: &str) {
+    let s = shop();
+    let done = s.import("bank.csv", &BANK.replace('\n', newline));
+    assert_eq!(counts(&done), (3, 0, 0, 0));
+    assert_eq!(s.int("SELECT count(*) FROM bank_transactions"), 3);
+    assert_eq!(s.int("SELECT sum(amount_minor) FROM bank_transactions"), 48_210 - 12_000 - 500);
+    // The header is row 1.
+    assert_eq!(
+        s.text(
+            "SELECT group_concat(r.row_number || ':' || t.description_raw, '|')
+             FROM bank_transactions t JOIN source_rows r ON r.id = t.source_row_id
+             ORDER BY r.row_number"
+        ),
+        "2:SQUARE INC TRANSFER|3:COFFEE SUPPLY CO|4:BANK FEE"
+    );
+}
+
+#[test]
+fn an_lf_file_imports_every_row() {
+    every_row_arrives_with("\n");
+}
+
+#[test]
+fn a_crlf_file_imports_every_row() {
+    every_row_arrives_with("\r\n");
+}

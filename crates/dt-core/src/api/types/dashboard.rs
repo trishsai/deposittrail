@@ -20,6 +20,8 @@ dto! {
 
     pub struct Headline {
         pub text: String,
+        /// The same point in at most 34 characters.
+        pub short: String,
         pub tone: Tone,
         pub drill: Drill,
         pub reason_codes: Vec<String>,

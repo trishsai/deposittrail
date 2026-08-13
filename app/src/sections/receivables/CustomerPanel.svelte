@@ -1,7 +1,7 @@
 <script lang="ts">
   // The customer in focus: what they owe, how they pay, what they promised and what to do next.
   import { openRef } from '../../lib/evidence/open';
-  import { day, money, plural } from '../../lib/format';
+  import { day, money, plural, words } from '../../lib/format';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
@@ -51,7 +51,7 @@
         ? `Based on ${plural(d.pattern.sample_size, 'paid invoice')}.`
         : 'A habit is shown after three paid invoices.'}
     </p>
-    <p class="next">{d.next_action}</p>
+    <p class="next">{words(d.next_action)}</p>
     {#if d.promises.length}
       <ul>
         {#each d.promises.slice(0, 2) as p (p.ref.id)}{const l = $derived(promiseLook[p.status])}

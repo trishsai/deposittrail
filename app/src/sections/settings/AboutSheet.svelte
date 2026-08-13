@@ -1,6 +1,6 @@
 <script lang="ts">
   import { query } from '../../lib/state/query.svelte';
-  import Frame from './Frame.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   const info = query('app_info', () => ({}));
   const parts = [
     ['DepositTrail', 'MIT licence'],
@@ -12,28 +12,42 @@
   ];
 </script>
 
-<Frame title="About DepositTrail" note="Follows your money from each sale to the bank. It runs on this computer.">
+<SheetFrame
+  size="small"
+  ready={!!info.data}
+  title="About DepositTrail"
+  sub="Follows your money from each sale to the bank. It runs on this computer."
+>
   {#if info.data}
-    <p class="plain num">
-      Version {info.data.version} · data format {info.data.schema_version} · {info.data.platform}
+    <p class="note num version">
+      Version {info.data.version} for {info.data.platform === 'macos'
+        ? 'macOS'
+        : info.data.platform === 'windows'
+          ? 'Windows'
+          : info.data.platform}, data format {info.data.schema_version}
     </p>
   {/if}
-  <section>
+  <section class="well">
     <h2>Licences</h2>
     <ul>
       {#each parts as [name, licence] (name)}<li><span>{name}</span><span>{licence}</span></li>{/each}
     </ul>
   </section>
-</Frame>
+</SheetFrame>
 
 <style>
+  .version {
+    margin: 0 6px 10px;
+  }
   li {
     display: flex;
     justify-content: space-between;
     gap: 16px;
     padding: 9px 0;
-    box-shadow: inset 0 -1px 0 var(--line);
     font-size: var(--t-label);
+  }
+  li + li {
+    box-shadow: inset 0 1px 0 var(--line);
   }
   li span:last-child {
     color: var(--ink-3);

@@ -30,6 +30,8 @@ dto! {
     pub struct Route {
         pub r#ref: RecordRef,
         pub title: String,
+        /// Short plain name with no processor ids, such as "Square payout". `title` keeps them.
+        pub label: String,
         pub amount: Money,
         pub date: IsoDate,
         pub state: StageState,

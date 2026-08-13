@@ -300,6 +300,7 @@ impl Model {
                           AND COALESCE(g.status, 'approved') = 'approved'), 0)
              FROM vendor_bills b
              WHERE b.business_id = ?1 AND b.status NOT IN ('void','disputed')
+               AND b.id NOT IN (SELECT bill_id FROM bill_duplicate_marks)
              ORDER BY b.issued_on, b.id",
             business_id,
             item,

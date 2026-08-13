@@ -9,7 +9,9 @@ use crate::api::types::{
     Avail, Brief, BriefFact, BriefReq, Dashboard, DashboardReq, Drill, Money, RowSet,
 };
 use crate::context::Ctx;
+use crate::dates::parse_iso;
 use crate::error::ApiResult;
+use jiff::civil::Date;
 
 fn fact(code: &str, text: String, amount: Option<Money>, drill: Option<Drill>) -> BriefFact {
     BriefFact { code: code.into(), text, amount, drill }
@@ -29,33 +31,62 @@ fn missing<T>(code: &str, value: &Avail<T>) -> Option<BriefFact> {
     }
 }
 
-fn plural(n: i64, word: &str) -> String {
-    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+/// A date as a person would say it: `Monday, December 14`.
+fn spoken(date: Date) -> String {
+    date.strftime("%A, %B %-d").to_string()
+}
+
+fn spoken_iso(date: &str) -> String {
+    parse_iso(date).map_or_else(|_| date.to_string(), spoken)
+}
+
+/// How fresh the records are. It comes before anything that depends on them.
+fn freshness_fact(d: &Dashboard) -> Option<BriefFact> {
+    let through = spoken_iso(d.freshness.bank_through.as_deref()?);
+    let old = d.freshness.stale_days.is_some_and(|n| n > 1);
+    Some(if old {
+        fact(
+            "stale_data",
+            format!("The bank records stop at {through}, so later money is not shown."),
+            None,
+            None,
+        )
+    } else {
+        fact("freshness", format!("The bank records run through {through}."), None, None)
+    })
+}
+
+/// The one thing to do first.
+fn today_fact(d: &Dashboard) -> Option<BriefFact> {
+    let item = d.priority_items.first()?;
+    let action = item.action_label.as_str();
+    let mut chars = action.chars();
+    let action = chars.next().map(|c| c.to_lowercase().chain(chars).collect::<String>())?;
+    Some(fact(
+        "today",
+        format!("Start today here: {action}."),
+        None,
+        Some(Drill::rows(d.business_id, RowSet::Records { refs: vec![item.r#ref] })),
+    ))
 }
 
 fn facts(d: &Dashboard) -> Vec<BriefFact> {
-    let mut out = Vec::new();
-    if let Some(days) = d.freshness.stale_days.filter(|&n| n > 1) {
-        let through = d.freshness.bank_through.clone().unwrap_or_default();
-        out.push(fact(
-            "stale_data",
-            format!("Bank records end on {through}, {days} days before today."),
-            None,
-            None,
-        ));
-    }
+    let mut out: Vec<BriefFact> = freshness_fact(d).into_iter().collect();
     if let Avail::Ok { data } = &d.cash_available {
-        let left_out = if data.missing.is_empty() {
-            String::new()
-        } else {
-            format!(" No balance is known for {}.", data.missing.join(", "))
-        };
         out.push(fact(
             "cash_available",
-            format!("{} was available as of {}.{left_out}", data.amount, data.as_of),
+            format!("You had {} available on {}.", data.amount, spoken_iso(&data.as_of)),
             Some(data.amount.clone()),
             Some(data.drill.clone()),
         ));
+        if !data.missing.is_empty() {
+            out.push(fact(
+                "balance_unknown",
+                format!("No balance is known for {}.", data.missing.join(" or ")),
+                None,
+                None,
+            ));
+        }
     }
     out.extend(missing("cash_unavailable", &d.cash_available));
     out.extend(missing("coming_in_unavailable", &d.coming_in));
@@ -64,11 +95,11 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
     if let Avail::Ok { data } = &d.coming_in {
         let next = data
             .next_date
-            .as_ref()
-            .map_or_else(String::new, |n| format!(" The next is expected {n}."));
+            .as_deref()
+            .map_or_else(String::new, |n| format!(" The next is expected {}.", spoken_iso(n)));
         out.push(fact(
             "coming_in",
-            format!("{} is expected but not yet in the bank.{next}", data.amount),
+            format!("{} is on its way to you.{next}", data.amount),
             Some(data.amount.clone()),
             Some(data.drill.clone()),
         ));
@@ -76,12 +107,7 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
     if let Avail::Ok { data } = &d.due_soon {
         out.push(fact(
             "due_soon",
-            format!(
-                "{} across {} is due in the next {} days.",
-                data.amount,
-                plural(data.count, "payment"),
-                data.window_days
-            ),
+            format!("Bills due in the next two weeks come to {}.", data.amount),
             Some(data.amount.clone()),
             Some(data.drill.clone()),
         ));
@@ -91,7 +117,7 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
     {
         out.push(fact(
             "unexplained",
-            format!("{} in {} is unexplained.", data.amount, plural(data.count, "item")),
+            format!("Money in the bank still to be explained comes to {}.", data.amount),
             Some(data.amount.clone()),
             Some(data.drill.clone()),
         ));
@@ -99,7 +125,11 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
     if let Some(week) = &d.collision_week {
         out.push(fact(
             "collision_week",
-            format!("Week of {}: {}", week.week_start, week.summary),
+            format!(
+                "The week of {} is tight, with payments of {} falling due.",
+                spoken_iso(&week.week_start),
+                week.obligations
+            ),
             Some(week.obligations.clone()),
             Some(week.drill.clone()),
         ));
@@ -107,11 +137,12 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
     for item in d.priority_items.iter().take(3) {
         out.push(fact(
             "priority",
-            format!("{}. {}", item.title.trim_end_matches('.'), item.reason),
+            format!("{}.", item.title.trim_end_matches('.')),
             item.amount.clone(),
             Some(Drill::rows(d.business_id, RowSet::Records { refs: vec![item.r#ref] })),
         ));
     }
+    out.extend(today_fact(d));
     out
 }
 
@@ -122,8 +153,12 @@ pub fn get(ctx: &Ctx, req: BriefReq) -> ApiResult<Brief> {
         DashboardReq { business_id: req.business_id, period: None, route_ref: None },
     )?;
     let facts = facts(&dashboard);
-    let mut sentences = vec![format!("{}.", dashboard.headline.text)];
-    sentences.extend(facts.iter().map(|f| f.text.clone()));
+    // Freshness first, then the headline, the facts, and what to do today.
+    let lead = facts.iter().take_while(|f| matches!(f.code.as_str(), "freshness" | "stale_data"));
+    let lead = lead.count();
+    let mut sentences: Vec<String> = facts[..lead].iter().map(|f| f.text.clone()).collect();
+    sentences.push(format!("{}.", dashboard.headline.text));
+    sentences.extend(facts[lead..].iter().map(|f| f.text.clone()));
     Ok(Brief {
         as_of: dashboard.as_of,
         freshness: dashboard.freshness,

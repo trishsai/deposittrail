@@ -101,12 +101,6 @@
   color: var(--ink-3);
   min-width: 0;
 }
-input[type='range'].slide {
-  width: 100%;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--graphite);
-}
 .link {
   text-decoration: underline;
   text-decoration-color: var(--ink-faint);

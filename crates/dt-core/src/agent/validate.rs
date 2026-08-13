@@ -13,7 +13,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
 use crate::api::types::{
-    BillDecideReq, CategoryAssignReq, MatchDecideReq, NoteReq, PromiseRecordReq,
+    BillDecideReq, BillDuplicateReq, CategoryAssignReq, MatchDecideReq, NoteReq, PromiseRecordReq,
     RecurringClassifyReq, SnoozeReq,
 };
 use crate::error::{ApiError, ApiResult};
@@ -23,6 +23,7 @@ pub const PROPOSABLE_OPS: &[&str] = &[
     "match_approve",
     "match_reject",
     "bill_approve",
+    "bill_mark_duplicate",
     "exception_note",
     "exception_resolve",
     "exception_snooze",
@@ -545,6 +546,11 @@ pub fn check_action(
             let r: BillDecideReq = parse(op, args)?;
             ("vendor_bill", "vendor_bills", r.bill_id)
         }
+        "bill_mark_duplicate" => {
+            let r: BillDuplicateReq = parse(op, args)?;
+            exists(conn, "vendor_bills", business_id, r.duplicate_of)?;
+            ("vendor_bill", "vendor_bills", r.bill_id)
+        }
         "exception_note" | "exception_resolve" => {
             let r: NoteReq = parse(op, args)?;
             ("exception", "exception_cases", r.id)
@@ -585,6 +591,13 @@ pub fn check_action(
         "match_reject" => format!("Reject proposed match {subject_id}"),
         "bill_approve" => format!(
             "Approve bill {} for payment (this does not pay it)",
+            name(
+                "SELECT COALESCE(number, 'without a number') FROM vendor_bills WHERE id = ?1",
+                subject_id
+            )?
+        ),
+        "bill_mark_duplicate" => format!(
+            "Mark bill {} as a copy, so it is not counted twice",
             name(
                 "SELECT COALESCE(number, 'without a number') FROM vendor_bills WHERE id = ?1",
                 subject_id

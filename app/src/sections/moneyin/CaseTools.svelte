@@ -6,11 +6,16 @@
   import { app } from '../../lib/state/app.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import { caseDecision } from './decisions';
-  let { item, ondecided }: { item: ExceptionSummary; ondecided?: (what: string) => void } = $props();
+  import DateField from '../../lib/ui/DateField.svelte';
+  // `draft` is also the note kept with a decision, so there is one note field per item.
+  let {
+    item,
+    draft: note = $bindable(''),
+    ondecided,
+  }: { item: ExceptionSummary; draft?: string; ondecided?: (what: string) => void } = $props();
   const uid = $props.id();
   const business_id = app.business!.id;
-  let note = $state(''),
-    until = $state(''),
+  let until = $state(''),
     busy = $state(false);
   $effect(() => {
     note = item.note ?? '';
@@ -50,7 +55,8 @@
     }}
   >
     <label for="{uid}-n">Your note</label>
-    <textarea id="{uid}-n" rows="3" bind:value={note} placeholder="What you checked or who you asked"></textarea>
+    <textarea class="field" id="{uid}-n" rows="3" bind:value={note} placeholder="What you checked or who you asked"
+    ></textarea>
     <Button size="s" type="submit" disabled={note === (item.note ?? '') || busy}>Save note</Button>
   </form>
   {#if item.status === 'open'}
@@ -61,7 +67,7 @@
       }}
     >
       <label for="{uid}-s">Snooze until</label>
-      <input id="{uid}-s" type="date" min={tomorrow} bind:value={until} />
+      <DateField id="{uid}-s" min={tomorrow} bind:value={until} />
       <Button size="s" type="submit" disabled={!until || until < tomorrow || busy}>Snooze</Button>
     </form>
   {/if}
@@ -81,24 +87,5 @@
     font-size: var(--t-label);
     color: var(--ink-2);
     font-weight: 560;
-  }
-  textarea,
-  input {
-    width: 100%;
-    border: 0;
-    border-radius: 16px;
-    background: var(--pearl);
-    color: var(--on-pearl);
-    padding: 9px 12px;
-    font-size: var(--t-label);
-    box-shadow: inset 0 0 0 1px var(--line);
-    user-select: text;
-    -webkit-user-select: text;
-  }
-  textarea {
-    resize: vertical;
-  }
-  input {
-    height: 36px;
   }
 </style>

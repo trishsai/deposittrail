@@ -5,7 +5,7 @@
   import { openRef, surface } from '../../lib/evidence/open';
   import { app } from '../../lib/state/app.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Surface from '../../lib/ui/Surface.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
 
   let { fileId, title }: { fileId: number; title: string } = $props();
   let n = $state(1),
@@ -21,7 +21,12 @@
   });
 </script>
 
-<Surface {title} sub={page && page.page_count > 1 ? `Page ${page.page} of ${page.page_count}` : ''}>
+<SheetFrame
+  size="medium"
+  ready={!!page || !!failed}
+  {title}
+  sub={page && page.page_count > 1 ? `Page ${page.page} of ${page.page_count}` : ''}
+>
   {#if failed}
     <p>This file has no page preview.</p>
     <p class="note">{failed}</p>
@@ -35,7 +40,7 @@
     {/if}
     <Button onclick={(e) => openRef(surface(e), { kind: 'source_file', id: fileId }, title)}>Show file details</Button>
   {/snippet}
-</Surface>
+</SheetFrame>
 
 <style>
   img {

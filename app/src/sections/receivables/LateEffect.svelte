@@ -33,7 +33,7 @@
 
 <label class="lbl">
   {days ? `If ${name} pays ${days} days later than expected` : `Drag to see what paying late would do`}
-  <input class="slide" type="range" min="0" max="60" bind:value={days} />
+  <input type="range" min="0" max="60" bind:value={days} />
 </label>
 <p aria-live="polite">
   {#if result?.state === 'not_available'}{result.reason}

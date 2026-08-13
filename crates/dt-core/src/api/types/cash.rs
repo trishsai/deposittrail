@@ -150,6 +150,8 @@ dto! {
         pub lowest_low: OutlookDay,
         pub assumptions: Vec<Assumption>,
         pub disclaimer: String,
+        /// Which accounts `opening` counts, when some are left out.
+        pub opening_note: Option<String>,
     }
 
     pub struct ScenarioApplyReq {

@@ -2,7 +2,7 @@
   // One customer: balance, invoices, how they pay, promises and the effect of lateness.
   import type { RecordRef } from '../../lib/api/types';
   import { openDrill, openRef } from '../../lib/evidence/open';
-  import { day, money, plural } from '../../lib/format';
+  import { day, money, plural, words } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -29,9 +29,9 @@
   <SheetFrame
     title={d.summary.name}
     figure={money(d.summary.open)}
-    sub="Owed now{d.summary.overdue.minor > 0
-      ? `, of which ${money(d.summary.overdue)} is overdue`
-      : ''}. {d.next_action}"
+    sub="Owed now{d.summary.overdue.minor > 0 ? `, of which ${money(d.summary.overdue)} is overdue` : ''}. {words(
+      d.next_action,
+    )}"
   >
     <h2>Invoices</h2>
     <table>

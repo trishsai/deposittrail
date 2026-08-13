@@ -3,12 +3,12 @@
   import type { RecordRef } from '../../lib/api/types';
   import Sources from '../../lib/evidence/Sources.svelte';
   import { openDrill, openRef, surface } from '../../lib/evidence/open';
-  import { day, money, percent } from '../../lib/format';
+  import { day, money, percent, words } from '../../lib/format';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Surface from '../../lib/ui/Surface.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import Marks from './Marks.svelte';
   import RenewalSheet from './RenewalSheet.svelte';
   import { cadence } from './words';
@@ -20,7 +20,9 @@
   const asOf = $derived(app.business?.as_of_date ?? undefined);
 </script>
 
-<Surface
+<SheetFrame
+  size="medium"
+  ready={!!d || !!q.error}
   title={s?.name ?? 'Repeating charge'}
   sub={s
     ? `${cadence[s.cadence]}. Last charged ${day(s.last_seen_on, asOf)}${s.next_expected_on ? `, next expected ${day(s.next_expected_on, asOf)} (estimate)` : ''}.`
@@ -41,26 +43,32 @@
     {/if}
   {/snippet}
   {#if d && s}
-    <Marks series={s} />
-    <h2 class="gap">Payments found</h2>
-    {#each d.occurrences as o (o.ref.id)}
-      <button class="line row" onclick={(e) => openRef(e.currentTarget, o.ref, o.description)}>
-        <span>
-          {day(o.date ?? '', asOf)} · {o.description}
-          {#if o.sources.length}<small><Sources sources={o.sources} max={1} /></small>{/if}
-        </span>
-        <b class="num">{money(o.amount)}</b>
-      </button>
-    {/each}
-    <h2 class="gap">Why it is listed</h2>
-    <p class="note">{d.detection_reason}</p>
-    {#if d.merchant_names.length > 1}<p class="note">Appears on statements as {d.merchant_names.join(', ')}.</p>{/if}
-    <p class="note">The records show payments only, not whether the service is used.</p>
-    <h2 class="gap">Contract</h2>
-    <p class="note">
-      {d.contract_renews_on ? `Renews ${day(d.contract_renews_on, asOf)}.` : 'No renewal date recorded.'}
-      {d.note ?? ''}
-    </p>
+    <section class="well">
+      <Marks series={s} />
+    </section>
+    <section class="well">
+      <h2>Payments found</h2>
+      {#each d.occurrences as o (o.ref.id)}
+        <button class="line row" onclick={(e) => openRef(e.currentTarget, o.ref, o.description)}>
+          <span>
+            <span class="when num">{day(o.date ?? '', asOf)}</span>{o.description}
+            {#if o.sources.length}<small><Sources sources={o.sources} max={1} /></small>{/if}
+          </span>
+          <b class="num">{money(o.amount)}</b>
+        </button>
+      {/each}
+    </section>
+    <section class="well">
+      <h2>Why it is listed</h2>
+      <p class="note">{words(d.detection_reason, asOf)}</p>
+      {#if d.merchant_names.length > 1}<p class="note">Appears on statements as {d.merchant_names.join(', ')}.</p>{/if}
+      <p class="note">The records show payments only, not whether the service is used.</p>
+      <h2 class="gap">Contract</h2>
+      <p class="note">
+        {d.contract_renews_on ? `Renews ${day(d.contract_renews_on, asOf)}.` : 'No renewal date recorded.'}
+        {d.note ?? ''}
+      </p>
+    </section>
   {:else if q.error}<p class="problem" role="alert">{q.error.message}</p>{/if}
   {#snippet footer()}
     {#if s}
@@ -73,7 +81,7 @@
       </Button>
     {/if}
   {/snippet}
-</Surface>
+</SheetFrame>
 
 <style>
   .pair {
@@ -94,7 +102,12 @@
     letter-spacing: -0.04em;
   }
   .gap {
-    margin-top: 22px;
+    margin-top: 16px;
+  }
+  .when {
+    display: inline-block;
+    width: 72px;
+    color: var(--ink-3);
   }
   .row {
     width: 100%;

@@ -167,7 +167,7 @@
       }}
     >
       <label class="vh" for="{uid}-q">Ask a question about your records</label>
-      <input id="{uid}-q" bind:value={question} placeholder="Or type a question" autocomplete="off" />
+      <input class="field" id="{uid}-q" bind:value={question} placeholder="Or type a question" autocomplete="off" />
       <Button size="s" type="submit" disabled={!question.trim()} busy={starting}>Ask</Button>
     </form>
     {#if agent.data}<p class="meta">
@@ -186,19 +186,6 @@
     {/if}
   {:else}
     <p class="q">{current.question}</p>
-    <p class="meta" role="status">{engine(current)}</p>
-    <ol class="steps">
-      {#each current.steps as s (s.seq)}
-        <li>
-          <Icon name={s.kind === 'conclusion' ? 'check' : s.kind === 'check' ? 'sliders' : 'records'} size={14} />
-          <span>
-            <b>{s.title}</b>{#if s.result_summary || s.detail}<small>
-                {s.result_summary ? s.result_summary.replace(/ from v_\w+$/, ' checked') : s.detail}
-              </small>{/if}
-          </span>
-        </li>
-      {/each}
-    </ol>
     {#if current.status === 'running'}
       <Button size="s" onclick={cancel}>Stop</Button>
     {:else if current.status === 'canceled'}
@@ -207,14 +194,23 @@
       <p role="alert">{current.answer ?? 'The investigation could not finish.'}</p>
     {:else}
       {#if current.answer}<p class="answer">{current.answer}</p>{/if}
+      {const top = $derived(current.findings[0])}
+      {#if top}<p class="fact">
+          {#if top.amount}<b class="num">{money(top.amount)}</b>{/if}<span class="tag">
+            {confidence[top.confidence]}
+          </span>
+        </p>{/if}
+    {/if}
+    <p class="meta" role="status">{engine(current)}</p>
+    {#if current.status === 'completed'}
       {#if current.findings.length}
-        <h3>What the records show</h3>
+        <h3>Records relied on</h3>
         <ul class="findings">
-          {#each current.findings as f (f.seq)}
+          {#each current.findings as f, i (f.seq)}
             <li>
-              <span class="tag">{confidence[f.confidence]}</span>
               <p>{f.statement.replace(/^(Possible|Likely): /, '')}</p>
-              {#if f.amount}<b class="num">{money(f.amount)}</b>{/if}
+              {#if i}<span class="tag">{confidence[f.confidence]}</span>
+                {#if f.amount}<b class="num">{money(f.amount)}</b>{/if}{/if}
               <span class="cites">
                 {#each f.citations.slice(0, 2) as c (c.ref.kind + c.ref.id)}
                   <button class="cite" onclick={(e) => cite(e.currentTarget, c)}>{c.label}</button>
@@ -228,29 +224,17 @@
           {/each}
         </ul>
       {/if}
-      {#if current.alternatives.length}
-        <h3>Other explanations</h3>
+      {#if current.missing_data.length || current.uncertainty.length}
+        <h3>What is missing</h3>
         <ul class="plain">
-          {#each current.alternatives as a (a.explanation)}<li><b>{a.explanation}</b><small>{a.why}</small></li>{/each}
+          {#each [...current.missing_data, ...current.uncertainty] as m (m)}<li>{m}</li>{/each}
         </ul>
-      {/if}
-      {#if current.uncertainty.length}
-        <h3>What is uncertain</h3>
-        <ul class="plain">
-          {#each current.uncertainty as u (u)}<li>{u}</li>{/each}
-        </ul>
-      {/if}
-      {#if current.missing_data.length}
-        <h3>Missing records</h3>
-        <ul class="plain">
-          {#each current.missing_data as m (m)}<li>{m}</li>{/each}
-        </ul>
-        <Button size="s" onclick={toImport}>Import records</Button>
+        {#if current.missing_data.length}<Button size="s" onclick={toImport}>Import records</Button>{/if}
       {/if}
       {#if current.proposed_action}
         {const a = $derived(current.proposed_action)}
         <div class="proposal">
-          <h3>Proposed change</h3>
+          <h3>Suggested action</h3>
           <p><b>{a.label}</b></p>
           <p>{a.description}</p>
           {#if changes.length}<dl>
@@ -267,7 +251,28 @@
           {/if}
         </div>
       {/if}
+      {#if current.alternatives.length}
+        <h3>Other explanations</h3>
+        <ul class="plain">
+          {#each current.alternatives as a (a.explanation)}<li><b>{a.explanation}</b><small>{a.why}</small></li>{/each}
+        </ul>
+      {/if}
     {/if}
+    <details open={current.status === 'running'}>
+      <summary>How this was worked out</summary>
+      <ol class="steps">
+        {#each current.steps as s (s.seq)}
+          <li>
+            <Icon name={s.kind === 'conclusion' ? 'check' : s.kind === 'check' ? 'sliders' : 'records'} size={14} />
+            <span>
+              <b>{s.title}</b>{#if s.result_summary || s.detail}<small>
+                  {s.result_summary ? s.result_summary.replace(/ from v_\w+$/, ' checked') : s.detail}
+                </small>{/if}
+            </span>
+          </li>
+        {/each}
+      </ol>
+    </details>
     {#if current.status !== 'running'}<Button size="s" tone="quiet" onclick={again}>Ask something else</Button>{/if}
   {/if}
 </div>
@@ -319,17 +324,6 @@
   }
   input {
     flex: 1;
-    min-width: 0;
-    height: 36px;
-    border: 0;
-    border-radius: 99px;
-    background: var(--pearl);
-    color: var(--on-pearl);
-    padding: 0 14px;
-    font-size: var(--t-label);
-    box-shadow: inset 0 0 0 1px var(--line);
-    user-select: text;
-    -webkit-user-select: text;
   }
   .meta {
     color: var(--ink-3);
@@ -380,13 +374,34 @@
     }
   }
   .answer {
-    padding: 11px 13px;
-    border-radius: 18px;
-    background: var(--pearl);
-    color: var(--on-pearl);
-    line-height: 1.42;
+    font-size: var(--answer, 1.125rem);
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.25;
     user-select: text;
     -webkit-user-select: text;
+  }
+  .fact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .fact b {
+    font-size: var(--t-figure);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  details {
+    width: 100%;
+  }
+  summary {
+    min-height: 28px;
+    font-size: var(--t-label);
+    color: var(--ink-2);
+  }
+  details ol {
+    margin-top: 6px;
   }
   .findings li {
     display: grid;

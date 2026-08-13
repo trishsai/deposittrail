@@ -157,6 +157,8 @@ ops! {
     bill_get => crate::payables::bill_get, IdReq => BillDetail;
     bill_approve => crate::payables::bill_approve, BillDecideReq => BillDecision;
     bill_unapprove => crate::payables::bill_unapprove, BillDecideReq => BillDecision;
+    bill_mark_duplicate => crate::payables::bill_mark_duplicate, BillDuplicateReq => BillDecision;
+    bill_unmark_duplicate => crate::payables::bill_unmark_duplicate, BillDecideReq => BillDecision;
     bill_duplicates => crate::payables::duplicates, BusinessIdReq => Vec<DuplicateGroup>;
     credits_outstanding => crate::payables::credits_outstanding, BusinessIdReq => Vec<CreditRow>;
     bill_three_way => crate::payables::three_way, ThreeWayReq => Avail<ThreeWay>;

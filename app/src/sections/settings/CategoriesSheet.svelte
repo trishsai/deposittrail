@@ -7,7 +7,7 @@
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Frame from './Frame.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import Swatches from './Swatches.svelte';
 
   const id = app.business!.id;
@@ -47,14 +47,19 @@
   }
 </script>
 
-<Frame title="Categories" note="Names and colours used wherever money out is grouped.">
-  <form class="fields add" onsubmit={add}>
+<SheetFrame
+  size="medium"
+  ready={!!list.data || !!list.error}
+  title="Categories"
+  sub="Names and colours used wherever money out is grouped."
+>
+  <form class="well fields add" onsubmit={add}>
     <label>New spending category<input bind:value={name} maxlength="60" autocomplete="off" /></label>
     <Swatches label="Colour of the new category" value={colour} pick={(c) => (colour = c)} />
     <div class="actions"><Button type="submit" tone="dark" {busy} disabled={!name.trim()}>Add category</Button></div>
   </form>
-  {#if list.error}<p class="plain" role="alert">{list.error.message}</p>{/if}
-  <ul>
+  {#if list.error}<p class="note" role="alert">{list.error.message}</p>{/if}
+  <ul class="well list">
     {#each list.data ?? [] as c (c.id)}
       <li>
         <button
@@ -84,12 +89,15 @@
       </li>
     {/each}
   </ul>
-</Frame>
+</SheetFrame>
 
 <style>
-  .add {
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--line);
+  .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    column-gap: 16px;
+    margin-top: 10px;
+    padding: 12px 14px;
   }
   li {
     display: grid;
@@ -122,7 +130,6 @@
   input:hover,
   input:focus {
     background: var(--pearl);
-    box-shadow: inset 0 0 0 1px var(--line);
   }
   .pick {
     grid-column: 2;

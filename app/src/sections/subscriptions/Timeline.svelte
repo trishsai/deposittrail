@@ -223,9 +223,10 @@
   }
   .tick {
     position: absolute;
-    top: 8px;
+    top: 7px;
     transform: translateX(-50%);
     font-size: 11.5px;
+    line-height: 14px;
     color: var(--ink-2);
     white-space: nowrap;
   }
@@ -236,7 +237,7 @@
   .now {
     position: absolute;
     bottom: 26px;
-    height: 48px;
+    height: 34px;
     border-left: 1.5px solid var(--ink-3);
   }
   .token {

@@ -7,11 +7,18 @@
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Panel from '../../lib/ui/Panel.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
+  import { openRef } from '../../lib/evidence/open';
   let { close: _ }: { close: () => void } = $props();
 
   const business_id = app.business!.id;
   const q = query('match_rules_list', () => ({ business_id }));
+  // With no rules yet, the way to make one is to confirm a suggestion.
+  const suggestion = query('routes_list', () =>
+    q.data && !q.data.length ? { business_id, state: 'uncertain', page: { limit: 1 } } : null,
+  );
+  const first = $derived(suggestion.data?.rows[0]?.route);
+  const none = $derived(!!q.data && !q.data.length);
   type Criteria = Record<string, unknown>;
   let editing = $state<number | null>(null),
     name = $state(''),
@@ -62,28 +69,24 @@
   }
 </script>
 
-<div class="rs">
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-    <h1>Matching rules</h1>
-    <p>
-      Rules only suggest or explain. They are made from decisions you approve, and you can change or turn them off here.
-    </p>
-  </Panel>
+<SheetFrame
+  size={none ? 'small' : 'medium'}
+  ready={!!q.data || !!q.error}
+  title="Matching rules"
+  sub={none
+    ? 'No rules yet. Confirm a suggested match and choose "Remember this" to make one.'
+    : 'Rules only suggest or explain. They come from decisions you approve, and you can change or turn them off.'}
+>
   <div class="list">
-    {#if q.error}<p class="note" role="alert">{q.error.message}</p>
-    {:else if q.data && !q.data.length}
-      <p class="note">
-        No rules yet. When you confirm a suggested match, choose "Remember this" and the wording is learned.
-      </p>
-    {/if}
+    {#if q.error}<p class="note" role="alert">{q.error.message}</p>{/if}
     {#each q.data ?? [] as r (r.id)}
-      <article class={{ off: !r.enabled }}>
+      <article class={['well', !r.enabled && 'off']}>
         <header>
           <h2>{r.name}</h2>
           <span class="tag">{r.enabled ? 'On' : 'Off'}</span>
         </header>
         <p>{r.description}</p>
-        <p class="meta">{learned(r)} · used {plural(r.times_applied, 'time')}</p>
+        <p class="meta">{learned(r)}, used {plural(r.times_applied, 'time')}.</p>
         {#if editing === r.id}
           <form
             onsubmit={(e) => {
@@ -91,11 +94,11 @@
               void save(r);
             }}
           >
-            <label>Name<input bind:value={name} required /></label>
-            {#if 'payer_text' in criteria(r)}<label>
+            <label class="field">Name<input bind:value={name} required /></label>
+            {#if 'payer_text' in criteria(r)}<label class="field">
                 Bank wording to look for<input bind:value={text} required minlength="4" />
               </label>{/if}
-            {#if 'why' in criteria(r)}<label>
+            {#if 'why' in criteria(r)}<label class="field">
                 Why this difference is acceptable<input bind:value={why} required />
               </label>
               <p class="meta">
@@ -128,44 +131,27 @@
       </article>
     {/each}
   </div>
-</div>
+  {#snippet footer()}
+    {#if none && first}
+      <Button tone="dark" onclick={(e) => openRef(e.currentTarget, first.ref, first.title)}>
+        Review a suggested match
+      </Button>
+    {/if}
+  {/snippet}
+</SheetFrame>
 
 <style>
-  .rs {
-    height: 100%;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 14px;
-    padding: 12px 14px 14px 12px;
-  }
-  .rs :global(.lead) {
-    padding: 26px 84px 24px 30px;
-  }
-  h1 {
-    font-size: 1.875rem;
-    font-weight: 600;
-    letter-spacing: -0.033em;
-    line-height: 1.1;
-  }
-  .rs :global(.lead p) {
-    color: var(--ink-2);
-    margin-top: 8px;
-    max-width: 62ch;
-  }
   .list {
-    overflow: auto;
-    padding: 0 16px 8px;
     display: grid;
-    align-content: start;
     gap: 10px;
   }
   article {
-    background: var(--sheet-2);
-    border-radius: 24px;
-    padding: 18px 20px;
     display: grid;
     gap: 7px;
     justify-items: start;
+  }
+  article + article {
+    margin-top: 0;
   }
   header {
     display: flex;
@@ -173,10 +159,10 @@
     align-items: center;
   }
   h2 {
-    font-size: 1.0625rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
+  }
+  header h2 {
+    margin: 0;
   }
   .tag {
     font-size: var(--t-micro);
@@ -195,6 +181,7 @@
     font-size: var(--t-label);
   }
   summary {
+    min-height: 28px;
     font-size: var(--t-label);
     color: var(--ink-2);
   }
@@ -211,30 +198,9 @@
     gap: 9px;
     width: min(100%, 460px);
   }
-  label {
-    display: grid;
-    gap: 4px;
-    font-size: var(--t-label);
-    color: var(--ink-2);
-  }
-  input {
-    height: 36px;
-    border-radius: 14px;
-    border: 0;
-    background: var(--pearl);
-    color: var(--on-pearl);
-    padding: 0 12px;
-    box-shadow: inset 0 0 0 1px var(--line);
-    user-select: text;
-    -webkit-user-select: text;
-  }
   .btns {
     display: flex;
     gap: 7px;
     margin-top: 4px;
-  }
-  .note {
-    color: var(--ink-2);
-    padding: 8px 14px;
   }
 </style>

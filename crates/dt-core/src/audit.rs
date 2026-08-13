@@ -106,7 +106,8 @@ pub fn list(ctx: &Ctx, req: AuditListReq) -> ApiResult<AuditPage> {
     ctx.db.read(|c| {
         let mut stmt = c.prepare(
             "SELECT id, at, actor, action, entity_kind, entity_id, detail_json FROM audit_events
-             WHERE business_id = ?1 AND (?2 IS NULL OR id < ?2)
+             WHERE (business_id = ?1 OR (business_id IS NULL AND action LIKE 'backup.%'))
+               AND (?2 IS NULL OR id < ?2)
                AND (?3 IS NULL OR (entity_kind = ?3 AND entity_id = ?4))
              ORDER BY id DESC LIMIT ?5",
         )?;

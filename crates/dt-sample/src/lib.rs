@@ -30,6 +30,35 @@ pub const HARBOR_TEMPLATE: &str = "Harborline batch report";
 pub const HARBOR_CONTRACT: (i64, i64, i64) =
     (ledger::HARBOR_PPM, ledger::HARBOR_FIXED, ledger::HARBOR_MONTHLY);
 
+/// How the owner files each regular payee: (text in the bank line, category key).
+pub const CATEGORY_RULES: [(&str, &str); 25] = [
+    ("BAYLINE GAS", "utilities"),
+    ("BAYSIDE FUEL", "other"),
+    ("BRIGHTWAVE FIBER", "utilities"),
+    ("CEDAR MUTUAL", "insurance"),
+    ("CITY LIGHT", "utilities"),
+    ("CLEARLINE MOBILE", "utilities"),
+    ("CLEARSPRING WATER", "utilities"),
+    ("DOCKSIDE PIER LEASE", "rent"),
+    ("EVERGREEN PEST", "other"),
+    ("GATEHOUSE ALARM", "utilities"),
+    ("HARBOR LINEN", "other"),
+    ("HARBORLINE MSI FEES", "fees"),
+    ("LEDGERLEAF", "software"),
+    ("LOAFLY", "software"),
+    ("NEIGHBOR HARDWARE", "equipment"),
+    ("NORTHBANK DAIRY", "inventory"),
+    ("ORCHARD LANE", "inventory"),
+    ("PRINTWORKS", "marketing"),
+    ("PROOFBOX", "software"),
+    ("RESTAURANT SUPPLY", "equipment"),
+    ("STACKBOX", "software"),
+    ("STREAMCAST", "software"),
+    ("TIDEWATER WASTE", "utilities"),
+    ("STATE REVENUE", "taxes"),
+    ("HARBORVIEW PROPERTIES", "rent"),
+];
+
 /// Files attached to the open dispute: (path, evidence kind, title). Delivery proof is missing.
 pub const DISPUTE_EVIDENCE: [(&str, &str, &str); 3] = [
     ("evidence/catering-invoice-C-1103.pdf", "invoice", "Catering invoice C-1103"),

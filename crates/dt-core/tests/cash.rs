@@ -6,7 +6,7 @@ use cash_support::{Shop, money, usd};
 use dt_core::api::dispatch;
 use serde_json::{Value, json};
 
-/// Opening 12,000.00 on Thursday 17 December:
+/// Opening 10,000.00 on Thursday 17 December (2,000.00 of savings is a reserve, not counted):
 /// +500.00 payout Fri 18, -3,000.00 bill Mon 21, -100.00 software Tue 22 (monthly),
 /// +1,000.00 invoice due Sun 20 paid usually 4 days late so Thu 24,
 /// -4,000.00 payroll every two weeks from Thu 31.
@@ -59,19 +59,23 @@ fn outlook_matches_the_hand_worked_balances() {
     let got = f.shop.call("cash_outlook", json!({}));
     assert_eq!(got["state"], "ok");
     let o = &got["data"];
-    assert_eq!(money(&o["opening"]), 1_200_000);
+    assert_eq!(money(&o["opening"]), 1_000_000);
+    assert_eq!(
+        o["opening_note"],
+        "Starts from Checking. Savings is kept as a reserve and not counted."
+    );
     assert_eq!(o["days"].as_array().unwrap().len(), 42);
-    assert_eq!(balances(o, "2026-12-17"), (1_200_000, 1_200_000));
-    assert_eq!(balances(o, "2026-12-18"), (1_250_000, 1_250_000));
-    assert_eq!(balances(o, "2026-12-21"), (950_000, 950_000));
-    assert_eq!(balances(o, "2026-12-22"), (940_000, 940_000));
+    assert_eq!(balances(o, "2026-12-17"), (1_000_000, 1_000_000));
+    assert_eq!(balances(o, "2026-12-18"), (1_050_000, 1_050_000));
+    assert_eq!(balances(o, "2026-12-21"), (750_000, 750_000));
+    assert_eq!(balances(o, "2026-12-22"), (740_000, 740_000));
     // The invoice is an estimate, so the low case does not include it.
-    assert_eq!(balances(o, "2026-12-24"), (1_040_000, 940_000));
-    assert_eq!(balances(o, "2026-12-31"), (640_000, 540_000));
-    assert_eq!(balances(o, "2027-01-14"), (240_000, 140_000));
-    assert_eq!(balances(o, "2027-01-22"), (230_000, 130_000));
+    assert_eq!(balances(o, "2026-12-24"), (840_000, 740_000));
+    assert_eq!(balances(o, "2026-12-31"), (440_000, 340_000));
+    assert_eq!(balances(o, "2027-01-14"), (40_000, -60_000));
+    assert_eq!(balances(o, "2027-01-22"), (30_000, -70_000));
     assert_eq!(o["lowest_expected"]["date"], "2027-01-22");
-    assert_eq!(money(&o["lowest_low"]["low"]), 130_000);
+    assert_eq!(money(&o["lowest_low"]["low"]), -70_000);
 
     let delay =
         o["assumptions"].as_array().unwrap().iter().find(|a| a["kind"] == "payment_delay").unwrap();
@@ -218,9 +222,9 @@ fn collision_weeks_run_monday_to_sunday() {
     assert_eq!(s["collision"], true);
     assert_eq!(s["outflows_exceed_expected"], true);
     assert!(s["reason"].as_str().unwrap().contains("Payroll $4,000.00"), "{s}");
-    // Low case: 9,400.00 before the week less 4,000.00, 3,000.00 and 10.00.
-    assert_eq!(money(&week["lowest_balance"]), 239_000);
-    assert_eq!(money(&week["opening_balance"]), 1_040_000);
+    // Low case: 7,400.00 before the week less 4,000.00, 3,000.00 and 10.00.
+    assert_eq!(money(&week["lowest_balance"]), 39_000);
+    assert_eq!(money(&week["opening_balance"]), 840_000);
 
     let cal = f.shop.call("cash_calendar", json!({ "start": "2026-12-21", "end": "2027-01-10" }));
     let collisions: Vec<(&str, bool)> = cal["weeks"]
@@ -273,8 +277,8 @@ fn scenario_drivers_add_up_to_the_change() {
     // The lowest day is 22 January either way: the delay and the move change nothing there,
     // two software charges cost 15.00 more each, the repair costs 2,000.00.
     assert_eq!(effects, [0, -3_000, -200_000, 0]);
-    assert_eq!(money(&data["baseline"]["lowest_expected"]["expected"]), 230_000);
-    assert_eq!(money(&data["scenario"]["lowest_expected"]["expected"]), 27_000);
+    assert_eq!(money(&data["baseline"]["lowest_expected"]["expected"]), 30_000);
+    assert_eq!(money(&data["scenario"]["lowest_expected"]["expected"]), -173_000);
     // Delayed 14 days from 24 December.
     assert_eq!(money(&day(&data["scenario"], "2027-01-07")["inflows"]), 100_000);
     assert_eq!(data["changed_dates"][0], "2026-12-21");
@@ -291,7 +295,7 @@ fn scenario_drivers_add_up_to_the_change() {
         f.shop.call("cash_scenario_save", json!({ "name": "Bad month", "adjustments": changes }));
     assert_eq!(f.shop.call("cash_scenarios_list", json!({}))[0]["name"], "Bad month");
     let o = f.shop.call("cash_outlook", json!({ "scenario_id": saved["id"] }));
-    assert_eq!(money(&o["data"]["lowest_expected"]["expected"]), 27_000);
+    assert_eq!(money(&o["data"]["lowest_expected"]["expected"]), -173_000);
 }
 
 #[test]
@@ -300,19 +304,19 @@ fn can_we_pay_yes_tight_and_no() {
     let ask = |minor: i64| {
         f.shop.call("cash_ask_can_pay", json!({ "amount": usd(minor), "date": "2026-12-18" }))
     };
-    // Through 1 January the expected balance bottoms at 6,400.00 and the low case at 5,400.00.
+    // Through 1 January the expected balance bottoms at 4,400.00 and the low case at 3,400.00.
     let yes = ask(100_000);
     assert_eq!(yes["answer"], "yes", "{yes}");
-    assert_eq!(money(&yes["balance_before"]), 1_250_000);
-    assert_eq!(money(&yes["balance_after"]), 1_150_000);
-    assert_eq!(money(&yes["lowest_after"]), 540_000);
+    assert_eq!(money(&yes["balance_before"]), 1_050_000);
+    assert_eq!(money(&yes["balance_after"]), 950_000);
+    assert_eq!(money(&yes["lowest_after"]), 340_000);
     assert_eq!(yes["lowest_date"], "2026-12-31");
 
     // Fine only if the invoice arrives.
-    let tight = ask(600_000);
+    let tight = ask(400_000);
     assert_eq!(tight["answer"], "tight", "{tight}");
     assert_eq!(money(&tight["lowest_after"]), 40_000);
-    let no = ask(700_000);
+    let no = ask(500_000);
     assert_eq!(no["answer"], "no");
     assert_eq!(money(&no["lowest_after"]), -60_000);
     assert!(no["caveat"].as_str().unwrap().contains("not a guarantee"));
@@ -320,8 +324,8 @@ fn can_we_pay_yes_tight_and_no() {
     // Paying the listed bill early counts it once: the low point is unchanged.
     let early = f.shop.call("cash_ask_can_pay", json!({ "bill_id": f.bill, "date": "2026-12-18" }));
     assert_eq!(money(&early["amount"]), 300_000);
-    assert_eq!(money(&early["balance_after"]), 950_000);
-    assert_eq!(money(&early["lowest_after"]), 640_000);
+    assert_eq!(money(&early["balance_after"]), 750_000);
+    assert_eq!(money(&early["lowest_after"]), 440_000);
 
     let past = dispatch(
         &f.shop.ctx,

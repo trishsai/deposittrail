@@ -660,14 +660,17 @@ impl Writer<'_> {
     fn sale_for(&self, p: &Parsed) -> ApiResult<Option<i64>> {
         let id = p.text("payment_id").or(p.text("transaction_id")).unwrap_or_default();
         let order = p.text("transaction_id").unwrap_or_default();
+        // Two indexed lookups. One query with OR reads every sale of the processor, once for
+        // every item row. The `+` keeps the second on the order reference index.
         Ok(self
             .conn
-            .query_row(
-                "SELECT id FROM sales WHERE business_id = ?1 AND processor_id IS ?2 AND (external_id = ?3 OR external_id = ?4 OR order_ref = ?4)
+            .prepare_cached(
+                "SELECT id FROM sales WHERE business_id = ?1 AND processor_id IS ?2 AND external_id IN (?3, ?4)
+                 UNION ALL
+                 SELECT id FROM sales WHERE business_id = ?1 AND +processor_id IS ?2 AND order_ref = ?4
                  LIMIT 1",
-                params![self.business, self.target.processor_id, id, order],
-                |r| r.get(0),
-            )
+            )?
+            .query_row(params![self.business, self.target.processor_id, id, order], |r| r.get(0))
             .optional()?)
     }
 

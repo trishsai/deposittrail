@@ -93,6 +93,7 @@ pub fn build(
         days: series,
         assumptions,
         disclaimer: DISCLAIMER.into(),
+        opening_note: None,
     })
 }
 
@@ -116,7 +117,9 @@ pub fn outlook(ctx: &Ctx, req: OutlookReq) -> ApiResult<Avail<Outlook>> {
             super::scenario::adjust(c, &biz, &mut inputs.items, a)?;
         }
         let days = horizon(req.horizon_days);
-        Ok(Avail::Ok { data: build(&biz, opening, &inputs.items, days, inputs.assumptions)? })
+        let mut data = build(&biz, opening, &inputs.items, days, inputs.assumptions)?;
+        data.opening_note = balances::opening_note(c, &biz)?;
+        Ok(Avail::Ok { data })
     })
 }
 

@@ -293,6 +293,16 @@ impl Found<'_> {
                      AND g.status IN ('auto_confirmed','approved'))
              ORDER BY t.posted_on LIMIT 1",
         )?;
+        // Deposits whose one suggestion pays customer invoices: (how many, first customer).
+        let mut covers: HashMap<i64, (i64, String)> = HashMap::new();
+        let mut customer = self.conn.prepare(
+            "SELECT c.name FROM customer_invoices i JOIN customers c ON c.id = i.customer_id
+             WHERE i.id = ?1",
+        )?;
+        for (invoice, a) in crate::matching::awaiting_confirmation(self.conn, self.business_id)? {
+            let name: String = customer.query_row([invoice], |r| r.get(0))?;
+            covers.entry(a.bank_transaction_id).or_insert((0, name)).0 += 1;
+        }
         for (id, account, date, amount, description, too_many) in rows {
             let posted = parse_iso(&date)?;
             let (choices, only_differs) = suggestions.get(&id).copied().unwrap_or((0, false));
@@ -319,6 +329,20 @@ impl Found<'_> {
                     format!(
                         "\"{description}\" posted on {first} and again on {date}, and only one \
                          is explained. Ask your bank whether the second will be reversed."
+                    ),
+                    (RefKind::BankTransaction, id),
+                    amount,
+                    None,
+                );
+            } else if let Some((count, name)) = covers.get(&id) {
+                let noun = if *count == 1 { "invoice" } else { "invoices" };
+                self.add(
+                    ExceptionKind::UnmatchedTransfer,
+                    format!("unmatched/{identity}"),
+                    format!("Confirm what the {text} deposit pays"),
+                    format!(
+                        "It looks like payment for {count} {noun} from {name}. Confirm the match \
+                         before chasing anything it covers."
                     ),
                     (RefKind::BankTransaction, id),
                     amount,

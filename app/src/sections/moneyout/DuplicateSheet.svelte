@@ -55,27 +55,32 @@
 
 <SheetFrame
   {title}
+  ready={Object.keys(bills).length > 0 || group.members.every((m) => m.ref.kind !== 'vendor_bill')}
   figure={money(group.exposure)}
   sub="At risk of being paid twice. {group.reasons.join(' ')} How sure: {percent(
     group.confidence_ppm,
     0,
   )}, a ranking aid and not a certainty."
 >
-  <div class="grid" style:--n={cols.length}>
-    <span></span>
-    {#each cols as c, i (c.m.ref.kind + c.m.ref.id)}<button
-        class="doc"
-        onclick={(e) => openRef(e.currentTarget, c.m.ref, c.m.description)}
-      >
-        {c.m.ref.kind === 'vendor_bill' ? `Bill ${i + 1}` : `Payment ${i}`}
-      </button>{/each}
-    {#each labels as label, row (label)}
-      {const joined = $derived(same(row))}
-      <span class="k">
-        {label}{#if joined}<em>Same</em>{/if}
-      </span>
-      {#each cols as c (c.m.ref.kind + c.m.ref.id)}<span class={['v', joined && 'joined']}>{c.values[row]}</span>{/each}
-    {/each}
+  <div class="well">
+    <div class="grid" style:--n={cols.length}>
+      <span></span>
+      {#each cols as c, i (c.m.ref.kind + c.m.ref.id)}<button
+          class="doc"
+          onclick={(e) => openRef(e.currentTarget, c.m.ref, c.m.description)}
+        >
+          {c.m.ref.kind === 'vendor_bill' ? `Bill ${i + 1}` : `Payment ${i}`}
+        </button>{/each}
+      {#each labels as label, row (label)}
+        {const joined = $derived(same(row))}
+        <span class="k">
+          {label}{#if joined}<em>Same</em>{/if}
+        </span>
+        {#each cols as c (c.m.ref.kind + c.m.ref.id)}<span class={['v', joined && 'joined']}>
+            {c.values[row]}
+          </span>{/each}
+      {/each}
+    </div>
   </div>
   {#if cols.some((c) => c.pdf)}
     <div class="pages" style:--n={cols.length}>

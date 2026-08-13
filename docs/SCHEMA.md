@@ -102,6 +102,8 @@ SQLite, STRICT tables, WAL, foreign keys on. The source of truth is
 | `exception_cases` | kind, title, summary, severity, priority_score, priority_inputs_json, cash_impact_minor, currency, due_on, status, note, snooze_until, fingerprint, subject_kind, subject_id, category_id, first_seen_at, last_seen_at, resolved_at, resolution |
 | `exception_events` | exception_id, action, note, at |
 | `approval_decisions` | action, subject_kind, subject_id, state, proposed_by, investigation_id, args_json, before_json, after_json, note, created_at, decided_at, undone_at, undoes_id |
+| `match_status_marks` (0030) | record_kind, record_id, original_status: the status an invoice or bill had before a confirmed match changed it |
+| `bill_duplicate_marks` (0070) | bill_id (unique), duplicate_of, note, marked_at: the owner's word that one bill is a copy of another |
 
 ### Planning and fees
 
@@ -121,6 +123,15 @@ SQLite, STRICT tables, WAL, foreign keys on. The source of truth is
 | `investigation_steps` | investigation_id, seq, kind, title, detail, tool, tool_args_json, result_summary, at |
 | `investigation_findings` | investigation_id, seq, statement, confidence, amount_minor, currency |
 | `investigation_citations` | investigation_id, finding_id, record_kind, record_id, source_row_id, label |
+
+## Later migrations
+
+- `0030_match_status_marks`: the table above.
+- `0050_cash_search`: `forecast_assumptions.delay_days`, indexes for the home screen and lists,
+  and full-text tables `fts_bank_transactions`, `fts_invoices`, `fts_bills`, `fts_vendors`,
+  `fts_customers` and `fts_files`, kept current by triggers, with secure delete on.
+- `0070_integration`: `bill_duplicate_marks`, an index on `sales (business_id, order_ref)` and
+  two partial indexes on `source_rows` for the linking step after an import.
 
 ## Views for the AI investigator
 

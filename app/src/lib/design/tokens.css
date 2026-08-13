@@ -58,6 +58,8 @@
   --sheet:
     radial-gradient(60% 50% at 0% 100%, #ecf0f8 0%, transparent 75%), linear-gradient(180deg, #f9fafb, #ffffff 60%);
   --sheet-2: #f3f4f7;
+  /* a field on a white sheet; on tinted tiles and wells it is pearl */
+  --field-sunk: #eceef1;
   --satin:
     radial-gradient(60% 90% at 6% 0%, var(--satin-light) 10%, transparent 100%),
     radial-gradient(40% 80% at 100% 100%, var(--satin-light-2), transparent 100%),
@@ -88,6 +90,7 @@
   --sh-frame: 0 34px 70px -30px rgba(40, 40, 52, 0.42), 0 2px 6px rgba(40, 40, 52, 0.06);
   --focus: #2f5fd0;
   --scrim: rgba(226, 227, 232, 0.5);
+  --field-fill: var(--pearl);
 
   /* status: separate from category colour, always paired with an icon and words */
   --st-ok: #2f6b4f;
@@ -149,6 +152,7 @@
   --well-2: linear-gradient(165deg, #2e2e32, #29292e);
   --sheet: radial-gradient(60% 50% at 0% 100%, #262a33 0%, transparent 75%), linear-gradient(180deg, #27272b, #232326);
   --sheet-2: #34343a;
+  --field-sunk: #35353b;
   --satin:
     radial-gradient(60% 90% at 6% 0%, var(--satin-light) 0%, transparent 100%),
     radial-gradient(50% 80% at 88% 40%, var(--satin-shade), transparent 100%), var(--satin-base);

@@ -60,7 +60,9 @@
     align-items: center;
     gap: 6px 12px;
     padding: 10px 0;
-    border-bottom: 1px solid var(--line);
+  }
+  li + li {
+    box-shadow: inset 0 1px 0 var(--line);
   }
   .t {
     flex: 1 1 220px;

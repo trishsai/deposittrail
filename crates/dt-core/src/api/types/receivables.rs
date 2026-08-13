@@ -65,6 +65,9 @@ dto! {
         pub open: Money,
         pub status: InvoiceStatus,
         pub days_overdue: i64,
+        /// Part of `open` that a strong suggested match covers, waiting to be confirmed.
+        /// Such money is not late: review the match before chasing it.
+        pub awaiting_confirmation: Option<Money>,
     }
 
     pub struct PaymentPattern {
@@ -118,6 +121,9 @@ dto! {
         pub subject: String,
         pub body: String,
         pub exported_at: Option<String>,
+        /// Set when a suggested match already covers part of the invoice. Show it with the
+        /// draft.
+        pub warning: Option<String>,
     }
 
     pub struct ReminderSaveReq { pub business_id: i64, pub draft: ReminderDraft }

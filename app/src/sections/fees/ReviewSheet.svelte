@@ -8,7 +8,7 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
-  import Surface from '../../lib/ui/Surface.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { per100 } from './words';
 
   let { processorId, period }: { processorId: number | null; period: PeriodKind } = $props();
@@ -48,13 +48,15 @@
   }
 </script>
 
-<Surface
+<SheetFrame
+  size="medium"
+  ready={!!overview.data}
   title="Fee review{who ? ` for ${who}` : ''}"
   sub="To discuss with your processor. The app saves the file; you decide where it goes."
 >
   {#if d}
-    <div class="doc">
-      <p class="note">{app.business?.name} · {d.period.label}</p>
+    <div class="doc well">
+      <p class="note">{app.business?.name}, {d.period.label}</p>
       <div class="line">
         <span>Effective rate, per $100 of card sales</span>
         <b class="num">{d.rate_ppm == null ? 'No card sales' : per100(d.rate_ppm, d.total_fees.currency)}</b>
@@ -65,7 +67,7 @@
       <h2>By kind of fee</h2>
       {#each comps.data ?? [] as k (k.kind)}
         <div class="line">
-          <span>{k.label}<small>{plural(k.count, 'charge')} · {k.original_names.join(', ')}</small></span>
+          <span>{k.label}<small>{plural(k.count, 'charge')}: {k.original_names.join(', ')}</small></span>
           <b class="num">{money(k.amount)}</b>
         </div>
       {/each}
@@ -116,13 +118,9 @@
     />
     <Button tone="dark" {busy} disabled={!d} onclick={save}>Save review</Button>
   {/snippet}
-</Surface>
+</SheetFrame>
 
 <style>
-  .doc {
-    max-width: 720px;
-    margin: 0 auto;
-  }
   h2 {
     margin-top: 24px;
   }

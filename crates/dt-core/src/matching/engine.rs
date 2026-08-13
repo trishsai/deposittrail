@@ -1151,6 +1151,9 @@ impl Engine<'_> {
                     let (line, identity) = &lines[other];
                     let wants_it = identity.get(&fit.party).is_some_and(|id| id.full);
                     other != k
+                        // A bill is settled by the first payment that fits it; a later
+                        // one of the same amount is a second payment, not a rival.
+                        && (side.money_in || line.date <= t.date)
                         && days_between(t.date, line.date).abs() <= 10
                         && !self.used_txn.contains(&line.id)
                         && wants_it

@@ -43,6 +43,8 @@ struct Invoice {
     source_row_id: i64,
     /// Date of each confirmed allocation, and its amount.
     payments: Vec<(Date, i64)>,
+    /// What a strong suggested match, not yet confirmed, would apply to it.
+    awaiting: i64,
 }
 
 impl Invoice {
@@ -51,6 +53,11 @@ impl Invoice {
             "void" | "paid" => 0,
             _ => self.amount.saturating_sub(self.paid).max(0),
         }
+    }
+
+    /// What is left to chase once the suggested match is allowed for.
+    fn unclaimed(&self) -> i64 {
+        self.open().saturating_sub(self.awaiting).max(0)
     }
 
     fn days_overdue(&self, as_of: Date) -> i64 {
@@ -107,6 +114,7 @@ fn load(conn: &Connection, biz: &Biz, customer: Option<i64>) -> ApiResult<Vec<In
          ORDER BY i.due_on, i.number, i.id",
     )?;
     let mut rows = stmt.query(params![biz.id, biz.currency, customer])?;
+    let waiting = crate::matching::awaiting_confirmation(conn, biz.id)?;
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {
         let id = r.get(0)?;
@@ -128,6 +136,7 @@ fn load(conn: &Connection, biz: &Biz, customer: Option<i64>) -> ApiResult<Vec<In
             notes: r.get(8)?,
             source_row_id: r.get(9)?,
             payments,
+            awaiting: waiting.get(&id).map_or(0, |a| a.amount),
         });
     }
     Ok(out)
@@ -146,6 +155,8 @@ fn summary(biz: &Biz, i: &Invoice) -> InvoiceSummary {
         open: biz.money(i.open()),
         status: i.status(biz.as_of),
         days_overdue: i.days_overdue(biz.as_of),
+        awaiting_confirmation: (i.open() > 0 && i.awaiting > 0)
+            .then(|| biz.money(i.awaiting.min(i.open()))),
     }
 }
 
@@ -329,6 +340,16 @@ fn next_action(biz: &Biz, i: &Invoice, promises: &[Promise]) -> String {
     if i.stored == "disputed" {
         return "Resolve the dispute before asking for payment.".into();
     }
+    if i.awaiting > 0 {
+        return if i.unclaimed() == 0 {
+            "Confirm the suggested match before chasing this invoice.".into()
+        } else {
+            format!(
+                "Confirm the suggested {} match, then follow up the rest.",
+                biz.show(i.awaiting)
+            )
+        };
+    }
     let latest = promise_for(promises, i).find(|p| p.status != PromiseStatus::Canceled);
     if let Some(p) = latest {
         match p.status {
@@ -431,7 +452,7 @@ fn customer_summaries(
 /// at least five days late.
 fn likely_late<'a>(biz: &Biz, invoices: &'a [Invoice]) -> Vec<(&'a Invoice, String)> {
     let mut out = Vec::new();
-    for i in invoices.iter().filter(|i| i.receivable() > 0) {
+    for i in invoices.iter().filter(|i| i.receivable() > 0 && i.unclaimed() > 0) {
         let Some(due) = i.due else { continue };
         let days = i.days_overdue(biz.as_of);
         let late = lateness(invoices.iter().filter(|x| x.customer == i.customer));
@@ -444,7 +465,7 @@ fn likely_late<'a>(biz: &Biz, invoices: &'a [Invoice]) -> Vec<(&'a Invoice, Stri
                 i,
                 format!(
                     "{} from {} is {days} days past its due date of {due}.{history}",
-                    biz.show(i.open()),
+                    biz.show(i.unclaimed()),
                     i.customer_name
                 ),
             ));
@@ -453,7 +474,11 @@ fn likely_late<'a>(biz: &Biz, invoices: &'a [Invoice]) -> Vec<(&'a Invoice, Stri
         {
             out.push((
                 i,
-                format!("{} from {} is due {due}.{history}", biz.show(i.open()), i.customer_name),
+                format!(
+                    "{} from {} is due {due}.{history}",
+                    biz.show(i.unclaimed()),
+                    i.customer_name
+                ),
             ));
         }
     }
@@ -713,6 +738,7 @@ fn read_draft(r: &rusqlite::Row<'_>) -> rusqlite::Result<ReminderDraft> {
         subject: r.get(4)?,
         body: r.get(5)?,
         exported_at: r.get(6)?,
+        warning: None,
     })
 }
 
@@ -798,6 +824,17 @@ fn draft_text(biz: &Biz, i: &Invoice, stage: ReminderStage) -> (String, String) 
     (subject, body)
 }
 
+/// Said alongside any reminder for an invoice a suggested match already covers.
+fn reminder_warning(biz: &Biz, i: &Invoice) -> Option<String> {
+    (i.awaiting > 0).then(|| {
+        format!(
+            "A deposit that looks like {} of this invoice is waiting for you to confirm it. \
+             Check that before sending a reminder.",
+            biz.show(i.awaiting.min(i.open()))
+        )
+    })
+}
+
 /// Op `reminder_draft`. Draft a polite reminder from invoice facts. Not saved, never sent.
 pub fn reminder_draft(ctx: &Ctx, req: ReminderDraftReq) -> ApiResult<ReminderDraft> {
     ctx.db.read(|c| {
@@ -823,6 +860,7 @@ pub fn reminder_draft(ctx: &Ctx, req: ReminderDraftReq) -> ApiResult<ReminderDra
             subject,
             body,
             exported_at: None,
+            warning: reminder_warning(&biz, &invoice),
         })
     })
 }
@@ -865,7 +903,9 @@ pub fn reminder_save(ctx: &Ctx, req: ReminderSaveReq) -> ApiResult<ReminderDraft
             }
         };
         support::audit(tx, biz.id, "reminder.save", ("reminder", id), json!({}))?;
-        Ok(tx.query_row(&format!("{DRAFTS} WHERE d.id = ?1"), [id], read_draft)?)
+        let mut saved = tx.query_row(&format!("{DRAFTS} WHERE d.id = ?1"), [id], read_draft)?;
+        saved.warning = reminder_warning(&biz, &invoice);
+        Ok(saved)
     })
 }
 
@@ -933,6 +973,7 @@ pub fn promise_record(ctx: &Ctx, req: PromiseRecordReq) -> ApiResult<Promise> {
         )?;
         let id = tx.last_insert_rowid();
         support::audit(tx, biz.id, "promise.record", ("promise", id), json!({ "on": on }))?;
+        crate::exceptions::regenerate(tx, biz.id)?;
         read_promise(tx, &biz, id, invoice.customer)
     })
 }
@@ -965,6 +1006,7 @@ pub fn promise_update(ctx: &Ctx, req: PromiseUpdateReq) -> ApiResult<Promise> {
             ("promise", req.promise_id),
             json!({ "status": req.status.map(status_str), "promised_on": on }),
         )?;
+        crate::exceptions::regenerate(tx, biz.id)?;
         read_promise(tx, &biz, req.promise_id, customer)
     })
 }
@@ -1046,12 +1088,16 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
         .map(|(i, text)| Finding {
             kind: "invoice_likely_late",
             fingerprint: format!("invoice_likely_late:{}", i.id),
-            title: format!("{} from {} is late or likely to be", i.number, i.customer_name),
+            title: if i.days_overdue(biz.as_of) > 0 {
+                format!("{} from {} is overdue", i.number, i.customer_name)
+            } else {
+                format!("{} from {} may be paid late", i.number, i.customer_name)
+            },
             summary: text,
             subject_kind: RefKind::Invoice,
             subject_id: i.id,
             category_id: None,
-            cash_impact_minor: Some(i.open()),
+            cash_impact_minor: Some(i.unclaimed()),
             due_on: i.due.map(iso),
         })
         .collect())

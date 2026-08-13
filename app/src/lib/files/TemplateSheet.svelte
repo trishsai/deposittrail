@@ -6,7 +6,7 @@
   import { app, changed } from '../state/app.svelte';
   import { problem, say } from '../state/toast.svelte';
   import Button from '../ui/Button.svelte';
-  import Panel from '../ui/Panel.svelte';
+  import SheetFrame from '../ui/SheetFrame.svelte';
   import { breakable, kinds, fieldName } from './labels';
 
   let { template }: { template?: number } = $props();
@@ -62,11 +62,12 @@
   }
 </script>
 
-<div class="tpl">
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-    <h1>Import templates</h1>
-    <p>A template remembers which column is which, for a bank or till that has no importer of its own.</p>
-  </Panel>
+<SheetFrame
+  size="medium"
+  title="Import templates"
+  sub="A template remembers which column is which, for a bank or till that has no importer of its own."
+  ready={!!q.data || !!q.error}
+>
   <div class="split">
     <ul class="list">
       {#each q.data ?? [] as t (t.id)}<li>
@@ -78,7 +79,7 @@
         </li>{/each}
     </ul>
     {#if chosen}
-      <div class="detail">
+      <div class="detail well tile">
         {#if chosen.builtin}
           <h2>{chosen.name}</h2>
           <p class="dim">Built in, so it cannot be renamed or deleted.</p>
@@ -107,45 +108,28 @@
       </div>
     {/if}
   </div>
-</div>
+</SheetFrame>
 
 <style>
-  .tpl {
-    height: 100%;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 10px;
-    padding: 12px 14px 14px 12px;
-  }
-  .tpl :global(.lead) {
-    padding: 28px 84px 24px 32px;
-  }
-  h1 {
-    font-size: 1.75rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-  }
-  .tpl :global(.lead p) {
-    color: var(--ink-2);
-    margin-top: 6px;
-  }
   .split {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     gap: 12px;
     min-height: 0;
   }
-  .list,
-  .detail {
-    overflow: auto;
-    min-height: 0;
+  .list {
+    padding-top: 6px;
   }
   .t {
     display: grid;
     width: 100%;
     padding: 12px 20px;
     border-radius: var(--r-field);
-    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  @media (hover: hover) {
+    .t:hover {
+      background: var(--well);
+    }
   }
   .t.on {
     background: var(--well);
@@ -163,9 +147,6 @@
     padding: 14px 20px;
   }
   .detail {
-    background: var(--well);
-    border-radius: var(--r-tile);
-    padding: 22px 24px;
     display: grid;
     align-content: start;
     gap: 12px;
@@ -177,10 +158,6 @@
   }
   form .field {
     flex: 1;
-  }
-  h2 {
-    font-size: 1.25rem;
-    font-weight: 600;
   }
   h3 {
     font-size: 0.9375rem;

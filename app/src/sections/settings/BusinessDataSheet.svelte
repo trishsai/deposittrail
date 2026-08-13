@@ -6,7 +6,7 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import { count } from '../../lib/format';
   import Button from '../../lib/ui/Button.svelte';
-  import Frame from './Frame.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { gigabytes } from './words';
 
   let { close }: { close: () => void } = $props();
@@ -44,21 +44,25 @@
   }
 </script>
 
-<Frame title={business.name} note="Export or delete this business only. Other businesses are not touched.">
-  <section class="fields">
+<SheetFrame
+  size="small"
+  title={business.name}
+  sub="Export or delete this business only. Other businesses are not touched."
+>
+  <section class="well fields">
     <h2>Export</h2>
-    <p class="plain">A zip with every table as a file, plus the originals you imported. It is not locked.</p>
+    <p class="note">A zip with every table as a file, plus the originals you imported. It is not locked.</p>
     <div class="actions"><Button tone="dark" busy={busy === 'export'} onclick={exportAll}>Export</Button></div>
     {#if out}
-      <p class="plain path" role="status">
+      <p class="note path" role="status">
         {gigabytes(out.bytes)}{out.rows === null ? '' : `, ${count(out.rows)} rows,`} written to {out.path}
       </p>
       {#if isTauri}<div class="actions"><Button onclick={() => revealFile(out!.path)}>Show file</Button></div>{/if}
     {/if}
   </section>
-  <form class="fields" onsubmit={remove}>
+  <form class="well fields" onsubmit={remove}>
     <h2>Delete</h2>
-    <p class="plain">
+    <p class="note">
       Removes this business, its records and the stored copies of its files. This cannot be undone. Backups you made
       earlier are kept.
     </p>
@@ -70,7 +74,7 @@
       <Button type="submit" busy={busy === 'delete'} disabled={typed !== business.name}>Delete this business</Button>
     </div>
   </form>
-</Frame>
+</SheetFrame>
 
 <style>
   .path {

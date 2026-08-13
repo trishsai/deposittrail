@@ -1,30 +1,40 @@
 <script lang="ts">
-  // A review item as a satin pill. Urgency is written out, never only a colour.
+  // A review item: a satin pill, or a plain row in the long queue. Urgency is written out, never
+  // only a colour. `columns` puts the amount and the date in their own columns.
   import type { ExceptionSummary } from '../../lib/api/types';
-  import { day, money } from '../../lib/format';
+  import { day, money, words } from '../../lib/format';
   import Icon from '../../lib/ui/Icon.svelte';
   import { kinds, severity } from './cases';
-  let { item, plain = false }: { item: ExceptionSummary; plain?: boolean } = $props();
+  let {
+    item,
+    plain = false,
+    columns = false,
+  }: { item: ExceptionSummary; plain?: boolean; columns?: boolean } = $props();
   const s = $derived(severity[item.severity]);
-  const facts = $derived(
-    [
-      s.label,
-      item.cash_impact && money(item.cash_impact),
-      item.due_date && `due ${day(item.due_date)}`,
-      item.status === 'snoozed' && item.snooze_until && `until ${day(item.snooze_until)}`,
-    ]
+  const snoozed = $derived(
+    item.status === 'snoozed' && item.snooze_until ? `snoozed until ${day(item.snooze_until)}` : '',
+  );
+  const meta = $derived(
+    (columns
+      ? [kinds[item.kind].label, snoozed]
+      : [s.label, item.cash_impact && money(item.cash_impact), item.due_date && `due ${day(item.due_date)}`, snoozed]
+    )
       .filter(Boolean)
       .join(', '),
   );
 </script>
 
-<span class={['row', plain ? 'plain' : s.tone]}>
-  <span class={['mat', !plain && `m-row-${s.tone}`]}></span>
+<span class={['row', plain ? 'plain' : s.tone, columns && 'columns']}>
+  {#if !(plain && columns)}<span class={['mat', !plain && `m-row-${s.tone}`]}></span>{/if}
   <span class="med m-metal"><Icon name={kinds[item.kind].icon} size={18} w={1.8} /></span>
   <span class="t">
-    <b>{item.title}</b>
-    <small class="num">{facts}</small>
+    <b>{words(item.title)}</b>
+    <small class="num">{meta}</small>
   </span>
+  {#if columns}
+    <span class="amt num">{item.cash_impact ? money(item.cash_impact) : ''}</span>
+    <span class="due num">{item.due_date ? `Due ${day(item.due_date)}` : ''}</span>
+  {/if}
   <span class="go"><Icon name="open" size={15} w={1.8} /></span>
 </span>
 
@@ -42,6 +52,10 @@
     color: #1d1c19;
     transition: transform var(--d-press) ease-out;
   }
+  .columns {
+    grid-template-columns: 36px minmax(0, 1fr) 108px 86px 30px;
+    height: 60px;
+  }
   .row:active {
     transform: scale(0.985);
   }
@@ -52,15 +66,15 @@
     z-index: -1;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
   }
-  .plain {
-    color: var(--ink);
-  }
   .plain .mat {
     background: color-mix(in srgb, var(--pearl) 46%, transparent);
     box-shadow: inset 0 0 0 1px var(--line);
   }
   .graphite {
     color: #fafafa;
+  }
+  .plain {
+    color: var(--ink);
   }
   .med {
     width: 36px;
@@ -90,6 +104,15 @@
     font-size: var(--t-micro);
     opacity: 0.78;
     line-height: 1.3;
+  }
+  .amt,
+  .due {
+    text-align: right;
+    font-size: var(--t-label);
+    white-space: nowrap;
+  }
+  .amt {
+    font-weight: 600;
   }
   .go {
     width: 30px;

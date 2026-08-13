@@ -7,8 +7,8 @@
   import { say } from '../state/toast.svelte';
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
-  import Panel from '../ui/Panel.svelte';
-  import { breakable, kinds } from './labels';
+  import SheetFrame from '../ui/SheetFrame.svelte';
+  import { kinds } from './labels';
 
   let { batch, ondone, close }: { batch: number; ondone?: () => void; close: () => void } = $props();
 
@@ -42,17 +42,15 @@
   }
 </script>
 
-<div class="undo">
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-    <h1>Undo this import</h1>
-    {#if info}<p>
-        {breakable(info.file_name)}. {kinds[info.source_kind]}, imported {day(
-          info.committed_at ?? '',
-          app.business?.as_of_date ?? undefined,
-        )}.
-      </p>{/if}
-  </Panel>
-  <div class="body">
+<SheetFrame
+  size="small"
+  title="Undo this import"
+  sub={info
+    ? `${info.file_name}. ${kinds[info.source_kind]}, imported ${day(info.committed_at ?? '', app.business?.as_of_date ?? undefined)}.`
+    : ''}
+  ready={!!info || !!refused}
+>
+  <div class="well">
     {#if info}
       {#if info.status === 'undone'}
         <p>This import has already been undone.</p>
@@ -79,39 +77,17 @@
         <Icon name="gap" size={17} w={2} /><span><b>Nothing was removed.</b> {refused}</span>
       </p>{/if}
   </div>
-  <footer>
+  {#snippet footer()}
     <Button onclick={close}>Keep it</Button>
     <Button tone="dark" {busy} disabled={!info || info.status !== 'committed'} onclick={undo}>Undo this import</Button>
-  </footer>
-</div>
+  {/snippet}
+</SheetFrame>
 
 <style>
-  .undo {
-    height: 100%;
+  .well {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    padding: 12px 14px 14px 12px;
-  }
-  .undo :global(.lead) {
-    padding: 28px 84px 26px 32px;
-  }
-  h1 {
-    font-size: 1.75rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-  }
-  .undo :global(.lead p) {
-    color: var(--ink-2);
-    margin-top: 6px;
+    gap: 12px;
     overflow-wrap: anywhere;
-  }
-  .body {
-    overflow: auto;
-    padding: 24px 32px;
-    display: grid;
-    align-content: start;
-    gap: 14px;
-    max-width: 74ch;
   }
   h2 {
     font-size: 1.1875rem;
@@ -148,11 +124,5 @@
   .refused :global(svg) {
     flex: none;
     margin-top: 2px;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 8px 18px 0;
   }
 </style>

@@ -182,11 +182,33 @@ fn explain(severity: Severity, score: i64, inputs: &Value, currency: &str) -> St
     )
 }
 
+/// Titles are one line in a queue: at most [`TITLE_CHARS`] characters, cut between words.
+const TITLE_CHARS: usize = 59;
+
+fn short_title(title: &str) -> String {
+    if title.chars().count() <= TITLE_CHARS {
+        return title.to_string();
+    }
+    let mut out = String::new();
+    for word in title.split_whitespace() {
+        let next = out.chars().count() + word.chars().count() + usize::from(!out.is_empty());
+        if next >= TITLE_CHARS {
+            break;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(word);
+    }
+    format!("{out}\u{2026}")
+}
+
 fn upsert(conn: &Connection, business_id: i64, scale: &Scale, r: &Raise) -> ApiResult<i64> {
     let (severity, score, inputs) = scale.score(r.cash_impact_minor, r.due_on, r.breaks_buffer);
     let (severity, inputs) = (wire(&severity), inputs.to_string());
     let (kind, subject) = (wire(&r.kind), wire(&r.subject.kind));
     let due = r.due_on.map(iso);
+    let title = short_title(&r.title);
     let existing: Option<(i64, bool, bool)> = conn
         .prepare_cached(
             "SELECT id,
@@ -202,7 +224,7 @@ fn upsert(conn: &Connection, business_id: i64, scale: &Scale, r: &Raise) -> ApiR
                 business_id,
                 r.fingerprint,
                 kind,
-                r.title,
+                title,
                 r.summary,
                 severity,
                 score,
@@ -226,7 +248,7 @@ fn upsert(conn: &Connection, business_id: i64, scale: &Scale, r: &Raise) -> ApiR
         .execute(params![
             business_id,
             kind,
-            r.title,
+            title,
             r.summary,
             severity,
             score,
@@ -252,7 +274,7 @@ fn upsert(conn: &Connection, business_id: i64, scale: &Scale, r: &Raise) -> ApiR
         .execute(params![
             id,
             kind,
-            r.title,
+            title,
             r.summary,
             severity,
             score,

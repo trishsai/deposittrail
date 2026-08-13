@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::api::types::{
     BusinessCreateReq, BusinessIdReq, ColumnAssignment, ImportInspectReq, ImportPlanReq,
-    ImportSource, ImportSummary, Inspection, JobRef, JobStatus, LoadSampleReq, LoadSampleResult,
-    NumberStyle, ParseOptions, PdfField, RecordRef, RefKind, SourceKind, TourScenario,
+    ImportSource, ImportSummary, Inspection, JobRef, LoadSampleReq, LoadSampleResult, NumberStyle,
+    ParseOptions, PdfConfirmReq, PdfField, RecordRef, RefKind, SourceKind, TourScenario,
 };
 use crate::context::Ctx;
 use crate::dates::DateOrder;
@@ -177,7 +177,7 @@ fn import_harbor(ctx: &Ctx, business_id: i64, path: &Path, chosen: ParseOptions)
     let mut options = found.options;
     options.processor_id = chosen.processor_id;
     options.date_order = chosen.date_order;
-    let job = crate::ingest::commit(
+    crate::ingest::commit_deferred(
         ctx,
         ImportPlanReq {
             business_id,
@@ -188,15 +188,7 @@ fn import_harbor(ctx: &Ctx, business_id: i64, path: &Path, chosen: ParseOptions)
             limit: None,
             save_template_name: first.then(|| dt_sample::HARBOR_TEMPLATE.to_string()),
         },
-    )?;
-    ctx.jobs.wait(job.job_id);
-    let done = ctx.db.read(|c| crate::jobs::get(c, job.job_id))?;
-    match done.status {
-        JobStatus::Succeeded => Ok(()),
-        _ => Err(ApiError::internal(
-            done.error.unwrap_or_else(|| "a Harborline report was not imported".into()),
-        )),
-    }
+    )
 }
 
 /// An owner looks at each value read from a document and accepts it.
@@ -207,10 +199,9 @@ fn confirm_fields(ctx: &Ctx, business_id: i64, file_id: i64) -> ApiResult<()> {
         json!({ "business_id": business_id, "file_id": file_id }),
     )?)?;
     for f in fields.iter().filter(|f| f.status == crate::api::types::FieldStatus::Unconfirmed) {
-        crate::api::dispatch(
+        crate::ingest::pdf::confirm_field_deferred(
             ctx,
-            "pdf_confirm_field",
-            json!({ "business_id": business_id, "field_id": f.id }),
+            PdfConfirmReq { business_id, field_id: f.id, value: None, reject: None },
         )?;
     }
     Ok(())
@@ -231,6 +222,31 @@ fn owner_entries(
     dir: &Path,
     contract_file: Option<i64>,
 ) -> ApiResult<()> {
+    for (pattern, key) in dt_sample::CATEGORY_RULES {
+        let saved: bool = ctx.db.read(|c| {
+            Ok(c.query_row(
+                "SELECT EXISTS (SELECT 1 FROM category_rules
+                 WHERE business_id = ?1 AND pattern = ?2)",
+                params![business_id, pattern],
+                |r| r.get(0),
+            )?)
+        })?;
+        let category = id_of(
+            ctx,
+            "SELECT id FROM categories WHERE business_id = ?1 AND key = ?2",
+            business_id,
+            key,
+        )?;
+        if let Some(category_id) = category.filter(|_| !saved) {
+            optional(crate::api::dispatch(
+                ctx,
+                "category_rule_save",
+                json!({ "business_id": business_id, "rule": { "category_id": category_id,
+                    "field": "description", "pattern": pattern, "match_type": "contains",
+                    "priority": 100, "enabled": true } }),
+            ))?;
+        }
+    }
     let dispute = id_of(
         ctx,
         "SELECT id FROM chargebacks WHERE business_id = ?1 AND external_id = ?2",
@@ -305,41 +321,57 @@ fn run(ctx: &Ctx, job: &JobHandle, seed: u32) -> ApiResult<LoadSampleResult> {
         dt_sample::generate(seed, &dir).map_err(|e| ApiError::internal(e.to_string()))?;
     let Setup { business_id, resumed } = setup(ctx)?;
     let total = manifest.files.len() as u64;
-    let mut imported = 0;
-    let mut contract_file = None;
-    for (n, file) in manifest.files.iter().enumerate() {
-        if job.is_canceled() {
-            return Err(ApiError::Conflict("loading the sample was stopped".into()));
-        }
-        job.progress(n as u64, Some(total), &format!("Importing {}", file.path))?;
-        let path = dir.join(&file.path);
-        if resumed
-            && inspect(ctx, business_id, &path)?.duplicate_of.is_some_and(|d| d.batch_id.is_some())
-        {
-            continue;
-        }
-        let kind: SourceKind = serde_json::from_value(json!(file.source_kind))?;
-        let chosen = options(ctx, business_id, file)?;
-        if kind == SourceKind::Generic {
-            import_harbor(ctx, business_id, &path, chosen)?;
-            imported += 1;
-            continue;
-        }
-        let summary: ImportSummary =
-            match crate::ingest::import_file(ctx, business_id, &path, Some(kind), chosen) {
+    let import_all = || -> ApiResult<(i64, Option<i64>)> {
+        let mut imported = 0;
+        let mut contract_file = None;
+        for (n, file) in manifest.files.iter().enumerate() {
+            if job.is_canceled() {
+                return Err(ApiError::Conflict("loading the sample was stopped".into()));
+            }
+            job.progress(n as u64, Some(total), &format!("Importing {}", file.path))?;
+            let path = dir.join(&file.path);
+            if resumed
+                && inspect(ctx, business_id, &path)?
+                    .duplicate_of
+                    .is_some_and(|d| d.batch_id.is_some())
+            {
+                continue;
+            }
+            let kind: SourceKind = serde_json::from_value(json!(file.source_kind))?;
+            let chosen = options(ctx, business_id, file)?;
+            if kind == SourceKind::Generic {
+                import_harbor(ctx, business_id, &path, chosen)?;
+                imported += 1;
+                continue;
+            }
+            let summary: ImportSummary = match crate::ingest::import_file_deferred(
+                ctx,
+                business_id,
+                &path,
+                Some(kind),
+                chosen,
+            ) {
                 Ok(s) => s,
                 // The scan needs the operating system's text recognition.
                 Err(ApiError::Unavailable(_)) if file.path.ends_with("nd-7790.pdf") => continue,
                 Err(e) => return Err(e),
             };
-        imported += 1;
-        if matches!(kind, SourceKind::PdfInvoice | SourceKind::PdfStatement) {
-            confirm_fields(ctx, business_id, summary.file_id)?;
+            imported += 1;
+            if matches!(kind, SourceKind::PdfInvoice | SourceKind::PdfStatement) {
+                confirm_fields(ctx, business_id, summary.file_id)?;
+            }
+            if kind == SourceKind::PdfContract {
+                contract_file = Some(summary.file_id);
+            }
         }
-        if kind == SourceKind::PdfContract {
-            contract_file = Some(summary.file_id);
-        }
-    }
+        Ok((imported, contract_file))
+    };
+    // Categories, recurring charges, matching and exceptions run once over everything, also
+    // when the load stops part way, so no imported record is left unprocessed.
+    let outcome = import_all();
+    let processed = crate::pipeline::after_import(ctx, business_id);
+    let (imported, contract_file) = outcome?;
+    processed?;
     job.progress(total, Some(total), "Matching the records")?;
     owner_entries(ctx, business_id, &dir, contract_file)?;
     crate::pipeline::after_import(ctx, business_id)?;

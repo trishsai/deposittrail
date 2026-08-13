@@ -12,11 +12,11 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::{Value, json};
 
 use crate::api::types::{
-    Avail, BillDecideReq, BillDecision, BillDetail, BillFlag, BillLine, BillList, BillStatus,
-    BillSummary, BillsListReq, BusinessIdReq, CreditRow, Decision, DecisionState, Drill,
-    DuplicateGroup, DuplicateKind, IdReq, LineDifference, PdfFieldsReq, PriceChange, PriorBill,
-    ProductImpact, ProductImpactReq, RecordRef, RefKind, ReorderRow, RowPage, RowSet, RowsQueryReq,
-    Surcharge, ThreeWay, ThreeWayLine, ThreeWayReq,
+    Avail, BillDecideReq, BillDecision, BillDetail, BillDuplicateReq, BillFlag, BillLine, BillList,
+    BillStatus, BillSummary, BillsListReq, BusinessIdReq, CreditRow, Decision, DecisionState,
+    Drill, DuplicateGroup, DuplicateKind, IdReq, LineDifference, PdfFieldsReq, PriceChange,
+    PriorBill, ProductImpact, ProductImpactReq, RecordRef, RefKind, ReorderRow, RowPage, RowSet,
+    RowsQueryReq, Surcharge, ThreeWay, ThreeWayLine, ThreeWayReq,
 };
 use crate::context::Ctx;
 use crate::dates::{add_days, days_between, iso};
@@ -112,6 +112,8 @@ struct Bill {
     source_row_id: i64,
     file_id: i64,
     paid: i64,
+    /// The bill the owner said this one is a copy of. A copy counts nowhere.
+    duplicate_of: Option<i64>,
     lines: Vec<Line>,
 }
 
@@ -137,7 +139,15 @@ impl Bill {
         }
     }
 
+    /// Neither void nor marked as a copy of another bill.
+    fn counts(&self) -> bool {
+        self.stored != "void" && self.duplicate_of.is_none()
+    }
+
     fn unpaid(&self) -> i64 {
+        if self.duplicate_of.is_some() {
+            return 0;
+        }
         match self.status() {
             BillStatus::Void | BillStatus::Disputed | BillStatus::Paid => 0,
             _ => self.amount.saturating_sub(self.paid).max(0),
@@ -201,7 +211,8 @@ fn load_bills(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Bill>> {
                 COALESCE((SELECT SUM(p.amount_minor) FROM vendor_bill_payments p
                     LEFT JOIN match_groups g ON g.id = p.match_group_id
                     WHERE p.bill_id = b.id AND (p.match_group_id IS NULL
-                        OR g.status IN ('auto_confirmed','approved'))), 0)
+                        OR g.status IN ('auto_confirmed','approved'))), 0),
+                (SELECT d.duplicate_of FROM bill_duplicate_marks d WHERE d.bill_id = b.id)
          FROM vendor_bills b
          JOIN vendors v ON v.id = b.vendor_id
          JOIN source_rows s ON s.id = b.source_row_id
@@ -227,6 +238,7 @@ fn load_bills(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Bill>> {
             source_row_id: r.get(10)?,
             file_id: r.get(11)?,
             paid: r.get(12)?,
+            duplicate_of: r.get(13)?,
             lines: lines.remove(&id).unwrap_or_default(),
         });
     }
@@ -362,7 +374,7 @@ impl Book {
             i
         }
         let mut by_vendor: BTreeMap<i64, Vec<usize>> = BTreeMap::new();
-        for (i, b) in bills.iter().enumerate().filter(|(_, b)| b.stored != "void") {
+        for (i, b) in bills.iter().enumerate().filter(|(_, b)| b.counts()) {
             by_vendor.entry(b.vendor).or_default().push(i);
         }
         let mut candidates = Vec::new();
@@ -434,9 +446,7 @@ impl Book {
 
     /// Bills with duplicate copies left out.
     fn distinct(&self) -> impl Iterator<Item = &Bill> {
-        self.bills
-            .iter()
-            .filter(|b| b.stored != "void" && self.representative.get(&b.id) == Some(&b.id))
+        self.bills.iter().filter(|b| b.counts() && self.representative.get(&b.id) == Some(&b.id))
     }
 
     fn pays_vendor(&self, p: &Payment, vendor: i64) -> bool {
@@ -1120,7 +1130,7 @@ impl Flags {
             .map(|b| b.id)
             .collect();
         let mut quantity = BTreeSet::new();
-        for b in book.bills.iter().filter(|b| order_of(book, b).is_some()) {
+        for b in book.bills.iter().filter(|b| b.counts() && order_of(book, b).is_some()) {
             if let Compared::Ready(c) = compare_three_way(conn, biz, book, b)?
                 && c.quantity_mismatch
             {
@@ -1185,6 +1195,7 @@ fn bill_summary(
         },
         flags: flags.of(biz, book, b),
         source_file_id: b.file_id,
+        duplicate_of: b.duplicate_of.map(|id| RecordRef { kind: RefKind::VendorBill, id }),
     })
 }
 
@@ -1464,6 +1475,104 @@ pub fn bill_approve(ctx: &Ctx, req: BillDecideReq) -> ApiResult<BillDecision> {
 /// Op `bill_unapprove`. Withdraw approval.
 pub fn bill_unapprove(ctx: &Ctx, req: BillDecideReq) -> ApiResult<BillDecision> {
     change_approval(ctx, req, false)
+}
+
+/// Op `bill_mark_duplicate`. The owner says one bill is a copy of another from the same
+/// vendor. The copy stays listed and stops counting.
+pub fn bill_mark_duplicate(ctx: &Ctx, req: BillDuplicateReq) -> ApiResult<BillDecision> {
+    change_duplicate(ctx, req.business_id, req.bill_id, Some(req.duplicate_of), req.note)
+}
+
+/// Op `bill_unmark_duplicate`. The bill counts again.
+pub fn bill_unmark_duplicate(ctx: &Ctx, req: BillDecideReq) -> ApiResult<BillDecision> {
+    change_duplicate(ctx, req.business_id, req.bill_id, None, req.note)
+}
+
+fn change_duplicate(
+    ctx: &Ctx,
+    business_id: i64,
+    bill_id: i64,
+    of: Option<i64>,
+    note: Option<String>,
+) -> ApiResult<BillDecision> {
+    ctx.db.write(|tx| {
+        let biz = Biz::load(tx, business_id)?;
+        let book = Book::load(tx, &biz)?;
+        let bill = book.bill(bill_id)?;
+        let now = crate::dates::now_utc();
+        let id = match of {
+            Some(of) => {
+                let original = book.bill(of)?;
+                if of == bill_id {
+                    return Err(ApiError::invalid("a bill cannot be a copy of itself"));
+                }
+                if original.vendor != bill.vendor {
+                    return Err(ApiError::invalid("those bills are from different vendors"));
+                }
+                if bill.duplicate_of.is_some() || book.bills.iter().any(|b| b.duplicate_of == Some(bill_id))
+                {
+                    return Err(ApiError::Conflict("that bill is already part of a marked pair".into()));
+                }
+                if !original.counts() {
+                    return Err(ApiError::Conflict("choose a bill that still counts".into()));
+                }
+                if bill.paid > 0 {
+                    return Err(ApiError::Conflict(
+                        "a payment is matched to that bill; undo the match first".into(),
+                    ));
+                }
+                tx.execute(
+                    "INSERT INTO bill_duplicate_marks (business_id, bill_id, duplicate_of, note, marked_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![biz.id, bill_id, of, note, now],
+                )?;
+                tx.execute(
+                    "INSERT INTO approval_decisions (business_id, action, subject_kind, subject_id,
+                         state, proposed_by, before_json, after_json, note, created_at, decided_at)
+                     VALUES (?1, 'bill.mark_duplicate', 'vendor_bill', ?2, 'approved', 'owner',
+                         ?3, ?4, ?5, ?6, ?6)",
+                    params![
+                        biz.id,
+                        bill_id,
+                        json!({ "duplicate_of": null }).to_string(),
+                        json!({ "duplicate_of": of }).to_string(),
+                        note,
+                        now
+                    ],
+                )?;
+                tx.last_insert_rowid()
+            }
+            None => {
+                if tx.execute("DELETE FROM bill_duplicate_marks WHERE bill_id = ?1", [bill_id])? == 0 {
+                    return Err(ApiError::Conflict("that bill is not marked as a copy".into()));
+                }
+                let id: i64 = tx.query_row(
+                    "SELECT id FROM approval_decisions WHERE business_id = ?1
+                       AND subject_kind = 'vendor_bill' AND subject_id = ?2
+                       AND action = 'bill.mark_duplicate' AND state = 'approved'
+                     ORDER BY id DESC LIMIT 1",
+                    [biz.id, bill_id],
+                    |r| r.get(0),
+                )?;
+                tx.execute(
+                    "UPDATE approval_decisions SET state = 'undone', undone_at = ?1,
+                         note = COALESCE(?2, note) WHERE id = ?3",
+                    params![now, note, id],
+                )?;
+                id
+            }
+        };
+        let action = if of.is_some() { "bill.mark_duplicate" } else { "bill.unmark_duplicate" };
+        support::audit(tx, biz.id, action, ("vendor_bill", bill_id), json!({ "duplicate_of": of }))?;
+        crate::matching::run(tx, biz.id)?;
+        crate::exceptions::regenerate(tx, biz.id)?;
+        let book = Book::load(tx, &biz)?;
+        let flags = Flags::load(tx, &biz, &book)?;
+        Ok(BillDecision {
+            decision: tx.query_row(&format!("{DECISIONS} WHERE id = ?1"), [id], decision)?,
+            bill: bill_summary(tx, &biz, &book, &flags, book.bill(bill_id)?)?,
+        })
+    })
 }
 
 struct Found<'a> {
@@ -1787,7 +1896,7 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
         .bills
         .iter()
         .filter(|b| vendor_id.is_none_or(|v| v == b.vendor))
-        .filter(|b| !open_only || b.unpaid() > 0)
+        .filter(|b| if *open_only { b.unpaid() > 0 } else { b.duplicate_of.is_none() })
         .map(|b| bill_row(b, if *open_only { b.unpaid() } else { b.amount }))
         .collect();
     let (title, definition) = if *open_only {
@@ -1823,7 +1932,15 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
             } else {
                 format!("{} bill {} appears more than once", first.vendor_name, first.label())
             },
-            summary: f.group.reasons.join(" "),
+            summary: if paid_twice {
+                format!(
+                    "{} {} to recover or credit.",
+                    f.group.reasons.join(" "),
+                    biz.show(f.group.exposure.minor)
+                )
+            } else {
+                f.group.reasons.join(" ")
+            },
             subject_kind: RefKind::VendorBill,
             subject_id: rep,
             category_id: first.category,
@@ -1868,7 +1985,15 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
                 support::normalise(&change.description),
                 change.current_unit_micro
             ),
-            title: format!("{} raised the price of {}", change.vendor_name, change.description),
+            title: {
+                let long =
+                    format!("{} raised the price of {}", change.vendor_name, change.description);
+                if long.chars().count() < 60 {
+                    long
+                } else {
+                    format!("Price up: {}", change.description)
+                }
+            },
             summary: change.calculation.clone(),
             subject_kind: RefKind::VendorBill,
             subject_id: change.first_bill.id,

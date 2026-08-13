@@ -14,11 +14,10 @@ use rusqlite::{Connection, params};
 
 use crate::api::types::{
     AccountBalance, Avail, CashAvailable, CashBucket, CashItemKind, CashMovement, CategorySpend,
-    CollisionWeek, ComingIn, Dashboard, DashboardReq, Drill, DueSoon, EffectiveFee, ExceptionKind,
-    ExplainedGauge, FeesReq, Figure, FigureValue, Freshness, Headline, MoneyRoute, PageReq, Period,
-    PeriodKind, PeriodSelector, PriorityItem, RecordRef, RefKind, RouteGetReq, RoutesListReq,
-    RowPage, RowSet, RowsQueryReq, Section, Severity, SparkPoint, SpendingReq, StageState, Tone,
-    Unexplained,
+    CollisionWeek, ComingIn, Dashboard, DashboardReq, Drill, DueSoon, ExceptionKind,
+    ExplainedGauge, Figure, FigureValue, Freshness, Headline, MoneyRoute, Period, PeriodKind,
+    PeriodSelector, PriorityItem, RecordRef, RefKind, RouteGetReq, RowPage, RowSet, RowsQueryReq,
+    Section, Severity, SparkPoint, SpendingReq, StageState, Tone, Unexplained,
 };
 use crate::cash::balances::{self, CashPosition};
 use crate::cash::calendar::{self, Projection};
@@ -797,16 +796,17 @@ struct Facts {
 
 fn headline(biz: &Biz, f: &Facts) -> Headline {
     let mut codes = Vec::new();
-    let mut first: Option<(String, Tone, Drill)> = None;
-    let mut fire = |code: &str, text: String, tone: Tone, drill: Drill| {
+    let mut first: Option<(String, String, Tone, Drill)> = None;
+    let mut fire = |code: &str, text: String, short: String, tone: Tone, drill: Drill| {
         codes.push(code.to_string());
-        first.get_or_insert((text, tone, drill));
+        first.get_or_insert((text, short, tone, drill));
     };
     let unexplained = Drill::rows(biz.id, RowSet::Unexplained { period: None });
     if !f.has_bank {
         fire(
             "no_data",
             "Import bank records to see where your money stands".into(),
+            "Import your bank records".into(),
             Tone::Attention,
             Drill::rows(biz.id, RowSet::CashAvailable),
         );
@@ -815,6 +815,7 @@ fn headline(biz: &Biz, f: &Facts) -> Headline {
         fire(
             "projected_shortfall",
             format!("Cash is projected to run short on {}", day.strftime("%b %-d")),
+            format!("Cash may run short on {}", day.strftime("%b %-d")),
             Tone::Urgent,
             calendar::week_drill(biz, week_start(day)),
         );
@@ -825,7 +826,17 @@ fn headline(biz: &Biz, f: &Facts) -> Headline {
             many => format!("{} payouts have not arrived in the bank", count_word(many.len())),
         };
         let refs = f.missing.iter().map(|l| l.r#ref).collect();
-        fire("missing_payout", text, Tone::Urgent, Drill::rows(biz.id, RowSet::Records { refs }));
+        let short = match f.missing.as_slice() {
+            [one] => format!("{} has not landed", biz.money(one.amount)),
+            many => format!("{} payouts have not landed", many.len()),
+        };
+        fire(
+            "missing_payout",
+            text,
+            short,
+            Tone::Urgent,
+            Drill::rows(biz.id, RowSet::Records { refs }),
+        );
     }
     if f.unmatched_deposits > 0 {
         let text = if f.unmatched_deposits == 1 {
@@ -833,12 +844,18 @@ fn headline(biz: &Biz, f: &Facts) -> Headline {
         } else {
             format!("{} deposits need a closer look", count_word(f.unmatched_deposits))
         };
-        fire("unexplained_deposits", text, Tone::Attention, unexplained.clone());
+        let short = if f.unmatched_deposits == 1 {
+            "One deposit needs a look".to_string()
+        } else {
+            format!("{} deposits need a look", f.unmatched_deposits)
+        };
+        fire("unexplained_deposits", text, short, Tone::Attention, unexplained.clone());
     }
     if f.due_amount > 0 {
         fire(
             "bills_due",
             format!("{} is due in the next {DUE_SOON_DAYS} days", biz.money(f.due_amount)),
+            format!("{} is due soon", biz.money(f.due_amount)),
             Tone::Attention,
             Drill::rows(biz.id, RowSet::DueSoon { window_days: DUE_SOON_DAYS }),
         );
@@ -851,20 +868,26 @@ fn headline(biz: &Biz, f: &Facts) -> Headline {
         && f.has_income_records
         && f.unexplained_count == 0
         && f.gauge_ppm == Some(1_000_000);
-    let (text, tone, drill) = first.unwrap_or_else(|| {
+    let (text, short, tone, drill) = first.unwrap_or_else(|| {
         if complete {
             codes.push("accounted_for".into());
-            ("Your money is accounted for".into(), Tone::Calm, unexplained)
+            (
+                "Your money is accounted for".into(),
+                "All accounted for".into(),
+                Tone::Calm,
+                unexplained,
+            )
         } else {
             codes.push("missing_data".into());
             (
                 "Nothing urgent in the records imported so far, but some are missing or old".into(),
+                "Some records are missing or old".into(),
                 Tone::Attention,
                 unexplained,
             )
         }
     });
-    Headline { text, tone, drill, reason_codes: codes }
+    Headline { text, short, tone, drill, reason_codes: codes }
 }
 
 fn freshness(conn: &Connection, biz: &Biz) -> ApiResult<Freshness> {
@@ -887,27 +910,6 @@ fn not_built<T>(what: &str) -> Avail<T> {
     unavailable(&format!("{what} is not built in this version yet"), &[])
 }
 
-fn effective_fee(ctx: &Ctx, business_id: i64) -> ApiResult<Avail<EffectiveFee>> {
-    let req = FeesReq { business_id, processor_id: None, period: None };
-    Ok(match crate::fees::overview(ctx, req) {
-        Ok(Avail::Ok { data }) => match data.rate_ppm {
-            Some(rate_ppm) => Avail::Ok {
-                data: EffectiveFee {
-                    rate_ppm,
-                    previous_rate_ppm: data.previous_rate_ppm,
-                    period: data.period,
-                    definition: data.definition,
-                    drill: data.fees_drill,
-                },
-            },
-            None => unavailable("No card volume in this period", &["Processor exports"]),
-        },
-        Ok(Avail::NotAvailable { reason, needs }) => Avail::NotAvailable { reason, needs },
-        Err(ApiError::NotImplemented(_)) => not_built("The fee rate"),
-        Err(e) => return Err(e),
-    })
-}
-
 fn spending(ctx: &Ctx, business_id: i64) -> ApiResult<Avail<Vec<CategorySpend>>> {
     Ok(match crate::categories::spending(ctx, SpendingReq { business_id, period: None }) {
         Ok(Avail::Ok { data }) => Avail::Ok { data: data.categories },
@@ -917,32 +919,13 @@ fn spending(ctx: &Ctx, business_id: i64) -> ApiResult<Avail<Vec<CategorySpend>>>
     })
 }
 
-/// The newest unresolved routes first, then the newest resolved ones, six at most.
+/// Six routes, the one the headline speaks of first.
 fn money_route(
     ctx: &Ctx,
     business_id: i64,
     selected: Option<RecordRef>,
 ) -> ApiResult<Avail<MoneyRoute>> {
-    let req = RoutesListReq {
-        business_id,
-        state: None,
-        processor_id: None,
-        period: None,
-        search: None,
-        page: Some(PageReq { cursor: None, limit: Some(100) }),
-    };
-    let list = match crate::matching::routes_list(ctx, req) {
-        Ok(list) => list,
-        Err(ApiError::NotImplemented(_)) => return Ok(not_built("The money route")),
-        Err(e) => return Err(e),
-    };
-    let mut routes: Vec<_> = list.rows.into_iter().map(|r| r.route).collect();
-    routes.sort_by(|a, b| {
-        (a.state == StageState::Matched)
-            .cmp(&(b.state == StageState::Matched))
-            .then_with(|| b.date.cmp(&a.date))
-    });
-    routes.truncate(6);
+    let mut routes = ctx.db.read(|c| crate::matching::home_routes(c, business_id, 6))?;
     let selected = match selected {
         Some(wanted) => match routes.iter().find(|r| r.r#ref == wanted) {
             Some(r) => Some(r.clone()),
@@ -971,7 +954,7 @@ fn money_route(
 /// Op `dashboard_get`. Everything on the home screen; see the computed-figure definitions.
 pub fn get(ctx: &Ctx, req: DashboardReq) -> ApiResult<Dashboard> {
     let id = req.business_id;
-    let effective_fee = effective_fee(ctx, id)?;
+    let effective_fee = ctx.db.read(|c| crate::fees::headline_rate(c, id))?;
     let money_out_by_category = spending(ctx, id)?;
     let money_route = money_route(ctx, id, req.route_ref)?;
     ctx.db.read(|c| {

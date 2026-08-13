@@ -4,7 +4,7 @@
   import type { RecordRef } from '../../lib/api/types';
   import Sources from '../../lib/evidence/Sources.svelte';
   import { openRef } from '../../lib/evidence/open';
-  import { day, money, plural, quantity, unitPrice } from '../../lib/format';
+  import { day, money, plural, quantity, unitPrice, words } from '../../lib/format';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { app, changed } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
@@ -82,6 +82,7 @@
 {#if d && s}
   {const st = $derived(billState(s))}
   <SheetFrame
+    size={pdf ? 'large' : 'medium'}
     title="{s.vendor_name}{s.number ? `, ${s.number}` : ''}"
     figure={money(s.amount)}
     sub="{s.due_on ? `Due ${day(s.due_on, asOf)}.` : 'No due date.'} {s.paid.minor
@@ -94,82 +95,92 @@
         {#each s.flags as f (f)}<Pill tone="unsure" icon="gap" label={flagWords[f]} />{/each}
       </div>
     {/snippet}
-    <h2>{plural(d.lines.length, 'line')}</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>Item</th><th class="r">Quantity</th><th class="r">Price</th><th class="r">Per base unit</th><th class="r">
-            Total
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each d.lines as l (l.line_no)}<tr>
-            <th scope="row">
-              {l.description}
-              {#if l.pack_size_micro && l.pack_unit && l.pack_unit !== 'each'}<br /><span class="dim">
-                  {quantity(l.pack_size_micro)}
-                  {l.pack_unit} per {l.unit ?? 'pack'}
-                </span>{/if}
-            </th>
-            <td class="r num">
-              {l.quantity_micro == null ? '' : quantity(l.quantity_micro)}
-              {#if l.unit && l.unit !== 'each'}<span class="dim">{l.unit}</span>{/if}
-            </td>
-            <td class="r num">{l.unit_price_micro == null ? '' : unitPrice(l.unit_price_micro, currency)}</td>
-            <td class="r num">
-              {l.effective_unit_price_micro == null || l.kind !== 'item'
-                ? ''
-                : `${unitPrice(l.effective_unit_price_micro, currency)} ${l.pack_unit ?? ''}`}
-            </td>
-            <td class="r num">{money(l.total)}</td>
-          </tr>{/each}
-      </tbody>
-    </table>
-    {#if d.prior}
-      {const prior = $derived(d.prior)}
-      <h2>Against the bill before</h2>
-      <p>
-        <button class="link" onclick={(e) => openRef(e.currentTarget, prior.ref, prior.number ?? 'Earlier bill')}>
-          {prior.number ?? 'The earlier bill'}
-        </button>
-        of {day(prior.issued_on, asOf)} was {money(prior.amount)}. This one differs by
-        <b class="num">{money(prior.difference, { sign: true })}</b>. {prior.changes.join(' ')}
-      </p>
-    {/if}
-    {#if d.payments.length}<h2>Payments</h2>
+    <section class="well">
+      <h2>{plural(d.lines.length, 'line')}</h2>
       <table>
+        <thead>
+          <tr>
+            <th>Item</th><th class="r">Quantity</th><th class="r">Price</th><th class="r">Per base unit</th><th
+              class="r"
+            >
+              Total
+            </th>
+          </tr>
+        </thead>
         <tbody>
-          {#each d.payments as p (p.ref.kind + p.ref.id)}<tr>
+          {#each d.lines as l (l.line_no)}<tr>
               <th scope="row">
-                <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), p.ref, p.description)}>
-                  {p.description}
-                </button>
+                {l.description}
+                {#if l.pack_size_micro && l.pack_unit && l.pack_unit !== 'each'}<br /><span class="dim">
+                    {quantity(l.pack_size_micro)}
+                    {l.pack_unit} per {l.unit ?? 'pack'}
+                  </span>{/if}
               </th>
-              <td>{p.date ? day(p.date, asOf) : ''}</td>
-              <td class="r num">{money(p.amount)}</td>
+              <td class="r num">
+                {l.quantity_micro == null ? '' : quantity(l.quantity_micro)}
+                {#if l.unit && l.unit !== 'each'}<span class="dim">{l.unit}</span>{/if}
+              </td>
+              <td class="r num">{l.unit_price_micro == null ? '' : unitPrice(l.unit_price_micro, currency)}</td>
+              <td class="r num">
+                {l.effective_unit_price_micro == null || l.kind !== 'item'
+                  ? ''
+                  : `${unitPrice(l.effective_unit_price_micro, currency)} ${l.pack_unit ?? ''}`}
+              </td>
+              <td class="r num">{money(l.total)}</td>
             </tr>{/each}
         </tbody>
-      </table>{/if}
-    <div class="cat">
-      <label class="lbl">
-        Category
-        <select
-          class="field"
-          value={s.category?.ref.id ?? 0}
-          onchange={(e) => assign(+e.currentTarget.value, rule, s.category?.ref.id ?? null)}
-        >
-          <option value={0} disabled>No category</option>
-          {#each cats.data?.filter((c) => c.kind === 'expense') ?? [] as c (c.id)}<option value={c.id}>
-              {c.name}
-            </option>{/each}
-        </select>
-      </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={rule} />Use this for future bills from {s.vendor_name}
-      </label>
-    </div>
-    {#if d.sources.length}<p class="dim">Read from <Sources sources={d.sources} max={2} /></p>{/if}
+      </table>
+    </section>
+    {#if d.prior}
+      <section class="well">
+        {const prior = $derived(d.prior)}
+        <h2>Against the bill before</h2>
+        <p>
+          <button class="link" onclick={(e) => openRef(e.currentTarget, prior.ref, prior.number ?? 'Earlier bill')}>
+            {prior.number ?? 'The earlier bill'}
+          </button>
+          of {day(prior.issued_on, asOf)} was {money(prior.amount)}. This one differs by
+          <b class="num">{money(prior.difference, { sign: true })}</b>. {words(prior.changes.join(' '))}
+        </p>
+      </section>
+    {/if}
+    {#if d.payments.length}<section class="well">
+        <h2>Payments</h2>
+        <table>
+          <tbody>
+            {#each d.payments as p (p.ref.kind + p.ref.id)}<tr>
+                <th scope="row">
+                  <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), p.ref, p.description)}>
+                    {p.description}
+                  </button>
+                </th>
+                <td>{p.date ? day(p.date, asOf) : ''}</td>
+                <td class="r num">{money(p.amount)}</td>
+              </tr>{/each}
+          </tbody>
+        </table>
+      </section>{/if}
+    <section class="well">
+      <div class="cat">
+        <label class="lbl">
+          Category
+          <select
+            class="field"
+            value={s.category?.ref.id ?? 0}
+            onchange={(e) => assign(+e.currentTarget.value, rule, s.category?.ref.id ?? null)}
+          >
+            <option value={0} disabled>No category</option>
+            {#each cats.data?.filter((c) => c.kind === 'expense') ?? [] as c (c.id)}<option value={c.id}>
+                {c.name}
+              </option>{/each}
+          </select>
+        </label>
+        <label class="tick">
+          <input type="checkbox" bind:checked={rule} />Use this for future bills from {s.vendor_name}
+        </label>
+      </div>
+      {#if d.sources.length}<p class="dim">Read from <Sources sources={d.sources} max={2} /></p>{/if}
+    </section>
     {#snippet side()}
       {#if pdf}
         <DocPage fileId={pdf.file_id} page={pdf.page!} fields={d.pdf_fields} name={pdf.file_name} />
@@ -205,9 +216,14 @@
         </Button>{/if}
     {/snippet}
   </SheetFrame>
-{:else if q.error}<SheetFrame title="This bill could not be opened" sub={q.error.message}>
-    <span></span>
-  </SheetFrame>{/if}
+{:else}
+  <SheetFrame
+    size="medium"
+    ready={!!q.error}
+    title={q.error ? 'This bill could not be opened' : 'Bill'}
+    sub={q.error?.message ?? ''}
+  />
+{/if}
 
 <style>
   .tags {
@@ -217,24 +233,17 @@
     margin-top: 14px;
   }
   p {
-    margin: 0 0 16px;
+    margin: 0;
   }
   .cat {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: 14px;
-    margin: 6px 0 14px;
+    margin: 0 0 6px;
   }
   .cat .lbl {
     width: 230px;
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: var(--t-label);
-    min-height: 36px;
   }
   :global(.sf-side .s) {
     padding: 20px;

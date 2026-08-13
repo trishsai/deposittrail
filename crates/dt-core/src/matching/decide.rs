@@ -727,6 +727,19 @@ pub fn undo(ctx: &Ctx, req: DecisionUndoReq) -> ApiResult<DecisionResult> {
         }
         journal::revert(tx, &old.before, &old.after)?;
         store::check_conservation(tx, business)?;
+        // Anything decided since then may have changed what needs attention. The refresh must
+        // not move "last seen", or undo would no longer put back exactly what was there.
+        let seen: Vec<(i64, String)> = tx
+            .prepare("SELECT id, last_seen_at FROM exception_cases WHERE business_id = ?1")?
+            .query_map([business], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        crate::exceptions::regenerate(tx, business)?;
+        let mut restore =
+            tx.prepare("UPDATE exception_cases SET last_seen_at = ?2 WHERE id = ?1")?;
+        for (id, at) in seen {
+            restore.execute(params![id, at])?;
+        }
+        drop(restore);
         tx.execute(
             "UPDATE approval_decisions SET state = 'undone', undone_at = ?2 WHERE id = ?1",
             params![old.id, now_utc()],

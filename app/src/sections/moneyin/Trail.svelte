@@ -13,6 +13,7 @@
   import Button from '../../lib/ui/Button.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import State from '../../lib/ui/State.svelte';
   import { broken, stageLook } from '../../lib/ui/route';
   import Candidates from './Candidates.svelte';
@@ -63,6 +64,16 @@
       ? { business_id, filter: { search: bankText, direction: 'in' }, page: { limit: 1 } }
       : null,
   );
+  // A customer who pays straight to the bank has no payout: show only the stages that exist.
+  const path = $derived.by(() => {
+    if (!d) return { stages: [] as RouteDetail['route']['stages'], links: [] as RouteDetail['route']['links'] };
+    const none = d.route.stages.findIndex(
+      (s) => s.stage === 'payout' && !s.amount && !s.ref && s.title === 'No payout',
+    );
+    return none < 0
+      ? d.route
+      : { stages: d.route.stages.filter((_, i) => i !== none), links: d.route.links.filter((_, i) => i !== none - 1) };
+  });
   const statement = $derived.by(() => {
     if (!d) return '';
     const last = d.route.stages.at(-1),
@@ -128,39 +139,23 @@
 
 {#if d && mode === 'hand'}
   <LinkByHand {d} onclose={() => (mode = 'trail')} />
-{:else if d}
-  <div class="trail">
-    <section class="main">
-      <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-        <header>
-          <h1>{statement}</h1>
-          <p>{d.route.title}, {day(d.route.date, app.business?.as_of_date ?? undefined)}. {gap?.explanation ?? ''}</p>
-        </header>
-        <ol class="route">
-          {#each d.route.stages as s, i (s.stage)}
-            <li class={{ void: !s.amount }}>
-              <span class="mat {stageLook[s.stage].mat}"></span>
-              <span class="hd">
-                <span class="t">
-                  {unbroken(s.title)} <em>{s.date ? (s.amount ? '' : 'Due ') + day(s.date) : ''}</em>
-                </span>
-                <Icon name={stageLook[s.stage].icon} size={18} />
-              </span>
-              <b class="num">{s.amount ? money(s.amount) : 'No record'}</b>
-              <small>{s.source_label}</small>
-            </li>
-            {#if i < d.route.links.length}<i class={{ cut: broken(d.route.links[i]) }}>
-                {#if broken(d.route.links[i])}<Icon name="gap" size={20} w={2} />{/if}
-              </i>{/if}
-          {/each}
-        </ol>
-      </Panel>
-
-      <div class="body">
+{:else}
+  <SheetFrame
+    title={d ? statement : 'Money trail'}
+    sub={d
+      ? `${d.route.title}, ${day(d.route.date, app.business?.as_of_date ?? undefined)}. ${gap?.explanation ?? ''}`
+      : ''}
+    ready={!!d || !!q.error}
+    lead={d ? lead : undefined}
+    side={d ? aside : undefined}
+    footer={d ? decisions : undefined}
+  >
+    {#if d}
+      <div class="stack">
         {#if slotted}
           <Candidates {d} {busy} onchoose={approve} onreject={reject} />
           {#if d.status === 'proposed'}
-            <label class="learn">
+            <label class="learn well">
               <input type="checkbox" bind:checked={learn} />
               <span>
                 <b>Remember this</b>
@@ -176,144 +171,151 @@
           <SplitMatch {d} lines={invoices} onclose={() => (splitting = false)} />
         {/if}
 
-        <h2>How the amount adds up</h2>
-        <table>
-          <tbody>
-            {#each d.lines.filter((l) => l.kind !== 'unexplained') as l, i (i)}
-              <tr>
-                <th scope="row">
-                  {#if l.ref || l.drill}<button class="lk" onclick={(e) => openLine(e.currentTarget.closest('tr'), l)}>
-                      {l.label}
-                    </button>
-                  {:else}{l.label}{/if}
-                </th>
-                <td><SourceLinks sources={l.sources} /></td>
-                <td class="num a">{money({ ...l.amount, minor: l.amount.minor * l.sign })}</td>
-              </tr>
-            {/each}
-            <tr class="total">
-              <th scope="row">{d.bank_amount ? 'Bank deposit' : 'Payout amount'}</th><td></td><td class="num a">
-                {money(d.bank_amount ?? d.route.amount)}
-              </td>
-            </tr>
-          </tbody>
-          {#if d.unexplained.minor}<tfoot>
-              <tr>
-                <th scope="row">Still unexplained</th><td>{gap?.explanation ?? ''}</td><td class="num a">
-                  {money(d.unexplained)}
+        <section class="well">
+          <h2>How the amount adds up</h2>
+          <table>
+            <tbody>
+              {#each d.lines.filter((l) => l.kind !== 'unexplained') as l, i (i)}
+                <tr>
+                  <th scope="row">
+                    {#if l.ref || l.drill}<button
+                        class="lk"
+                        onclick={(e) => openLine(e.currentTarget.closest('tr'), l)}
+                      >
+                        {l.label}
+                      </button>
+                    {:else}{l.label}{/if}
+                  </th>
+                  <td><SourceLinks sources={l.sources} /></td>
+                  <td class="num a">{money({ ...l.amount, minor: l.amount.minor * l.sign })}</td>
+                </tr>
+              {/each}
+              <tr class="total">
+                <th scope="row">{d.bank_amount ? 'Bank deposit' : 'Payout amount'}</th><td></td><td class="num a">
+                  {money(d.bank_amount ?? d.route.amount)}
                 </td>
               </tr>
-            </tfoot>{/if}
-        </table>
-        {#if d.reasons.length && !slotted}<h2 class="why">Why these belong together</h2>
-          <ul class="reasons">
-            {#each d.reasons as r (r.code)}<li>
-                <Icon name={r.weight_ppm < 0 ? 'x' : 'check'} size={15} w={2} />{r.text}
-              </li>{/each}
-          </ul>{/if}
+            </tbody>
+            {#if d.unexplained.minor}<tfoot>
+                <tr>
+                  <th scope="row">Still unexplained</th><td>{gap?.explanation ?? ''}</td><td class="num a">
+                    {money(d.unexplained)}
+                  </td>
+                </tr>
+              </tfoot>{/if}
+          </table>
+        </section>
+        {#if d.reasons.length && !slotted}<section class="well">
+            <h2>Why these belong together</h2>
+            <ul class="reasons">
+              {#each d.reasons as r (r.code)}<li>
+                  <Icon name={r.weight_ppm < 0 ? 'x' : 'check'} size={15} w={2} />{r.text}
+                </li>{/each}
+            </ul>
+          </section>{/if}
       </div>
-    </section>
+    {:else if q.error}<p class="note" role="alert">{q.error.message}</p>
+    {:else}<p class="note loading" role="status">Following the money</p>{/if}
+  </SheetFrame>
+{/if}
 
-    <aside>
-      <Panel class="side" r={34} fill="var(--well)" edge="none">
-        <h2>What happened when</h2>
-        <ol class="time">
-          {#each d.timeline as t, i (i)}<li class={t.state}>
-              <span class="dot"></span><b>{t.at ? stamp(t.at) : day(t.date)}</b><span>{t.label}</span>
-            </li>{/each}
-        </ol>
+{#snippet lead()}
+  <ol class="route">
+    {#each path.stages as s, i (s.stage)}
+      <li class={{ void: !s.amount }}>
+        <span class="mat {stageLook[s.stage].mat}"></span>
+        <span class="hd">
+          <span class="t">
+            {unbroken(s.title)} <em>{s.date ? (s.amount ? '' : 'Due ') + day(s.date) : ''}</em>
+          </span>
+          <Icon name={stageLook[s.stage].icon} size={18} />
+        </span>
+        <b class="num">{s.amount ? money(s.amount) : 'No record'}</b>
+        <small>{s.source_label}</small>
+      </li>
+      {#if i < path.links.length}<i class={{ cut: broken(path.links[i]) }}>
+          {#if broken(path.links[i])}<Icon name="gap" size={20} w={2} />{/if}
+        </i>{/if}
+    {/each}
+  </ol>
+{/snippet}
+
+{#snippet aside()}
+  {#if d}
+    <Panel class="side tile" r={34} fill="var(--well)" edge="none">
+      <h2>What happened when</h2>
+      <ol class="time">
+        {#each d.timeline as t, i (i)}<li class={t.state}>
+            <span class="dot"></span><b>{t.at ? stamp(t.at) : day(t.date)}</b><span>{t.label}</span>
+          </li>{/each}
+      </ol>
+    </Panel>
+    {#if d.missing_links.length}
+      <Panel class="side tile ask" r={34} fill="var(--well-2)" edge="none">
+        <h2>What is missing</h2>
+        {#each d.missing_links as m (m.stage)}<p>
+            {m.message}{m.needs_import ? ` Import ${m.needs_import} to close this gap.` : ''}
+          </p>{/each}
       </Panel>
-      {#if d.missing_links.length}
-        <Panel class="side ask" r={34} fill="var(--well-2)" edge="none">
-          <h2>What is missing</h2>
-          {#each d.missing_links as m (m.stage)}<p>
-              {m.message}{m.needs_import ? ` Import ${m.needs_import} to close this gap.` : ''}
-            </p>{/each}
-        </Panel>
-      {/if}
-      <Panel class="side" r={34} fill="var(--well)" edge="none"><Investigate context={d.ref} /></Panel>
-      {#if review}
-        <Panel class="side" r={34} fill="var(--well-2)" edge="none"><CaseTools item={review} /></Panel>
-      {/if}
-      {#if d.decisions.length}
-        <Panel class="side" r={34} fill="var(--well-2)" edge="none">
-          <h2>Your decisions</h2>
-          <ul class="hist">
-            {#each d.decisions as x (x.id)}<li>
-                <span>
-                  <b>{actions[x.action] ?? x.action}</b>
-                  <small>
-                    {stamp(x.decided_at ?? x.created_at)}{x.undone_at ? ' · undone' : ''}{x.note ? ` · ${x.note}` : ''}
-                  </small>
-                </span>
-                {#if undoable(x)}<Button size="s" disabled={busy} onclick={() => undo(x)}>Undo</Button>{/if}
-              </li>{/each}
-          </ul>
-        </Panel>
-      {/if}
-    </aside>
+    {/if}
+    <Panel class="side tile" r={34} fill="var(--well)" edge="none"><Investigate context={d.ref} /></Panel>
+    {#if review}
+      <Panel class="side tile" r={34} fill="var(--well-2)" edge="none"><CaseTools item={review} /></Panel>
+    {/if}
+    {#if d.decisions.length}
+      <Panel class="side tile" r={34} fill="var(--well-2)" edge="none">
+        <h2>Your decisions</h2>
+        <ul class="hist">
+          {#each d.decisions as x (x.id)}<li>
+              <span>
+                <b>{actions[x.action] ?? x.action}</b>
+                <small>
+                  {stamp(x.decided_at ?? x.created_at)}{x.undone_at ? ', undone' : ''}
+                </small>
+                {#if x.note}<small>{x.note}</small>{/if}
+              </span>
+              {#if undoable(x)}<Button size="s" disabled={busy} onclick={() => undo(x)}>Undo</Button>{/if}
+            </li>{/each}
+        </ul>
+      </Panel>
+    {/if}
+  {/if}
+{/snippet}
 
-    <footer>
-      <span class="state"><State state={d.route.state} /></span>
-      {#if canSplit}<Button onclick={() => (splitting = !splitting)} aria-pressed={splitting}>Split</Button>{/if}
-      {#if canLink}<Button onclick={() => (mode = 'hand')}>Link by hand</Button>{/if}
-      {#if d.match_group_id && !slotted && (d.status === 'proposed' || d.status === 'auto_confirmed')}
-        {const id = $derived(d.match_group_id)}
-        <Button disabled={busy} onclick={() => reject(id)}>Not a match</Button>
-        {#if d.status === 'proposed'}
-          <Button tone="dark" {busy} onclick={() => approve(id)}>Confirm match</Button>
-        {/if}
-      {:else if d.match_group_id && d.status === 'auto_confirmed' && slotted}
-        {const id = $derived(d.match_group_id)}
-        <Button disabled={busy} onclick={() => reject(id)}>Not a match</Button>
+{#snippet decisions()}
+  {#if d}
+    <span class="state"><State state={d.route.state} /></span>
+    {#if canSplit}<Button onclick={() => (splitting = !splitting)} aria-pressed={splitting}>Split</Button>{/if}
+    {#if canLink}<Button onclick={() => (mode = 'hand')}>Link by hand</Button>{/if}
+    {#if d.match_group_id && !slotted && (d.status === 'proposed' || d.status === 'auto_confirmed')}
+      {const id = $derived(d.match_group_id)}
+      <Button disabled={busy} onclick={() => reject(id)}>Not a match</Button>
+      {#if d.status === 'proposed'}
+        <Button tone="dark" {busy} onclick={() => approve(id)}>Confirm match</Button>
       {/if}
-    </footer>
-  </div>
-{:else if q.error}<p class="fail" role="alert">{q.error.message}</p>{/if}
+    {:else if d.match_group_id && d.status === 'auto_confirmed' && slotted}
+      {const id = $derived(d.match_group_id)}
+      <Button disabled={busy} onclick={() => reject(id)}>Not a match</Button>
+    {/if}
+  {/if}
+{/snippet}
 
 <style>
-  .trail {
-    container: trail / size;
-    height: 100%;
+  .loading {
+    min-height: 360px;
+    padding: 12px 18px;
+  }
+  .stack {
     display: grid;
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 330px;
-    gap: 0 14px;
-    padding: 12px 14px 20px 12px;
-    color: var(--ink);
+    gap: 10px;
   }
-  .main {
-    min-height: 0;
-    min-width: 0;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
+  .stack > :global(.well + .well) {
+    margin-top: 0;
   }
-  .main > :global(*) {
-    flex: none;
+  th {
+    width: 38%;
   }
-  .trail :global(.lead) {
-    padding: 30px 28px 26px 30px;
-  }
-  h1 {
-    font-size: 2.125rem;
-    font-weight: 600;
-    letter-spacing: -0.033em;
-    word-spacing: 0.04em;
-    line-height: 1.08;
-    max-width: 19em;
-    text-wrap: balance;
-  }
-  header p {
-    color: var(--ink-2);
-    margin-top: 10px;
-    font-size: 0.9375rem;
-  }
-  h2 {
-    font-size: 1.0625rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
+
   .route {
     display: flex;
     align-items: center;
@@ -396,28 +398,15 @@
     box-shadow: none;
     border: 1.5px dashed var(--ink-faint);
   }
-  .body {
-    padding: 0 12px 0 22px;
-    display: grid;
-    gap: 14px;
-    align-content: start;
-  }
-  .body h2 {
-    margin: 4px 0 -6px;
-  }
   .learn {
     display: flex;
     gap: 11px;
     align-items: flex-start;
     font-size: var(--t-label);
     color: var(--ink-2);
-    padding: 0 6px;
   }
   .learn input {
-    width: 17px;
-    height: 17px;
     margin-top: 1px;
-    accent-color: var(--graphite);
   }
   .learn b {
     display: block;
@@ -426,19 +415,6 @@
   .learn em {
     font-style: normal;
     color: var(--ink-3);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 0;
-  }
-  th,
-  td {
-    height: 38px;
-    text-align: left;
-    font-weight: 500;
-    border-bottom: 1px solid var(--line);
-    padding: 0 8px 0 0;
   }
   th {
     width: 38%;
@@ -473,9 +449,6 @@
     font-size: 1.0625rem;
     color: var(--st-unsure);
   }
-  .why {
-    margin-top: 22px;
-  }
   .reasons {
     display: grid;
     gap: 7px;
@@ -488,20 +461,13 @@
     gap: 8px;
     align-items: center;
   }
-  aside {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 58px;
-    min-height: 0;
-    overflow: auto;
-    border-radius: 34px;
-  }
-  aside > :global(*) {
-    flex: none;
-  }
-  .trail :global(.side) {
+  :global(.sf-side .side) {
     padding: 20px;
+  }
+  h2 {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
   .time {
     margin-top: 16px;
@@ -544,19 +510,10 @@
     background: none;
     box-shadow: inset 0 0 0 2px var(--st-unsure);
   }
-  .trail :global(.ask p) {
+  :global(.sf-side .ask p) {
     color: var(--ink-2);
     font-size: var(--t-label);
     margin-top: 6px;
-  }
-  footer {
-    grid-column: 1/3;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 7px;
-    padding: 16px 8px 0 28px;
-    min-height: 56px;
   }
   .state {
     margin-right: auto;
@@ -578,10 +535,6 @@
     color: var(--ink-3);
     font-size: var(--t-micro);
   }
-  .fail {
-    padding: 40px;
-    color: var(--ink-2);
-  }
   @media (max-width: 1100px) {
     .route {
       flex-wrap: wrap;
@@ -593,9 +546,6 @@
     .route > i,
     .route > i.cut {
       display: none;
-    }
-    .trail {
-      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 290px;
     }
   }
 </style>

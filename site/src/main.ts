@@ -73,8 +73,8 @@ function wanted() {
 /* The S edge a new screen arrives behind, as points across the window in percent. */
 function sEdge(p: number, fromRight: boolean): [number, number][] {
   const lean = 0.22;
-  return Array.from({ length: 17 }, (_, n) => {
-    const y = n / 16;
+  return Array.from({ length: 49 }, (_, n) => {
+    const y = n / 48;
     const x = (fromRight ? 1 - p * (1 + lean) : p * (1 + lean) - lean) + lean * smooth(y);
     return [+(x * 100).toFixed(2), +(y * 100).toFixed(2)];
   });

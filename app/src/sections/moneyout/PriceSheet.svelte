@@ -2,7 +2,7 @@
   // Old pack beside new pack, the price per unit, and the arithmetic.
   import type { PriceChange } from '../../lib/api/types';
   import { openDrill, openRef } from '../../lib/evidence/open';
-  import { money, percent, quantity, unitPrice } from '../../lib/format';
+  import { money, percent, quantity, unitPrice, words } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
@@ -21,6 +21,7 @@
 </script>
 
 <SheetFrame
+  size="medium"
   title={change.hidden_by_pack_change
     ? `${change.description}: the pack got smaller`
     : `${change.description} costs more`}
@@ -42,12 +43,31 @@
         </figcaption>
       </figure>{/each}
   </div>
-  <h2>The arithmetic</h2>
-  <p>{change.calculation}</p>
-  {#if change.monthly_impact}<p>
-      Estimated extra cost each month at the recent buying rate: <b class="num">{money(change.monthly_impact)}</b>. An
-      estimate, not a bill.
-    </p>{/if}
+  <section class="well">
+    <h2>The arithmetic</h2>
+    <table>
+      <thead>
+        <tr><th></th><th class="r">Before</th><th class="r">Now</th><th class="r">Change</th></tr>
+      </thead>
+      <tbody>
+        {#if change.previous_pack_micro && change.current_pack_micro}<tr>
+            <th scope="row">Pack size</th>
+            {#each packs as p (p.when)}<td class="r num">{quantity(p.pack!)} {change.base_unit}</td>{/each}
+            <td class="r"></td>
+          </tr>{/if}
+        <tr>
+          <th scope="row">{change.base_unit === 'each' ? 'Price each' : `Price per ${change.base_unit}`}</th>
+          {#each packs as p (p.when)}<td class="r num">{unitPrice(p.price, currency)}</td>{/each}
+          <td class="r num">+{percent(change.change_ppm)}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">{words(change.calculation, app.business?.as_of_date ?? undefined)}</p>
+    {#if change.monthly_impact}<p>
+        Estimated extra cost each month at the recent buying rate: <b class="num">{money(change.monthly_impact)}</b>. An
+        estimate, not a bill.
+      </p>{/if}
+  </section>
   {#snippet footer()}
     <Button onclick={(e) => openRef(e.currentTarget, change.latest_bill, 'Latest bill')}>Latest bill</Button>
     <Button tone="dark" onclick={(e) => openDrill(e.currentTarget, change.drill, change.description)}>
@@ -100,6 +120,6 @@
     font-size: var(--t-micro);
   }
   p {
-    margin: 0 0 12px;
+    margin-top: 10px;
   }
 </style>

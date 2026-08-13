@@ -8,7 +8,7 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
-  import Surface from '../../lib/ui/Surface.svelte';
+  import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { decimal, periods, plain } from './words';
 
   let { processorId, period }: { processorId: number | null; period: PeriodKind } = $props();
@@ -105,7 +105,9 @@
   }
 </script>
 
-<Surface
+<SheetFrame
+  size={(offers.data?.length ?? 0) >= 2 ? 'large' : 'small'}
+  ready={!!offers.data && (!offers.data.length || !!q.data)}
   title="Compare offers"
   sub="Each quote is applied to the card sales you actually had. The result is an estimate."
 >
@@ -144,28 +146,32 @@
         </article>
       {/each}
     </div>
-    <h2>Assumptions</h2>
-    {#each r.assumptions as a (a)}<p class="note">{a}</p>{/each}
+    <section class="well">
+      <h2>Assumptions</h2>
+      {#each r.assumptions as a (a)}<p class="note">{a}</p>{/each}
+    </section>
   {/if}
 
-  <h2 class="gap">{editing ? 'Edit this quote' : 'Add a quote'}</h2>
-  <form id="offer" onsubmit={save}>
-    <label class="field">Name<input id="offer-name" bind:value={form.name} maxlength="60" /></label>
-    <label class="field">Company, optional<input bind:value={form.provider} maxlength="60" /></label>
-    <label class="field">
-      Percent of each sale<input bind:value={form.percent} inputmode="decimal" placeholder="2.60" />
-    </label>
-    <label class="field">Fee per sale<input bind:value={form.per} inputmode="decimal" placeholder="0.10" /></label>
-    <label class="field">Monthly fee<input bind:value={form.monthly} inputmode="decimal" placeholder="0.00" /></label>
-    <label class="field">Dispute fee, optional<input bind:value={form.dispute} inputmode="decimal" /></label>
-    <label class="field wide">Notes, optional<input bind:value={form.notes} maxlength="200" /></label>
-  </form>
-  {#if error}<p class="problem" role="alert">{error}</p>{/if}
+  <section class="well add">
+    <h2>{editing ? 'Edit this quote' : 'Add a quote'}</h2>
+    <form id="offer" onsubmit={save}>
+      <label class="field">Name<input id="offer-name" bind:value={form.name} maxlength="60" /></label>
+      <label class="field">Company, optional<input bind:value={form.provider} maxlength="60" /></label>
+      <label class="field">
+        Percent of each sale<input bind:value={form.percent} inputmode="decimal" placeholder="2.60" />
+      </label>
+      <label class="field">Fee per sale<input bind:value={form.per} inputmode="decimal" placeholder="0.10" /></label>
+      <label class="field">Monthly fee<input bind:value={form.monthly} inputmode="decimal" placeholder="0.00" /></label>
+      <label class="field">Dispute fee, optional<input bind:value={form.dispute} inputmode="decimal" /></label>
+      <label class="field wide">Notes, optional<input bind:value={form.notes} maxlength="200" /></label>
+    </form>
+    {#if error}<p class="problem" role="alert">{error}</p>{/if}
+  </section>
   {#snippet footer()}
     {#if editing}<Button onclick={reset}>Stop editing</Button>{/if}
     <Button tone="dark" type="submit" form="offer" {busy}>{editing ? 'Save quote' : 'Add quote'}</Button>
   {/snippet}
-</Surface>
+</SheetFrame>
 
 <style>
   .who {
@@ -180,11 +186,14 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 14px;
-    margin-bottom: 20px;
+    margin-bottom: 10px;
+  }
+  .add {
+    margin-top: 10px;
   }
   article {
-    background: var(--sheet-2);
-    border-radius: var(--r-card);
+    background: var(--well);
+    border-radius: 30px;
     padding: 16px 18px;
     min-width: 0;
     overflow-wrap: break-word;
@@ -200,9 +209,6 @@
     display: flex;
     gap: 6px;
     margin-top: 12px;
-  }
-  .gap {
-    margin-top: 22px;
   }
   form {
     display: grid;

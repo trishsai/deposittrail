@@ -47,7 +47,7 @@ fn s10_increase_variants_trial_and_next_dates() {
     let shop = s10();
     let out = shop.call("recurring_list", json!({}));
     assert_eq!(list(&out["rows"]).len(), 2);
-    let loafly = find(&out["rows"], "Loafly");
+    let loafly = find(&out["rows"], "Loafly Scheduling");
     assert_eq!(loafly["cadence"], "monthly");
     assert_eq!(cents(&loafly["previous"]), 4_900);
     assert_eq!(cents(&loafly["last"]), 6_400);
@@ -55,7 +55,7 @@ fn s10_increase_variants_trial_and_next_dates() {
     assert_eq!(loafly["change_ppm"], 306_122);
     assert_eq!(loafly["next_expected_on"], "2027-01-03");
     assert_eq!(flags(loafly), ["price_increase", "name_variants"]);
-    let timer = find(&out["rows"], "Proofbox");
+    let timer = find(&out["rows"], "Proofbox Timer");
     assert_eq!(flags(timer), ["trial_to_paid"]);
     assert_eq!(timer["next_expected_on"], "2026-12-28");
     assert_eq!(cents(&out["monthly_total"]), 8_300);
@@ -74,14 +74,14 @@ fn s10_increase_variants_trial_and_next_dates() {
 fn owner_marks_survive_detection_and_a_charge_after_cancel_shows() {
     let shop = s10();
     let out = shop.call("recurring_list", json!({}));
-    let id = find(&out["rows"], "Loafly")["ref"]["id"].clone();
+    let id = find(&out["rows"], "Loafly Scheduling")["ref"]["id"].clone();
     shop.call(
         "recurring_classify",
         json!({ "series_id": id, "classification": "canceled", "note": "emailed them" }),
     );
     detect(&shop);
     let out = shop.call("recurring_list", json!({}));
-    let loafly = find(&out["rows"], "Loafly");
+    let loafly = find(&out["rows"], "Loafly Scheduling");
     assert_eq!(loafly["classification"], "canceled");
     assert_eq!(loafly["ref"]["id"], id);
     // Canceled charges leave the monthly total.
@@ -93,7 +93,7 @@ fn owner_marks_survive_detection_and_a_charge_after_cancel_shows() {
     shop.txn(card, "2027-01-03", -6_400, "LOAFLY SCHEDULING");
     detect(&shop);
     let out = shop.call("recurring_list", json!({}));
-    assert!(flags(find(&out["rows"], "Loafly")).contains(&"charged_after_cancel"));
+    assert!(flags(find(&out["rows"], "Loafly Scheduling")).contains(&"charged_after_cancel"));
 }
 
 #[test]

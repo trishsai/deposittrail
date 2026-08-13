@@ -9,12 +9,15 @@ label.field > :is(input:not([type='checkbox'], [type='radio'], [type='file']), s
   padding: 0 14px;
   border: 0;
   border-radius: var(--r-field);
-  background-color: var(--pearl);
-  color: var(--on-pearl);
+  background-color: var(--field-fill);
+  color: var(--ink);
   font-size: var(--t-body);
   box-shadow: inset 0 0 0 1px var(--line);
   user-select: text;
   -webkit-user-select: text;
+}
+label.field > .date > .field {
+  height: 40px;
 }
 :is(input, select).field {
   height: 36px;
@@ -73,17 +76,120 @@ label.field,
   gap: 8px;
 }
 
-/* A checkbox with its sentence. */
+/* Soft wells inside a sheet: body sections sit in them instead of floating on white. */
+.well {
+  background: var(--well);
+  border-radius: 30px;
+  padding: 18px 22px;
+}
+.well + .well {
+  margin-top: 10px;
+}
+.well,
+.tile {
+  --field-fill: var(--pearl);
+}
+
+/* A checkbox or radio with its sentence. */
 .tick {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  font-size: var(--t-body);
+  min-height: 36px;
+  font-size: var(--t-label);
 }
-.tick input {
+
+/* Drawn by us: the native controls are a clipped blue square or a dash in WebKit. */
+input:is([type='checkbox'], [type='radio']) {
+  appearance: none;
+  -webkit-appearance: none;
   width: 18px;
   height: 18px;
-  margin: 1px 0 0;
-  accent-color: var(--graphite);
   flex: none;
+  margin: 0;
+  display: inline-grid;
+  place-content: center;
+  border-radius: 6px;
+  background: var(--field-fill);
+  box-shadow: inset 0 0 0 1.5px var(--ink-faint);
+}
+input[type='radio'] {
+  border-radius: 50%;
+}
+input:is([type='checkbox'], [type='radio'])::after {
+  content: '';
+  transform: scale(0);
+  transition: transform 120ms var(--arrive);
+}
+input[type='checkbox']::after {
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--on-graphite);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+}
+input[type='radio']::after {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--on-graphite);
+}
+input:is([type='checkbox'], [type='radio']):checked {
+  background: var(--graphite);
+  box-shadow: none;
+}
+input[type='checkbox']:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+input[type='radio']:checked::after {
+  transform: scale(1);
+}
+
+input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Sliders: a 6 px track, filled up to the value (`design/range.ts` keeps `--fill`), a pearl thumb.
+   The focus ring goes round the thumb, never round the whole input. */
+input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--graphite) var(--fill, 0%), var(--bar-2) var(--fill, 0%));
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--orb-pearl);
+  box-shadow:
+    var(--sh-orb),
+    inset 0 0 0 1px var(--line);
+}
+input[type='range']:focus-visible {
+  outline: none;
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+input[type='range']:disabled {
+  opacity: 0.5;
 }

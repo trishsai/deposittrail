@@ -1,6 +1,6 @@
 <script lang="ts">
   // One week: what opens it, what comes in, what goes out, and why it is tight.
-  import { day, money, span } from '../../lib/format';
+  import { day, money, span, words } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
@@ -17,7 +17,8 @@
 
 <SheetFrame
   title={d ? `Week of ${span(d.summary.week_start, d.summary.week_end)}` : `Week of ${day(week)}`}
-  sub={d?.summary.reason ??
+  ready={!!d || !!q.error}
+  sub={(d?.summary.reason && words(d.summary.reason)) ??
     (d?.summary.outflows_exceed_expected
       ? 'More goes out this week than is expected to come in. The balance covers the difference.'
       : d

@@ -492,23 +492,27 @@ fn bills_are_matched_and_a_second_payment_is_not_confirmed() {
     let p2 = w.txn("2026-12-01", -64_280, "NORTHBANK DAIRY");
     let p3 = w.txn("2026-12-03", -184_600, "CASCADE FLOUR CF-20931");
     w.run();
+    // The first payment settles the bill. The second is money to get back, not a second
+    // suggestion for the same bill.
+    let mut found = confirmed(&w);
+    found.sort();
     assert_eq!(
-        confirmed(&w),
-        vec![(
-            "bill_number_and_amount".to_string(),
-            format!("bank_transaction:{p3} vendor_bill:{other}")
-        )]
-    );
-    let suggested: Vec<String> = proposed(&w).into_iter().map(|g| g.1).collect();
-    assert_eq!(
-        suggested,
+        found,
         vec![
-            format!("bank_transaction:{p1} vendor_bill:{once}"),
-            format!("bank_transaction:{p2} vendor_bill:{once}")
+            (
+                "bill_number_and_amount".to_string(),
+                format!("bank_transaction:{p3} vendor_bill:{other}")
+            ),
+            (
+                "named_vendor_exact_amount".to_string(),
+                format!("bank_transaction:{p1} vendor_bill:{once}")
+            ),
         ]
     );
+    assert!(proposed(&w).is_empty());
+    assert!(open_cases(&w).contains(&("duplicate_charge".to_string(), 64_280)), "{p2}");
     assert_eq!(w.text(&format!("SELECT status FROM vendor_bills WHERE id = {other}")), "paid");
-    assert_eq!(w.number("SELECT SUM(amount_minor) FROM vendor_bill_payments"), 184_600);
+    assert_eq!(w.number("SELECT SUM(amount_minor) FROM vendor_bill_payments"), 184_600 + 64_280);
 }
 
 #[test]

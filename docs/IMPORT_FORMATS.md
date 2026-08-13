@@ -25,6 +25,8 @@ column names rather than one published specification.
 - Text encodings: UTF-8 (with or without a byte order mark), UTF-16, Windows-1252.
 - Delimiters: comma, semicolon, tab, vertical bar. Quoted fields may contain new lines.
 - Rows above the header are skipped. Summary and total lines are skipped.
+- Line endings: LF, CRLF and a lone CR read the same. A row number is the 1-based line of the
+  original file on which the record starts, header and preamble lines included.
 - Numbers: `1,234.56`, `1.234,56`, currency signs, parentheses and trailing minus. Money is held
   as whole minor units.
 - Dates: year first, month names, or numeric. If every date in a file could be read both as
@@ -376,6 +378,7 @@ suggested with a lower confidence.
 | `batch_id` |  | batch id, batch number, batch no, batch |
 | `gross` | yes | gross amount, gross sales, gross, sales amount, amount, sales, total |
 | `fee` |  | fee, fees, discount fee, processing fee |
+| `fixed_fee` |  | item fee, per item fee, fixed fee, transaction fee (added to `fee` when listed separately) |
 | `net` |  | net, net amount, net deposit, funded amount |
 | `tax` |  | tax |
 | `tip` |  | tip, gratuity |

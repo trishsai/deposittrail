@@ -3,16 +3,17 @@
   import { untrack } from 'svelte';
   import { call } from '../api/client';
   import type { Category, EvidenceRow, RowPage, SortKey, StageState, TxnFilter } from '../api/types';
-  import { catColor } from '../design/category';
+  import { catColor, palette } from '../design/category';
   import { openRef } from '../evidence/open';
   import { count, day, money, plural } from '../format';
   import { app } from '../state/app.svelte';
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
-  import Panel from '../ui/Panel.svelte';
+  import SheetFrame from '../ui/SheetFrame.svelte';
   import State from '../ui/State.svelte';
   import { openSource } from './open';
   import Virtual from './Virtual.svelte';
+  import DateField from '../ui/DateField.svelte';
 
   let { filter: initial = {} }: { filter?: TxnFilter } = $props();
 
@@ -40,7 +41,8 @@
     turn = 0;
   let busy = false;
   let list: Virtual<EvidenceRow> | undefined = $state(),
-    active = $state(0);
+    active = $state(0),
+    more = $state(false);
 
   const accounts = $derived((app.detail?.accounts ?? []).filter((a) => a.kind !== 'processor'));
   const minor = (v: string) => {
@@ -119,16 +121,15 @@
   const asOf = $derived(app.business?.as_of_date ?? undefined);
 </script>
 
-<div class="ledger">
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-    <h1>All transactions</h1>
-    <p role="status">
-      {#if page}<b class="num">
-          {plural(page.total_count, filtered ? 'matching row' : 'bank row')}
-        </b>{#if page.total}<span>, net <b class="num">{money(page.total)}</b></span>{/if}
-      {:else}Reading the ledger.{/if}
-    </p>
-    <div class="filters">
+<SheetFrame
+  title="All transactions"
+  sub={page
+    ? `${plural(page.total_count, filtered ? 'matching row' : 'bank row')}${page.total ? `, net ${money(page.total)}` : ''}.`
+    : 'Reading the ledger.'}
+  fill
+>
+  {#snippet lead()}
+    <div class={['filters', more && 'open']}>
       <input
         class="field wide"
         type="search"
@@ -149,37 +150,33 @@
         <option value="">All categories</option>
         {#each categories as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
       </select>
-      <select class="field" aria-label="Matching state" bind:value={f.state}>
-        <option value="">Any state</option>
-        <option value="matched">Matched</option>
-        <option value="partial">Matched with a difference</option>
-        <option value="uncertain">Needs your decision</option>
-        <option value="missing">Not matched</option>
-      </select>
-      <span class="range">
-        <label class="pair">From <input class="field" type="date" bind:value={f.from} /></label>
-        <label class="pair">To <input class="field" type="date" bind:value={f.to} /></label>
+      <span class="extra">
+        <select class="field" aria-label="Matching state" bind:value={f.state}>
+          <option value="">Any state</option>
+          <option value="matched">Matched</option>
+          <option value="partial">Matched with a difference</option>
+          <option value="uncertain">Needs your decision</option>
+          <option value="missing">Not matched</option>
+        </select>
+        <span class="range" role="group" aria-label="Date range">
+          <DateField bare hint="Any date" aria-label="From date" bind:value={f.from} />
+          <span>to</span>
+          <DateField bare hint="Any date" aria-label="To date" bind:value={f.to} />
+        </span>
+        <span class="range amounts" role="group" aria-label="Amount range">
+          <input inputmode="decimal" aria-label="Smallest amount" placeholder="Least $" bind:value={f.min} />
+          <span>to</span>
+          <input inputmode="decimal" aria-label="Largest amount" placeholder="Most $" bind:value={f.max} />
+        </span>
       </span>
-      <span class="range">
-        <input
-          class="field small"
-          inputmode="decimal"
-          aria-label="Smallest amount"
-          placeholder="Least $"
-          bind:value={f.min}
-        />
-        <input
-          class="field small"
-          inputmode="decimal"
-          aria-label="Largest amount"
-          placeholder="Most $"
-          bind:value={f.max}
-        />
+      <span class="toggle">
+        <Button size="s" aria-expanded={more} onclick={() => (more = !more)}>
+          {more ? 'Fewer filters' : 'More filters'}
+        </Button>
       </span>
       {#if filtered}<Button size="s" onclick={clear}>Clear</Button>{/if}
     </div>
-  </Panel>
-
+  {/snippet}
   <div class="table">
     <div class="head">
       <button onclick={() => by('date')} aria-label="Sort by date">Date{arrow('date')}</button>
@@ -220,7 +217,12 @@
               {r.description}
             </button>
             <span class="cat">
-              {#if r.category}<i style:background={catColor(r.category)}></i>{r.category.name}{/if}
+              {#if r.category}
+                <!-- Income has no colour of its own, so it has no dot. -->
+                {#if r.category.custom_colour || palette.includes(r.category.colour_key)}<i
+                    style:background={catColor(r.category)}
+                  ></i>{/if}{r.category.name}
+              {/if}
             </span>
             <span class="st">
               {#if r.state}<State state={r.state} label={r.state_label ?? undefined} />{/if}
@@ -243,68 +245,85 @@
       </Virtual>
     </div>
   </div>
-</div>
+</SheetFrame>
 
 <style>
-  .ledger {
-    height: 100%;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 8px;
-    padding: 12px 14px 8px 12px;
-  }
-  .ledger :global(.lead) {
-    padding: 20px 80px 18px 28px;
-  }
-  h1 {
-    font-size: 1.625rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-  }
-  .ledger :global(.lead p) {
-    color: var(--ink-2);
-  }
-  p b {
-    color: var(--ink);
-    font-weight: 600;
-  }
   .filters {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
     margin-top: 12px;
+    container-type: inline-size;
+    margin-right: -52px;
   }
-  .filters .field {
+  .extra {
+    display: contents;
+  }
+  .filters .field,
+  .range {
     height: 34px;
     border-radius: 99px;
     font-size: var(--t-label);
-    width: 156px;
+    background-color: var(--field-fill);
+  }
+  .filters select.field {
+    width: 132px;
     background-position:
       calc(100% - 18px) 14px,
       calc(100% - 13px) 14px;
   }
   .filters .wide {
-    width: 220px;
+    width: 176px;
   }
   .range {
     display: flex;
-    gap: 8px;
-  }
-  .filters .small {
-    width: 86px;
-  }
-  .pair {
-    display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: var(--t-label);
-    color: var(--ink-2);
+    gap: 2px;
+    padding: 0 10px;
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--ink-3);
   }
-  .filters .pair .field {
-    width: 146px;
+  .range :global(input) {
+    width: 112px;
+    height: 34px;
+    border: 0;
+    padding: 0 2px;
+    background: transparent;
+    color: var(--ink);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .range :global(.hint) {
+    inset: 0;
+    justify-content: center;
+  }
+  .amounts input {
+    width: 62px;
+    text-align: center;
+  }
+  .toggle {
+    display: none;
+  }
+  /* Narrower: the state, date and amount filters wait behind "More filters". */
+  @container (max-width: 1100px) {
+    .extra {
+      display: none;
+      order: 1;
+      width: 100%;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .open .extra {
+      display: flex;
+    }
+    .toggle {
+      display: inline-flex;
+    }
   }
   .table {
+    flex: 1;
+    min-height: 260px;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 0;
@@ -343,19 +362,39 @@
     color: var(--ink-2);
   }
   .r {
+    position: relative;
     height: 50px;
     border-radius: 18px;
     font-size: var(--t-label);
-    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  /* A straight hairline, inset to the text; hover and selection are rounded fills. */
+  .r::after {
+    content: '';
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
   }
   .r.on {
-    background: var(--sheet-2);
+    background: var(--well);
+  }
+  @media (hover: hover) {
+    .r:hover {
+      background: var(--well);
+    }
+    .r:hover::after,
+    .r.on::after {
+      opacity: 0;
+    }
   }
   .d {
     color: var(--ink-3);
     white-space: nowrap;
   }
   .t {
+    text-align: left;
     font-size: var(--t-body);
     font-weight: 540;
     min-height: 44px;

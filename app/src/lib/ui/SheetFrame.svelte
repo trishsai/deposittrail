@@ -1,11 +1,16 @@
 <script lang="ts">
-  // The inside of an evidence surface: satin lead panel, scrolling detail, one row of decisions.
+  // The inside of every evidence surface: satin lead panel, detail in soft wells, one row of decisions.
+  // `size` picks the width; the height follows the content unless `fill` asks for all of it.
   import type { Snippet } from 'svelte';
+  import { sheetShape, type SheetSize } from '../stage/layers.svelte';
   import Panel from './Panel.svelte';
   let {
     title,
     sub = '',
     figure = '',
+    size = 'large',
+    fill = false,
+    ready = true,
     lead,
     children,
     side,
@@ -14,26 +19,34 @@
     title: string;
     sub?: string;
     figure?: string;
+    size?: SheetSize;
+    fill?: boolean;
+    ready?: boolean;
     lead?: Snippet;
-    children: Snippet;
+    children?: Snippet;
     side?: Snippet;
     footer?: Snippet;
   } = $props();
+  sheetShape(() => ({ size, ready, fill }));
 </script>
 
 <div class="sheet-q">
-  <div class={['sf', side && 'two']}>
-    <div class="head">
-      <Panel class="sf-lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
-        <h1>{title}</h1>
-        {#if figure}<b class="fig num">{figure}</b>{/if}
-        {#if sub}<p>{sub}</p>{/if}
-        {@render lead?.()}
-      </Panel>
+  <div class={['sf', side && 'two', fill && 'fill', size]}>
+    <div class="cols">
+      <div class="col">
+        <div class="head">
+          <Panel class="sf-lead" r={size === 'small' ? 34 : 40} fill="var(--satin)" edge="var(--ring-soft)">
+            <h1>{title}</h1>
+            {#if figure}<b class="fig num">{figure}</b>{/if}
+            {#if sub}<p>{sub}</p>{/if}
+            {@render lead?.()}
+          </Panel>
+        </div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div class="sf-body" tabindex="0" role="region" aria-label="{title}, details">{@render children?.()}</div>
+      </div>
+      {#if side}<aside class="sf-side">{@render side()}</aside>{/if}
     </div>
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="sf-body" tabindex="0" role="region" aria-label="{title}, details">{@render children()}</div>
-    {#if side}<aside class="sf-side">{@render side()}</aside>{/if}
     {#if footer}<footer>{@render footer()}</footer>{/if}
   </div>
 </div>
@@ -43,28 +56,42 @@
     height: 100%;
     container: sheet / inline-size;
   }
-  .sf {
-    height: 100%;
-    display: grid;
-    grid-template: 'head' auto 'body' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr);
-    padding: 12px 14px 14px 12px;
-    color: var(--ink);
+  :global(.sheetbox.hug) .sheet-q {
+    height: auto;
   }
-  .two {
-    grid-template:
-      'head side' auto
-      'body side' minmax(0, 1fr)
-      'foot foot' auto / minmax(0, 1fr) 320px;
-    column-gap: 14px;
+  .sf {
+    display: flex;
+    flex-direction: column;
+    max-height: var(--sheet-max, 100%);
+    min-height: var(--sheet-min, 0);
+    padding: 12px 12px 14px;
+    color: var(--ink);
+    --field-fill: var(--field-sunk);
+  }
+  .fill {
+    height: 100%;
+  }
+  .cols {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    gap: 14px;
+  }
+  .col {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
   .head {
-    grid-area: head;
+    flex: none;
   }
   .head :global(.sf-lead) {
-    padding: 26px 80px 24px 30px;
+    padding: 24px 80px 22px 28px;
   }
   .two .head :global(.sf-lead) {
-    padding-right: 30px;
+    padding-right: 28px;
   }
   h1 {
     font-size: 1.875rem;
@@ -74,6 +101,9 @@
     max-width: 24em;
     text-wrap: balance;
     overflow-wrap: break-word;
+  }
+  .small h1 {
+    font-size: 1.5rem;
   }
   .fig {
     display: block;
@@ -89,29 +119,40 @@
     max-width: 78ch;
   }
   .sf-body {
-    grid-area: body;
-    overflow: auto;
+    flex: 1 1 auto;
     min-height: 0;
-    padding: 18px 20px 12px 30px;
+    overflow: auto;
     overscroll-behavior: contain;
+    padding: 12px 0 0;
+  }
+  .sf-body:empty {
+    display: none;
+  }
+  .fill .sf-body {
+    display: flex;
+    flex-direction: column;
   }
   .sf-side {
-    grid-area: side;
+    flex: none;
+    width: 320px;
     min-height: 0;
     overflow: auto;
     padding-top: 58px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
+  }
+  .sf-side > :global(*) {
+    flex: none;
   }
   footer {
-    grid-area: foot;
+    flex: none;
     display: flex;
     justify-content: flex-end;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 12px 8px 0 22px;
+    padding: 12px 6px 0;
   }
   .sf :global(h2) {
     font-size: 1.0625rem;
@@ -122,7 +163,6 @@
   .sf :global(table) {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 20px;
   }
   .sf :global(th),
   .sf :global(td) {
@@ -132,43 +172,97 @@
     font-weight: 500;
     vertical-align: top;
   }
+  .sf :global(tbody tr:last-child > *) {
+    border-bottom: 0;
+  }
   .sf :global(thead th) {
     color: var(--ink-3);
     font-size: var(--t-label);
   }
-  .sf :global(.r) {
+  .sf :global(:is(th, td).r) {
     text-align: right;
     padding-right: 0;
     padding-left: 10px;
     white-space: nowrap;
   }
-  .sf :global(.dim) {
+  .sf :global(.dim),
+  .sf :global(.note) {
     color: var(--ink-3);
     font-size: var(--t-label);
+    max-width: 74ch;
+  }
+  .sf :global(.problem) {
+    color: var(--st-late);
+    font-size: var(--t-label);
+  }
+  /* A list of facts: what on the left, the figure or action on the right. */
+  .sf :global(.line) {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 0;
+    text-align: left;
+  }
+  .sf :global(.line + .line) {
+    box-shadow: inset 0 1px 0 var(--line);
+  }
+  .sf :global(.line > :first-child) {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .sf :global(.line small) {
+    display: block;
+    color: var(--ink-3);
+    font-size: var(--t-label);
+  }
+  .sf :global(.line > b) {
+    white-space: nowrap;
+  }
+  /* Short windows: a tighter lead panel, so the detail keeps most of the sheet. */
+  @media (max-height: 700px) {
+    .head :global(.sf-lead) {
+      padding-block: 16px 14px;
+    }
+    h1 {
+      font-size: 1.5rem;
+    }
+    .fig {
+      margin-top: 2px;
+      font-size: 2rem;
+    }
+    p {
+      margin-top: 4px;
+    }
   }
   /* Narrow sheets: the side column follows the detail and the whole sheet scrolls. */
   @container sheet (max-width: 860px) {
     .two {
-      display: flex;
-      flex-direction: column;
       overflow: auto;
     }
-    .two .head :global(.sf-lead) {
-      padding-right: 80px;
+    .two .cols {
+      flex: none;
+      flex-direction: column;
     }
+    .two .col,
     .two .sf-body,
     .two .sf-side {
       flex: none;
       overflow: visible;
     }
+    .two .head :global(.sf-lead) {
+      padding-right: 80px;
+    }
     .two .sf-side {
-      padding: 0 20px 8px 30px;
+      width: auto;
+      padding: 0;
     }
     .two footer {
       position: sticky;
-      bottom: 0;
+      bottom: -14px;
       margin-top: auto;
-      padding-bottom: 2px;
+      padding-bottom: 14px;
       background: var(--sheet);
     }
   }

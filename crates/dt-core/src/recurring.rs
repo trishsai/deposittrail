@@ -82,13 +82,64 @@ pub fn merchant_key(text: &str) -> String {
     }
 }
 
-fn title_case(key: &str) -> String {
-    key.split(' ')
-        .map(|w| {
-            let mut chars = w.chars();
+/// Bank wording that is not part of a company's name.
+const NOT_NAME: &[&str] = &[
+    "ACH", "PMT", "PAYMENT", "AUTOPAY", "BILLPAY", "DD", "SUB", "PREM", "BIZ", "APP", "COM",
+    "TRIAL",
+];
+
+fn spelled_out(word: &str) -> &str {
+    match word {
+        "INS" => "INSURANCE",
+        "SVC" => "SERVICE",
+        "CTRL" => "CONTROL",
+        "SCHED" => "SCHEDULING",
+        other => other,
+    }
+}
+
+/// The name an owner would use for a repeating charge: `Payroll`, `Rent`, or the company as
+/// the fullest of its bank spellings writes it.
+fn display_name<'a>(key: &str, spellings: impl Iterator<Item = &'a str>) -> String {
+    let mut best: Vec<String> = Vec::new();
+    for text in spellings {
+        let mut upper = text.trim().to_uppercase();
+        if let Some(rest) = PREFIXES.iter().find_map(|p| upper.strip_prefix(p)) {
+            upper = rest.to_string();
+        }
+        let words = support::words(&upper);
+        if words.iter().any(|w| w == "PAYROLL") {
+            return "Payroll".into();
+        }
+        if words.iter().any(|w| w == "RENT") {
+            return "Rent".into();
+        }
+        let name: Vec<String> = words
+            .into_iter()
+            .filter(|w| !w.chars().any(|c| c.is_ascii_digit()))
+            .filter(|w| !NOT_NAME.contains(&w.as_str()))
+            .filter(|w| !matches!(w.as_str(), "CO" | "INC" | "LLC" | "PAYPAL"))
+            .map(|w| spelled_out(&w).to_string())
+            .take(4)
+            .collect();
+        if name.concat().len() > best.concat().len() {
+            best = name;
+        }
+    }
+    if best.is_empty() {
+        best = key.split(' ').map(str::to_string).collect();
+    }
+    best.iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let lower = w.to_lowercase();
+            if i > 0 && lower == "and" {
+                return lower;
+            }
+            let mut chars = lower.chars();
             chars
                 .next()
-                .map_or_else(String::new, |c| format!("{c}{}", chars.as_str().to_lowercase()))
+                .map_or_else(String::new, |c| format!("{}{}", c.to_uppercase(), chars.as_str()))
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -309,7 +360,7 @@ pub fn detect(conn: &Connection, business_id: i64) -> ApiResult<usize> {
                  last_seen_on, next_expected_on, detection_reason, confidence_ppm, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
              ON CONFLICT (business_id, merchant_key) DO UPDATE SET
-                 category_id = excluded.category_id, vendor_id = excluded.vendor_id,
+                 display_name = excluded.display_name, category_id = excluded.category_id, vendor_id = excluded.vendor_id,
                  cadence = excluded.cadence, interval_days = excluded.interval_days,
                  typical_minor = excluded.typical_minor, last_minor = excluded.last_minor,
                  last_seen_on = excluded.last_seen_on,
@@ -320,7 +371,7 @@ pub fn detect(conn: &Connection, business_id: i64) -> ApiResult<usize> {
             params![
                 biz.id,
                 key,
-                title_case(key),
+                display_name(key, charges.iter().map(|c| c.name.as_str())),
                 latest.category_id,
                 latest.vendor_id,
                 cadence_str(p.cadence),

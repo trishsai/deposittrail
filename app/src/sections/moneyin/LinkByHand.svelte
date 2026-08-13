@@ -2,6 +2,7 @@
   // Link records yourself: the bank side on the left, what it pays on the right. The engine adds
   // up the chosen records; a difference has to be named before it is saved.
   import { call } from '../../lib/api/client';
+  import { sheetShape } from '../../lib/stage/layers.svelte';
   import type { EvidenceRow, RecordRef, RouteDetail } from '../../lib/api/types';
   import { count, day, money, plural } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
@@ -102,6 +103,7 @@
     busy = false;
     if (r) onclose();
   }
+  sheetShape(() => ({ size: 'large', ready: true, fill: true }));
 </script>
 
 <div class="hand">
@@ -113,6 +115,7 @@
     <section>
       <h2>Money received</h2>
       <input
+        class="field"
         type="search"
         bind:value={bankSearch}
         placeholder="Search bank text or amount"
@@ -144,6 +147,7 @@
           bind:value={side}
         />
         <input
+          class="field"
           type="search"
           bind:value={recSearch}
           placeholder="Search name, number or amount"
@@ -154,7 +158,9 @@
               <label class={['pick', picked(r.ref) && 'on']}>
                 <input type="checkbox" checked={picked(r.ref)} onchange={() => toggle(r.ref)} />
                 <span>
-                  <b>{r.description}</b><small>{r.counterparty ?? ''}{r.date ? ` · ${day(r.date)}` : ''}</small>
+                  <b>{r.description}</b><small>
+                    {[r.counterparty, r.date && day(r.date)].filter(Boolean).join(', ')}
+                  </small>
                 </span>
                 <b class="num">{money(r.amount)}</b>
               </label>
@@ -183,6 +189,7 @@
     {#if mixed}<p class="hint" role="alert">Choose one sort of record. Split the deposit to cover two sorts.</p>{/if}
     <div class="act">
       {#if needsName}<input
+          class="field"
           bind:value={name}
           aria-label="Name the difference"
           placeholder="Name the difference, for example bank charge"
@@ -194,6 +201,9 @@
 </div>
 
 <style>
+  section > .field {
+    flex: none;
+  }
   .hand {
     height: 100%;
     display: grid;
@@ -226,27 +236,13 @@
     gap: 9px;
     padding: 16px;
     border-radius: 30px;
-    background: var(--sheet-2);
+    background: var(--well);
+    --field-fill: var(--pearl);
   }
   h2 {
     font-size: 1.0625rem;
     font-weight: 600;
     letter-spacing: -0.02em;
-  }
-  input:not([type]),
-  input[type='search'] {
-    flex: none;
-    height: 36px;
-    width: 100%;
-    border: 0;
-    border-radius: 99px;
-    background: var(--pearl);
-    color: var(--on-pearl);
-    padding: 0 14px;
-    font-size: var(--t-label);
-    box-shadow: inset 0 0 0 1px var(--line);
-    user-select: text;
-    -webkit-user-select: text;
   }
   ul {
     flex: 1;
@@ -282,12 +278,6 @@
   .pick:focus-within {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
-  }
-  .pick input,
-  .learn input {
-    accent-color: var(--graphite);
-    width: 16px;
-    height: 16px;
   }
   .pick span {
     display: grid;
@@ -357,7 +347,7 @@
     justify-content: flex-end;
     gap: 9px;
   }
-  .act input:not([type]) {
+  .act .field {
     flex: 1;
     min-width: 200px;
     width: auto;

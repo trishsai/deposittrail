@@ -24,6 +24,13 @@ dto! {
         pub page: Option<PageReq>,
     }
 
+    pub struct BillDuplicateReq {
+        pub business_id: i64,
+        pub bill_id: i64,
+        pub duplicate_of: i64,
+        pub note: Option<String>,
+    }
+
     pub struct BillSummary {
         pub r#ref: RecordRef,
         pub vendor: RecordRef,
@@ -37,6 +44,8 @@ dto! {
         pub category: Option<CategoryTag>,
         pub flags: Vec<BillFlag>,
         pub source_file_id: i64,
+        /// Set when the owner marked this bill as a copy. A copy counts in no total.
+        pub duplicate_of: Option<RecordRef>,
     }
 
     pub struct BillList {

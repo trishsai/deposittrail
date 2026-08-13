@@ -143,7 +143,10 @@ pub fn summarise(
         }
     }
     let mut obligations: Vec<&Item> = items.iter().filter(|i| i.amount < 0).collect();
-    let collision = obligations.len() >= 2 && lowest.is_some_and(|l| l < biz.buffer);
+    // A week that expects more in than it pays out is not a collision, whatever the low
+    // case says about the weeks before it.
+    let collision =
+        obligations.len() >= 2 && outflows > inflows && lowest.is_some_and(|l| l < biz.buffer);
     let reason = lowest.filter(|_| collision).map(|low| {
         obligations.sort_by_key(|i| (i.amount, i.date));
         let causes: Vec<String> = obligations
@@ -201,7 +204,7 @@ pub fn calendar(ctx: &Ctx, req: CashCalendarReq) -> ApiResult<CashCalendar> {
             let (mut items, balance) = if date < biz.as_of {
                 let items: Vec<Item> = past.iter().filter(|i| i.date == date).cloned().collect();
                 let balance = match through {
-                    Some(t) if date <= t => balances::balance_on(c, &biz, date)?,
+                    Some(t) if date <= t => balances::forecast_balance_on(c, &biz, date)?,
                     _ => None,
                 };
                 (items, balance)
@@ -269,7 +272,7 @@ pub fn week_get(ctx: &Ctx, req: WeekGetReq) -> ApiResult<WeekDetail> {
         let items = week_items(c, &biz, &p, start)?;
         let (summary, lowest) = summarise(&biz, &p, start, &items)?;
         let opening = if add_days(start, 6)? < biz.as_of {
-            balances::balance_on(c, &biz, add_days(start, -1)?)?
+            balances::forecast_balance_on(c, &biz, add_days(start, -1)?)?
         } else if start <= biz.as_of {
             p.opening
         } else {
