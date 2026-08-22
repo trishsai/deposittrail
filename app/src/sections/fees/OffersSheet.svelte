@@ -52,6 +52,8 @@
     form = { ...blank };
     error = '';
   };
+  const wrong = (text: string, places: number) => !!text.trim() && decimal(text, places) == null;
+  const tooMuch = $derived((decimal(form.percent, 4) ?? 0) > 1_000_000);
   async function save(e: Event) {
     e.preventDefault();
     if (!business) return;
@@ -61,6 +63,8 @@
       monthly = decimal(form.monthly || '0', 2),
       dispute = form.dispute.trim() ? decimal(form.dispute, 2) : null;
     if (!form.name.trim()) return (error = 'Give the quote a name.');
+    if (!form.percent.trim()) return (error = 'Enter the percent of each sale, or 0 if there is none.');
+    if (tooMuch) return (error = 'A percent of each sale cannot be more than 100.');
     if (rate == null || per == null || monthly == null || (form.dispute.trim() && dispute == null))
       return (error = 'Use plain numbers, such as 2.60 for percent and 0.10 for dollars.');
     busy = true;
@@ -155,14 +159,41 @@
   <section class="well add">
     <h2>{editing ? 'Edit this quote' : 'Add a quote'}</h2>
     <form id="offer" onsubmit={save}>
-      <label class="field">Name<input id="offer-name" bind:value={form.name} maxlength="60" /></label>
+      <label class="field">
+        Name<input id="offer-name" bind:value={form.name} maxlength="60" aria-invalid={!!error && !form.name.trim()} />
+      </label>
       <label class="field">Company, optional<input bind:value={form.provider} maxlength="60" /></label>
       <label class="field">
-        Percent of each sale<input bind:value={form.percent} inputmode="decimal" placeholder="2.60" />
+        Percent of each sale<input
+          bind:value={form.percent}
+          inputmode="decimal"
+          placeholder="2.60"
+          aria-invalid={wrong(form.percent, 4) || tooMuch || (!!error && !form.percent.trim())}
+        />
       </label>
-      <label class="field">Fee per sale<input bind:value={form.per} inputmode="decimal" placeholder="0.10" /></label>
-      <label class="field">Monthly fee<input bind:value={form.monthly} inputmode="decimal" placeholder="0.00" /></label>
-      <label class="field">Dispute fee, optional<input bind:value={form.dispute} inputmode="decimal" /></label>
+      <label class="field">
+        Fee per sale<input
+          bind:value={form.per}
+          inputmode="decimal"
+          placeholder="0.10"
+          aria-invalid={wrong(form.per, 2)}
+        />
+      </label>
+      <label class="field">
+        Monthly fee<input
+          bind:value={form.monthly}
+          inputmode="decimal"
+          placeholder="0.00"
+          aria-invalid={wrong(form.monthly, 2)}
+        />
+      </label>
+      <label class="field">
+        Dispute fee, optional<input
+          bind:value={form.dispute}
+          inputmode="decimal"
+          aria-invalid={wrong(form.dispute, 2)}
+        />
+      </label>
       <label class="field wide">Notes, optional<input bind:value={form.notes} maxlength="200" /></label>
     </form>
     {#if error}<p class="problem" role="alert">{error}</p>{/if}
@@ -200,7 +231,7 @@
   }
   .est {
     display: block;
-    font-size: 2rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.04em;
     margin-top: 6px;

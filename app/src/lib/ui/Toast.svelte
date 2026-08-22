@@ -41,6 +41,10 @@
     z-index: 90;
     pointer-events: none;
   }
+  /* A sheet's own buttons stay reachable under the message. */
+  :global(:root:has([role='dialog'] footer)) .dock {
+    bottom: 104px;
+  }
   .toast {
     grid-area: 1/1;
     pointer-events: auto;

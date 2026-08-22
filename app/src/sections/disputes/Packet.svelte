@@ -47,7 +47,7 @@
     {const d = $derived(Math.abs(i - focus))}
     <button
       bind:this={els[i]}
-      class={['sheet', i === focus && 'front', !s.present && 'void', i > focus && 'right']}
+      class={['sheet stand', i === focus && 'front', !s.present && 'void', i > focus && 'right']}
       tabindex={i === focus ? 0 : -1}
       aria-pressed={i === focus}
       aria-label="{s.label}: {s.present ? plural(s.items.length, 'document') : 'missing'}"
@@ -94,7 +94,7 @@
     pointer-events: auto;
     border-radius: 22px;
     box-shadow: var(--sh-card);
-    color: #1a1a1b;
+    color: var(--on-mat);
     transform: translate3d(var(--x), var(--y), 0);
     transition: transform var(--d-open) var(--drawer);
     isolation: isolate;
@@ -130,7 +130,7 @@
     right: 14px;
   }
   .front .hd {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
   }
   .front .state {
     top: auto;
@@ -166,9 +166,6 @@
     box-shadow: none;
     outline: 1.5px dashed var(--ink-3);
     outline-offset: -2px;
-  }
-  :global([data-theme='dark']) .sheet:not(.void) {
-    filter: brightness(0.86);
   }
   @media (hover: hover) {
     .sheet:not(.front):hover {

@@ -14,9 +14,11 @@
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Fall from '../../lib/ui/Fall.svelte';
   import FineBars from '../../lib/ui/FineBars.svelte';
   import Gauge from '../../lib/ui/Gauge.svelte';
   import Micro from '../../lib/ui/Micro.svelte';
+  import Figures, { type Figure } from '../../lib/ui/Figures.svelte';
   import Missing from '../../lib/ui/Missing.svelte';
   import Orb from '../../lib/ui/Orb.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
@@ -130,6 +132,48 @@
     return Array.from({ length: Math.min(6, n) }, (_, i) => n - 1 - i);
   };
 
+  const whole = (m: Parameters<typeof money>[0]) => money(m, { whole: true });
+  const figures = $derived.by((): Figure[] => {
+    if (!d) return [];
+    const way = d.coming_in,
+      lost = d.unexplained,
+      fee = d.effective_fee;
+    return [
+      way.state === 'ok'
+        ? {
+            label: 'On the way',
+            value: whole(way.data.amount),
+            spark: { values: spark(way.data.sparkline), on: recent(way.data.sparkline) },
+            onopen: (el) => openDrill(el, way.data.drill, 'On the way'),
+          }
+        : { label: 'On the way', missing: true },
+      lost.state === 'ok'
+        ? {
+            label: 'Unexplained',
+            value: whole(lost.data.amount),
+            spark: { values: spark(lost.data.sparkline), on: recent(lost.data.sparkline) },
+            onopen: (el) => openDrill(el, lost.data.drill, 'Unexplained'),
+          }
+        : { label: 'Unexplained', missing: true },
+      fee.state === 'ok'
+        ? {
+            label: 'Card fee rate',
+            value: percent(fee.data.rate_ppm),
+            note: fee.data.previous_rate_ppm == null ? undefined : `was ${percent(fee.data.previous_rate_ppm)}`,
+            title: fee.data.definition,
+            onopen: () => goto('fees'),
+          }
+        : { label: 'Card fee rate', missing: true },
+      overdue
+        ? {
+            label: 'Overdue to you',
+            value: whole(overdue.overdue_total),
+            onopen: (el) => openDrill(el, overdue.overdue_drill, 'Overdue to you'),
+          }
+        : { label: 'Overdue to you', missing: !!recv.data },
+    ];
+  });
+
   const tone = (p: PriorityItem) => (p.severity === 'urgent' ? 'gold' : p.severity === 'soon' ? 'mist' : 'graphite');
   const icons: Partial<Record<PriorityItem['kind'], string>> = {
     duplicate_bill: 'invoice',
@@ -197,7 +241,7 @@
     </div>
 
     <div class="ctlbox" bind:offsetHeight={ctlH}>
-      <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+      <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
         {#if route}
           <div class="ctl-h">
             <b>{title}</b>
@@ -229,50 +273,10 @@
       </div>
     {/if}
 
-    <div class="metrics" style:top="{stage.shelfY}px">
-      {#if d.coming_in.state === 'ok'}{const m = $derived(d.coming_in.data)}<button
-          class="metric"
-          onclick={(e) => openDrill(surface(e), m.drill, 'On the way')}
-        >
-          <span class="ml">On the way</span><b class="num">{money(m.amount, { whole: true })}</b><Micro
-            values={spark(m.sparkline)}
-            on={recent(m.sparkline)}
-          />
-        </button>{:else}<div class="metric"><span class="ml">On the way</span><Missing compact reason="" /></div>{/if}
-      {#if d.unexplained.state === 'ok'}{const m = $derived(d.unexplained.data)}<button
-          class="metric"
-          onclick={(e) => openDrill(surface(e), m.drill, 'Unexplained')}
-        >
-          <span class="ml">Unexplained</span><b class="num">{money(m.amount, { whole: true })}</b><Micro
-            values={spark(m.sparkline)}
-            on={recent(m.sparkline)}
-          />
-        </button>{:else}<div class="metric"><span class="ml">Unexplained</span><Missing compact reason="" /></div>{/if}
-      {#if d.effective_fee.state === 'ok'}{const m = $derived(d.effective_fee.data)}<button
-          class="metric"
-          title={m.definition}
-          onclick={() => goto('fees')}
-        >
-          <span class="ml">Card fee rate</span><b class="num">
-            {percent(m.rate_ppm)}
-          </b>{#if m.previous_rate_ppm != null}<small>
-              was {percent(m.previous_rate_ppm)}
-            </small>{/if}
-        </button>{:else}<div class="metric">
-          <span class="ml">Card fee rate</span><Missing compact reason="" />
-        </div>{/if}
-      {#if overdue}<button
-          class="metric"
-          onclick={(e) => openDrill(surface(e), overdue.overdue_drill, 'Overdue to you')}
-        >
-          <span class="ml">Overdue to you</span><b class="num">{money(overdue.overdue_total, { whole: true })}</b>
-        </button>{:else}<div class="metric">
-          <span class="ml">Overdue to you</span>{#if recv.data}<Missing compact reason="" />{/if}
-        </div>{/if}
-    </div>
+    <Figures top={stage.shelfY} items={figures} />
 
-    <div class="lower" style:left="{stage.nestW + 18}px" style:top="{stage.shelfY + (stage.h < 760 ? 100 : 112)}px">
-      <Panel class="score" r={38}>
+    <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 88}px">
+      <Panel class="score" r={32}>
         {#if d.explained_gauge.state === 'ok'}
           {const g = $derived(d.explained_gauge.data)}
           <div class="ph">
@@ -302,7 +306,7 @@
         {:else}<div class="ph"><h2>Deposits explained</h2></div>
           <Missing reason={d.explained_gauge.reason} needs={d.explained_gauge.needs} />{/if}
       </Panel>
-      <Panel class="mini" r={32}>
+      <Panel class="mini" r={28} lift>
         <h3>To review</h3>
         <div class="mb">
           <b class="big num">{open ?? ' '}</b><Orb
@@ -311,7 +315,7 @@
           />
         </div>
       </Panel>
-      <Panel class="mini" r={32}>
+      <Panel class="mini" r={28} lift>
         {#if d.collision_week}{const w = $derived(d.collision_week)}
           <h3>Tight week</h3>
           <p>{span(w.week_start, w.week_end)}</p>
@@ -331,10 +335,14 @@
       style:height="{stage.nestH - 14}px"
       onkeydown={(e) => e.key === 'Escape' && (picked = null)}
     >
-      <Panel class="spend" shape="knob-tr" r={38} bite={72} ring={9} fill="var(--well)" edge="none">
+      <Panel class="spend" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
         <h2>{cat ? cat.category.name : 'Spending'}</h2>
         {#if lead}
-          <p><b>{lead.category.name}</b> is {Math.round(lead.share_ppm / 1e4)}% of<br />money out <b>this month</b></p>
+          <p>
+            {#if cat}<b>{Math.round(lead.share_ppm / 1e4)}%</b> of money out{:else}<b>{lead.category.name}</b> is {Math.round(
+                lead.share_ppm / 1e4,
+              )}% of money out{/if} <b>this month</b>
+          </p>
           <div class="chips" role="group" aria-label="Focus a spending category">
             {#each spend.slice(0, 8) as s (s.category.ref.id)}<button
                 class={{ on: s === cat }}
@@ -361,7 +369,7 @@
       </Panel>
       <div class="kn">
         <Orb
-          size={62}
+          size={50}
           tone="dark"
           label={cat ? `Open ${cat.category.name} records` : 'Open spending'}
           onclick={(e: MouseEvent) => (cat ? openDrill(surface(e), cat.drill, cat.category.name) : goto('out'))}
@@ -372,8 +380,8 @@
 
   <div class="aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
     <div class="cbox">
-      <Panel class="chart" shape="knob-tl" r={42} bite={76} ring={7} fill="var(--well)" edge="none">
-        <div class={['tint', cat && 'lit']}></div>
+      <Panel class="chart" shape="knob-tl" r={36} ring={7} fill="var(--well)" edge="none">
+        <Fall class="tint" />
         <div class="ch">
           <h2>{cat ? cat.category.name : 'Money in'}</h2>
           <Segmented
@@ -400,14 +408,14 @@
           {:else}<Missing reason={d.cash_movement.reason} needs={d.cash_movement.needs} />{/if}
         </div>
       </Panel>
-      <div class="ck"><Orb size={66} tone="dark" label="Open money in" onclick={() => goto('in')} /></div>
+      <div class="kn tl"><Orb size={50} tone="dark" label="Open money in" onclick={() => goto('in')} /></div>
     </div>
-    <Panel class="split" r={42} ring={7} fill="var(--well-2)" edge="none">
+    <Panel class="split" r={36} ring={7} fill="var(--well-2)" edge="none">
       <div class="sp">
         {#if d.cash_available.state === 'ok'}{const c = $derived(d.cash_available.data)}
           <div><span>Available cash</span><b class="num">{money(c.amount, { whole: true })}</b></div>
           <Orb
-            size={36}
+            size={32}
             label="Open account balances"
             onclick={(e: MouseEvent) => openDrill(surface(e, '.panel'), c.drill, 'Available cash')}
           />
@@ -416,7 +424,7 @@
         {#if d.due_soon.state === 'ok'}{const u = $derived(d.due_soon.data)}
           <div><span>Due in {u.window_days} days</span><b class="num">{money(u.amount, { whole: true })}</b></div>
           <Orb
-            size={36}
+            size={32}
             label="Open what is due"
             onclick={(e: MouseEvent) => openDrill(surface(e, '.panel'), u.drill, 'Due soon')}
           />
@@ -428,7 +436,7 @@
     <div class="next">
       <div class="nh">
         <h2>Review next</h2>
-        <button onclick={() => goto('in', { queue: true })}>
+        <button class="seeall" onclick={() => goto('in', { queue: true })}>
           {open === undefined ? 'See all' : `See all ${count(open)}`}
         </button>
       </div>
@@ -456,9 +464,9 @@
 <style>
   .top {
     position: absolute;
-    left: 22px;
-    right: 22px;
-    top: 14px;
+    left: var(--st-edge);
+    right: var(--st-edge);
+    top: var(--st-top);
     display: flex;
     justify-content: space-between;
   }
@@ -467,8 +475,8 @@
   }
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(500px, calc(100% - 340px));
   }
   h1 {
@@ -481,13 +489,13 @@
   .say p {
     margin-top: 14px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
   }
   .ctlbox {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 264px;
   }
   .ctlbox :global(.ctl) {
@@ -546,68 +554,23 @@
     color: var(--ink);
   }
   .flank span {
-    font-size: 0.875rem;
-    color: var(--ink-2);
-  }
-  .flank.l {
-    left: 22px;
-  }
-  .flank.r {
-    right: 22px;
-    text-align: right;
-  }
-  .metrics {
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    height: 118px;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    align-items: center;
-  }
-  .metric {
-    position: relative;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    align-items: end;
-    gap: 2px 8px;
-    padding: 8px 14px 8px 20px;
-    height: 76px;
-    align-content: center;
-    border-radius: 20px;
-  }
-  .metric + .metric::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 6px;
-    bottom: 6px;
-    width: 1.5px;
-    background: var(--rule);
-  }
-  .ml {
-    grid-column: 1/3;
     font-size: var(--t-body);
     color: var(--ink-2);
   }
-  .metric b {
-    align-self: last baseline;
-    font-size: var(--t-figure);
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1.2;
+  .flank.l {
+    left: var(--st-edge);
   }
-  .lower {
-    position: absolute;
-    right: 20px;
-    bottom: 18px;
+  .flank.r {
+    right: var(--st-edge);
+    text-align: right;
+  }
+  .bay {
     display: grid;
     grid-template-columns: 1.62fr 1fr;
     grid-template-rows: 1fr 1fr;
     gap: 12px;
   }
-  .lower :global(.score) {
+  .bay :global(.score) {
     grid-row: 1/3;
     padding: 20px 22px 16px;
     display: flex;
@@ -620,13 +583,13 @@
     align-items: flex-start;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.25;
   }
   .ph p,
-  .lower :global(.mini p) {
+  .bay :global(.mini p) {
     color: var(--ink-3);
     font-size: var(--t-label);
   }
@@ -664,13 +627,13 @@
     text-wrap: balance;
     line-height: 1.35;
   }
-  .lower :global(.mini) {
+  .bay :global(.mini) {
     padding: 17px 18px;
     display: flex;
     flex-direction: column;
   }
   h3 {
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.015em;
   }
@@ -681,7 +644,7 @@
     align-items: flex-end;
   }
   .big {
-    font-size: 2rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 0.95;
@@ -690,19 +653,19 @@
     margin-top: auto;
     align-self: flex-end;
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.spend) {
     height: 100%;
     padding: 20px 20px;
   }
+  /* Both lines keep clear of the round button in the corner. */
   .nest h2 {
-    font-size: 1.3125rem;
+    font-size: var(--t-title);
+    padding-right: 48px;
+    text-wrap: balance;
   }
   .nest p {
+    max-width: 142px;
+    text-wrap: pretty;
     font-size: var(--t-label);
     color: var(--ink-3);
     line-height: 1.32;
@@ -711,11 +674,6 @@
   .nest p b {
     color: var(--ink);
     font-weight: 560;
-  }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
   }
   .chips {
     position: absolute;
@@ -777,11 +735,11 @@
     width: 80px;
     height: 100px;
     border-radius: 12px;
-    color: #1b1b1c;
+    color: var(--on-mat);
     padding: 8px 9px;
     font: 380 0.6875rem/1.15 var(--serif);
     box-shadow:
-      0 8px 18px -8px rgba(30, 30, 44, 0.4),
+      0 8px 18px -8px var(--cast),
       inset 0 0 0 1px rgba(255, 255, 255, 0.5);
     background:
       radial-gradient(circle at 130% 124%, transparent 50%, rgba(255, 255, 255, 0.55) 56%, transparent 63%),
@@ -790,15 +748,16 @@
   .sw b {
     position: absolute;
     left: 9px;
-    bottom: 8px;
+    bottom: 11px;
     font: 600 0.8125rem/1 var(--sans);
     letter-spacing: -0.03em;
   }
   .sw span {
-    display: block;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .sw.a {
     right: 18px;
@@ -833,11 +792,6 @@
     min-height: 0;
     margin-top: 20px;
   }
-  .ck {
-    position: absolute;
-    left: 0;
-    top: 0;
-  }
   .aside :global(.split) {
     padding: 17px 24px 18px;
   }
@@ -853,7 +807,7 @@
     color: var(--ink-2);
   }
   .sp b {
-    font-size: 1.5rem;
+    font-size: var(--t-figure);
     font-weight: 600;
     letter-spacing: -0.034em;
     line-height: 1.15;
@@ -888,12 +842,8 @@
     align-items: baseline;
     padding: 0 24px 10px;
   }
-  .nh button {
-    color: var(--ink-3);
-    font-size: var(--t-label);
-  }
   .nh h2 {
-    font-size: 1.1875rem;
+    font-size: var(--t-title);
   }
   .rows {
     container-type: inline-size;
@@ -904,21 +854,11 @@
   .aside {
     grid-template-rows: minmax(0, 1.12fr) auto auto;
   }
-  .tint {
-    position: absolute;
+  .cbox :global(.tint) {
     inset: 0;
-    border-radius: 42px;
-    opacity: 0;
-    transition: opacity var(--d-camera) ease;
-    background: radial-gradient(
-      80% 80% at 92% 100%,
-      color-mix(in oklab, var(--cat) 17%, transparent),
-      transparent 100%
-    );
+    border-radius: 36px;
+    background: radial-gradient(80% 80% at 92% 100%, var(--wash), var(--wash-2) 48%, transparent 100%);
     z-index: -1;
-  }
-  .tint.lit {
-    opacity: 1;
   }
   /* A short window shrinks the two swatch cards before they can reach the sentence above them. */
   @media (max-height: 860px) {
@@ -929,11 +869,8 @@
     .gw {
       width: min(100%, max(188px, calc((100cqh - 130px) * 1.6)));
     }
-    .lower :global(.score) {
+    .bay :global(.score) {
       padding: 15px 18px 12px;
-    }
-    .metrics {
-      height: 100px;
     }
     .nest :global(.spend) {
       padding: 16px 18px;
@@ -956,9 +893,6 @@
     }
   }
   @container room (max-width:860px) {
-    .metric :global(svg) {
-      display: none;
-    }
     .ctlbox {
       width: 226px;
     }
@@ -966,23 +900,13 @@
       width: calc(100% - 300px);
     }
   }
-  .metric small {
-    justify-self: end;
-    align-self: last baseline;
-    white-space: nowrap;
-    color: var(--ink-3);
-    font-size: var(--t-micro);
-  }
-  .metric :global(svg) {
-    justify-self: end;
-  }
   .clear {
     color: var(--ink-2);
     padding: 22px 24px;
   }
   .fail {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     top: 210px;
     color: var(--ink-2);
     max-width: 46ch;

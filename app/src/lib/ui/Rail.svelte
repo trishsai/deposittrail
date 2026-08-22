@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { sections as all } from '../stage/sections';
+  import ThemeToggle from './ThemeToggle.svelte';
   let {
     active,
     business = 'Your business',
@@ -45,14 +46,14 @@
 {#snippet item(it: It, small = false)}<button
     bind:this={els[it.id]}
     data-id={it.id}
-    class={['n', small && 'small', active === it.id && 'on']}
+    class={['n key', small && 'small', active === it.id && 'on']}
     aria-label={it.label}
     aria-current={active === it.id ? 'page' : undefined}
     onpointerenter={() => onwarm?.(it.id)}
     onfocus={() => onwarm?.(it.id)}
     onclick={() => onselect(it.id)}
   >
-    <Icon name={it.icon} size={small ? 19 : 21} /><span class="tip">{it.label}</span>
+    <Icon name={it.icon} size={small ? 17 : 19} /><span class="rail-tip">{it.label}</span>
   </button>{/snippet}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <nav class="rail" bind:this={host} aria-label="Sections" onkeydown={key}>
@@ -70,6 +71,7 @@
     <div class="who" title={business}><Mark size={20} /><b>{business}</b></div>
   </div>
   <div class="foot">
+    <ThemeToggle />
     {#each foot as it}{@render item(it, true)}{/each}
   </div>
 </nav>
@@ -92,11 +94,11 @@
   .cap {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    padding: 8px;
+    gap: 6px;
+    padding: 7px;
     border-radius: 99px;
     background: var(--track);
-    box-shadow: 0 0 0 8px var(--ring);
+    box-shadow: 0 0 0 7px var(--ring);
   }
   .two {
     margin-top: 14px;
@@ -110,9 +112,6 @@
     place-items: center;
     background: var(--pearl);
     color: var(--on-pearl);
-    transition:
-      transform var(--d-press) ease-out,
-      color var(--d-quick) ease;
   }
   .n:active {
     transform: scale(0.94);
@@ -158,7 +157,7 @@
     margin-inline: -7px;
   }
   .who b {
-    font-size: 10.5px;
+    font-size: 11px;
     line-height: 1.2;
     font-weight: 620;
     letter-spacing: -0.01em;
@@ -180,35 +179,10 @@
     background: var(--ring);
     margin-bottom: 8px;
   }
-  .tip {
-    position: absolute;
-    left: calc(100% + 14px);
-    top: 50%;
-    transform: translate(-4px, -50%);
-    background: var(--graphite);
-    color: var(--on-graphite);
-    font-size: var(--t-micro);
-    font-weight: 540;
-    line-height: 26px;
-    padding: 0 11px;
-    border-radius: 99px;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition:
-      opacity 120ms ease,
-      transform 120ms ease;
-    z-index: 50;
-  }
-  .n:hover .tip,
-  .n:focus-visible .tip {
-    opacity: 1;
-    transform: translate(0, -50%);
-  }
   @media (max-height: 810px) {
     .rail {
-      --orb: 46px;
-      --orb-s: 36px;
+      --orb: 42px;
+      --orb-s: 34px;
     }
     .cap {
       gap: 5px;
@@ -220,8 +194,8 @@
       display: none;
     }
     .rail {
-      --orb: 44px;
-      --orb-s: 34px;
+      --orb: 40px;
+      --orb-s: 32px;
     }
     .who {
       padding: 6px 0 8px;

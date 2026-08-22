@@ -77,7 +77,7 @@
   {#each items as it, i (it.id)}<button
       bind:this={els[i]}
       class={[
-        'card',
+        'card stand',
         i === focus && 'front',
         it.missing && 'void',
         i > focus && !it.missing && !items[i - 1]?.missing && 'right',
@@ -119,7 +119,7 @@
     transform: translate3d(var(--x), var(--y), 0) scale(var(--sc));
     transform-origin: 50% 100%;
     transition: transform var(--d-open) var(--drawer);
-    color: #1a1a1b;
+    color: var(--on-mat);
   }
   .mat {
     position: absolute;
@@ -167,7 +167,7 @@
   }
   .bd b {
     display: block;
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.026em;
     line-height: 1.3;

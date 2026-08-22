@@ -18,6 +18,7 @@
   import Steps from './Steps.svelte';
   import Timeline from './Timeline.svelte';
   import { cadence, marks } from './words';
+  import { edges } from '../../lib/design/edges';
 
   const asOf = $derived(app.business?.as_of_date ?? new Date().toISOString().slice(0, 10));
   const plus = (iso: string, n: number) => {
@@ -154,7 +155,7 @@
       </p>
     </div>
 
-    <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+    <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
       {#if at}
         <div class="ctl-h">
           <b>{at.name}</b><span class="num">{sel.at + 1} of {entries.length}</span>
@@ -179,10 +180,11 @@
       <Segmented size="s" label="Show" options={filters} bind:value={filter} />
     </div>
 
-    <div class="lower" style:left="{stage.nestW + 14}px" style:top="{stage.shelfY + 66}px">
-      <Panel class="list" r={36}>
+    <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 56}px">
+      <Panel class="list" r={32}>
         <div
           class="scroll"
+          {@attach edges}
           bind:this={box}
           bind:clientHeight={view}
           onscroll={() => (top = box?.scrollTop ?? 0)}
@@ -203,7 +205,7 @@
                     <b>{r.name}</b>
                     <Marks series={r} onpick={() => (reviewing = null)} />
                   </div>
-                  <button class="rev press" onclick={(e) => done(e.currentTarget.parentElement!)}>Close</button>
+                  <button class="rev key" onclick={(e) => done(e.currentTarget.parentElement!)}>Close</button>
                 {:else}
                   <button class="who" onclick={(e) => openSeries(e.currentTarget.parentElement, r.ref, r.name)}>
                     <b>{r.name}</b>
@@ -228,7 +230,7 @@
                     </small>
                   </button>
                   <button
-                    class="rev press"
+                    class="rev key"
                     aria-label="Review {r.name}{r.classification === 'unreviewed'
                       ? ''
                       : `, marked ${marks.find((m) => m.id === r.classification)?.label.toLowerCase()}`}"
@@ -263,7 +265,7 @@
     </div>
 
     <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-      <Panel class="month" shape="knob-tr" r={38} bite={66} ring={9} fill="var(--well)" edge="none">
+      <Panel class="month" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
         <h2>Every<br />month</h2>
         <button
           class="total num"
@@ -275,7 +277,7 @@
       </Panel>
       <div class="kn">
         <Orb
-          size={54}
+          size={50}
           tone="dark"
           label="Open the monthly total"
           onclick={(e: MouseEvent) => openDrill(surface(e, '.nest'), list.data!.monthly_drill, 'Repeating charges')}
@@ -296,13 +298,13 @@
   {/if}
 </div>
 
-<div class="aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
+<div class="aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
   {#if list.data && rows.length}
-    <Panel class="ups" r={40} ring={7} fill="var(--well)" edge="none">
+    <Panel class="ups" r={36} ring={7} fill="var(--well)" edge="none">
       <h2>Went up</h2>
-      <div class="rows">
+      <div class="rows" {@attach edges}>
         {#each [...still, ...up.filter((u) => !still.includes(u))] as r (r.ref.id)}
-          <button class="u" onclick={(e) => openSeries(e.currentTarget, r.ref, r.name)}>
+          <button class="u hov" onclick={(e) => openSeries(e.currentTarget, r.ref, r.name)}>
             <b>{r.name}</b>
             <b class="num">{money(r.last)}</b>
             <small class="num">
@@ -318,33 +320,33 @@
       </div>
     </Panel>
 
-    {#if month.length}<Panel class="month30" r={40} ring={7} fill="var(--well)" edge="none">
+    {#if month.length}<Panel class="month30" r={36} ring={7} fill="var(--well)" edge="none">
         <h2>Next 30 days</h2>
-        <div class="dates">
+        <div class="dates" {@attach edges}>
           {#each month as e (e.series.id + e.date + e.basis)}
-            <button class="d" onclick={(ev) => openSeries(ev.currentTarget, e.series, e.name)}>
+            <button class="d hov" onclick={(ev) => openSeries(ev.currentTarget, e.series, e.name)}>
               <small class="num">{day(e.date, asOf)}</small><span>{e.name}</span><b class="num">{money(e.amount)}</b>
             </button>
           {/each}
         </div>
       </Panel>{/if}
 
-    <Panel class="trials" r={40} ring={7} fill="var(--well-2)" edge="none">
+    <Panel class="trials" r={36} ring={7} fill="var(--well-2)" edge="none">
       <h2>Trials that became paid</h2>
       {#each trials.slice(0, 3) as r (r.ref.id)}
-        <button class="t" onclick={(e) => openSeries(e.currentTarget, r.ref, r.name)}>
+        <button class="t hov" onclick={(e) => openSeries(e.currentTarget, r.ref, r.name)}>
           <span>{r.name}</span><b class="num">{money(r.last)}</b>
         </button>
       {:else}<p class="quiet">None found.</p>{/each}
     </Panel>
 
-    <Panel class="renew" r={40} ring={7} fill="var(--well-2)" edge="none">
+    <Panel class="renew" r={36} ring={7} fill="var(--well-2)" edge="none">
       <div class="rh">
         <h2>Contract renewals</h2>
         <Button size="s" onclick={addDate}>Add date</Button>
       </div>
       {#each contracts.slice(0, 3) as e (e.series.id + e.date)}
-        <button class="t" onclick={(ev) => openSeries(ev.currentTarget, e.series, e.name)}>
+        <button class="t hov" onclick={(ev) => openSeries(ev.currentTarget, e.series, e.name)}>
           <span>{e.name}<small>Renews {day(e.date, asOf)}</small></span><b class="num">{money(e.amount)}</b>
         </button>
       {:else}<p class="quiet">Add the date from a contract and it appears here and on the timeline.</p>{/each}
@@ -355,8 +357,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(100% - 330px, 440px);
   }
   h1 {
@@ -370,13 +372,13 @@
   .say p {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 250px;
     padding: 17px 18px 16px;
   }
@@ -410,16 +412,11 @@
   }
   .band {
     position: absolute;
-    left: 22px;
-    right: 22px;
+    left: var(--st-edge);
+    right: var(--st-edge);
     display: flex;
   }
-  .lower {
-    position: absolute;
-    right: 18px;
-    bottom: 18px;
-  }
-  .lower :global(.list) {
+  .bay :global(.list) {
     height: 100%;
     padding: 8px 8px;
     container-type: inline-size;
@@ -501,11 +498,6 @@
     justify-items: start;
     gap: 12px;
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.month) {
     height: 100%;
     padding: 18px 20px;
@@ -513,7 +505,7 @@
     flex-direction: column;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.22;
@@ -521,7 +513,7 @@
   .total {
     margin-top: auto;
     align-self: flex-start;
-    font-size: 1.875rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 1.15;
@@ -530,11 +522,6 @@
     color: var(--ink-3);
     font-size: var(--t-micro);
     line-height: 1.35;
-  }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
   }
   .aside {
     grid-auto-rows: max-content;
@@ -644,7 +631,7 @@
   }
   .gone {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     top: 210px;
     max-width: 44ch;
   }
@@ -667,6 +654,8 @@
   }
   @container room (max-width:1090px) {
     .aside {
+      align-items: start;
+      overflow: visible;
       grid-template: 'a b' auto 'a c' auto 'd d' auto / 1fr 1fr;
       padding: 0 10px 14px;
     }

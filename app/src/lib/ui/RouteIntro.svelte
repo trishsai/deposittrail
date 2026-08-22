@@ -80,7 +80,7 @@
     border-radius: 26px;
     box-shadow: var(--sh-card);
     transform: translate3d(var(--x), var(--y), 0);
-    color: #1a1a1b;
+    color: var(--on-mat);
   }
   .mat {
     position: absolute;
@@ -105,7 +105,7 @@
   }
   .face small {
     font-size: var(--t-micro);
-    color: rgba(26, 26, 27, 0.66);
+    color: color-mix(in srgb, var(--on-mat) 72%, transparent);
     line-height: 1.3;
   }
   .ic {

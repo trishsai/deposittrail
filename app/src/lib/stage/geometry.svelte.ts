@@ -27,7 +27,7 @@ export const stage = $state({
   shelfY: 0,
   nestW: 0,
   nestH: 0,
-  notch: { cx: 0, half: 88, depth: 66, run: 104 },
+  notch: { cx: 0, half: 80, depth: 54, run: 92 },
   section: 'home',
   receded: false,
   /** The sample tour sits beside search, so the notch widens to hold both. */
@@ -39,15 +39,15 @@ const target = () => {
   const s = specs[stage.section] ?? HOME;
   return {
     shelfY: Math.round(stage.h * s.shelf),
-    nestW: Math.round(Math.min(286, Math.max(212, stage.w * s.nestW))),
-    nestH: Math.round(Math.min(260, Math.max(188, stage.h * s.nestH))),
+    nestW: Math.round(Math.min(268, Math.max(204, stage.w * s.nestW))),
+    nestH: Math.round(Math.min(236, Math.max(176, stage.h * s.nestH))),
   };
 };
 export function layout(animate = false) {
   if (!stage.w) return;
   const to = target(),
     from = { shelfY: stage.shelfY, nestW: stage.nestW, nestH: stage.nestH };
-  stage.notch = { cx: Math.round(stage.w * 0.5), half: 88, depth: 66, run: Math.min(104, stage.w * 0.11) };
+  stage.notch = { cx: Math.round(stage.w * 0.5), half: 80, depth: 54, run: Math.min(92, stage.w * 0.1) };
   cancelAnimationFrame(raf);
   if (!animate || reduced() || !from.nestW) {
     Object.assign(stage, to);

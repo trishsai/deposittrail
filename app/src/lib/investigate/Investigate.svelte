@@ -273,7 +273,7 @@
         {/each}
       </ol>
     </details>
-    {#if current.status !== 'running'}<Button size="s" tone="quiet" onclick={again}>Ask something else</Button>{/if}
+    {#if current.status !== 'running'}<Button size="s" onclick={again}>Ask something else</Button>{/if}
   {/if}
 </div>
 
@@ -286,7 +286,7 @@
     overflow-wrap: anywhere;
   }
   h2 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
   }

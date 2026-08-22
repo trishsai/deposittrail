@@ -3,13 +3,14 @@
   import { call } from '../../lib/api/client';
   import type { BillSummary, CanPay } from '../../lib/api/types';
   import { openLayer } from '../../lib/stage/layers.svelte';
-  import { addDays, day, money, parseAmount } from '../../lib/format';
+  import { addDays, amountFault, dateFault, day, money, parseAmount } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
   import Pill from '../../lib/ui/Pill.svelte';
+  import Why from '../../lib/ui/Why.svelte';
   import CanPaySheet from './CanPaySheet.svelte';
   import { answers } from './answer';
 
@@ -30,6 +31,9 @@
   const chosen = $derived(unpaid.find((b) => b.ref.id === bill));
   const minor = $derived(parseAmount(text, currency));
   const when = $derived(date || addDays(asOf, 7));
+  const badAmount = $derived(!chosen && amountFault(text, currency)),
+    // The estimate runs for thirteen weeks.
+    badDate = $derived(dateFault(when, asOf, addDays(asOf, 91)));
   // An answer only stands for the question that was asked.
   $effect(() => {
     void [bill, text, date, app.version];
@@ -45,6 +49,7 @@
   }
   async function ask(e: SubmitEvent) {
     e.preventDefault();
+    if (badAmount || badDate) return;
     busy = true;
     try {
       answer = await call('cash_ask_can_pay', {
@@ -60,9 +65,9 @@
   }
 </script>
 
-<Panel class="canpay" r={42} fill="var(--well-2)" edge="none">
+<Panel class="canpay" r={36} fill="var(--well-2)" edge="none">
   <h2>Can we pay this?</h2>
-  <form onsubmit={ask}>
+  <form onsubmit={ask} novalidate>
     <select class="field" aria-label="Unpaid bill" value={bill} onchange={(e) => choose(+e.currentTarget.value)}>
       <option value={0}>Another amount</option>
       {#each unpaid as b (b.ref.id)}<option value={b.ref.id}>{b.vendor_name}, {money(b.amount)}</option>{/each}
@@ -73,6 +78,7 @@
           inputmode="decimal"
           aria-label="Amount to pay"
           placeholder="Amount"
+          aria-invalid={!!badAmount}
           bind:value={text}
         />{/if}
       <input
@@ -80,11 +86,14 @@
         type="date"
         aria-label="Pay on"
         min={asOf}
+        max={addDays(asOf, 91)}
+        aria-invalid={!!badDate}
         value={when}
         onchange={(e) => (date = e.currentTarget.value)}
       />
-      <Button size="s" tone="dark" type="submit" {busy} disabled={!chosen && !minor}>Check</Button>
+      <Button size="s" tone="dark" type="submit" {busy} disabled={!!badDate || (!chosen && !minor)}>Check</Button>
     </div>
+    <Why text={badAmount || badDate} />
   </form>
   {#if answer}
     {const a = $derived(answers[answer.answer])}
@@ -106,7 +115,7 @@
     padding: 18px;
   }
   h2 {
-    font-size: 1.1875rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     margin-bottom: 10px;

@@ -187,7 +187,7 @@
       <div class="rows">
         <VirtualRows items={shown.days} rowH={34} label="Balance by day" key={(d) => d.date}>
           {#snippet row(d)}
-            <button class="tr num" onclick={(e) => onopen(d.date, e.currentTarget)}>
+            <button class="tr num hov" onclick={(e) => onopen(d.date, e.currentTarget)}>
               <span>{day(d.date)}</span><span>{d.inflows.minor ? money(d.inflows) : ''}</span><span>
                 {d.outflows.minor ? money(d.outflows) : ''}
               </span><span>{money(d.expected)}</span><span class={{ neg: d.low.minor < 0 }}>{money(d.low)}</span>
@@ -216,7 +216,7 @@
     min-width: 0;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.25;
@@ -260,7 +260,7 @@
     touch-action: none;
   }
   text {
-    font-size: 11.5px;
+    font-size: var(--t-micro);
     fill: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
@@ -279,7 +279,7 @@
     stroke-dasharray: 4 4;
   }
   .band {
-    fill: var(--graphite);
+    fill: var(--bar-on);
     opacity: 0.09;
     stroke: none;
   }
@@ -351,9 +351,5 @@
     align-items: center;
     border-radius: 12px;
     box-shadow: inset 0 -1px 0 var(--line);
-  }
-  .tr:hover {
-    background: var(--pearl);
-    color: var(--on-pearl);
   }
 </style>

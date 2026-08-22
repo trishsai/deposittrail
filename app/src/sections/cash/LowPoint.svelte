@@ -29,7 +29,7 @@
   );
 </script>
 
-<Panel class="lowp" r={40} ring={7} fill="var(--well)" edge="none">
+<Panel class="lowp" r={36} ring={7} fill="var(--well)" edge="none">
   <div class="body">
     <h2>Lowest point</h2>
     <p>
@@ -62,7 +62,7 @@
     justify-items: start;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
   }

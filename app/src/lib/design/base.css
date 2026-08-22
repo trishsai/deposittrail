@@ -5,14 +5,10 @@
 }
 html {
   height: 100%;
-  background: #c6c6ca;
+  background: var(--page);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-}
-:root[data-theme='dark'],
-:root[data-theme='dark'] html {
-  background: #141416;
 }
 body {
   margin: 0;
@@ -117,10 +113,31 @@ ol {
   position: relative;
   z-index: 3;
 }
+/* The tile that fills the low right of the stage. Its corner shares a centre with the stage's. */
+.bay {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+}
+/* The tile tucked under the S curve, and the round control that sits in a tile's bite. */
+.nest {
+  position: absolute;
+  left: 4px;
+  bottom: 3px;
+}
+.kn {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.kn.tl {
+  right: auto;
+  left: 0;
+}
 .statement {
   position: absolute;
-  left: 32px;
-  top: 82px;
+  left: var(--st-x);
+  top: var(--st-say);
   width: min(62%, 480px);
   font-size: var(--t-display);
   font-weight: 600;
@@ -128,4 +145,48 @@ ol {
   word-spacing: 0.05em;
   line-height: 1.01;
   text-wrap: balance;
+}
+
+/* Names beside the rail's round buttons. */
+.rail-tip {
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 50%;
+  transform: translate(-4px, -50%);
+  background: var(--graphite);
+  color: var(--on-graphite);
+  font-size: var(--t-micro);
+  font-weight: 540;
+  line-height: 26px;
+  padding: 0 11px;
+  border-radius: 99px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+  z-index: 50;
+}
+.rail button:hover .rail-tip,
+.rail button:focus-visible .rail-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* A scrolling box fades only at the end that has more. `edges.ts` keeps the attribute. */
+[data-edges] {
+  --fade: 22px;
+}
+[data-edges='down'] {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent);
+}
+[data-edges='up'] {
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade));
+  mask-image: linear-gradient(transparent, #000 var(--fade));
+}
+[data-edges='both'] {
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
 }

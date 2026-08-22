@@ -67,7 +67,7 @@
   {#each stages as s, i (s.stage)}
     <button
       bind:this={els[i]}
-      class={['card', i === focus && 'front', i > focus && 'right', !s.amount && 'void']}
+      class={['card stand', i === focus && 'front', i > focus && 'right', !s.amount && 'void']}
       tabindex={i === focus ? 0 : -1}
       style:z-index={10 - Math.abs(i - focus)}
       style:--x="{xs[i]}px"
@@ -106,7 +106,7 @@
     transform: translate3d(var(--x), var(--y), 0) scale(var(--sc));
     transform-origin: 50% 100%;
     transition: transform var(--d-open) var(--drawer);
-    color: #1a1a1b;
+    color: var(--on-mat);
   }
   .mat {
     position: absolute;
@@ -143,7 +143,7 @@
   }
   .hd em {
     font-style: normal;
-    color: rgba(26, 26, 27, 0.62);
+    color: color-mix(in srgb, var(--on-mat) 80%, transparent);
     white-space: nowrap;
   }
   .ic {
@@ -168,7 +168,7 @@
   .bd b {
     display: block;
     font-weight: 600;
-    font-size: 1.375rem;
+    font-size: var(--t-title);
     letter-spacing: -0.028em;
     word-spacing: 0.04em;
     line-height: 1.2;
@@ -176,7 +176,7 @@
   .bd small {
     display: block;
     font-size: var(--t-micro);
-    color: rgba(26, 26, 27, 0.66);
+    color: color-mix(in srgb, var(--on-mat) 80%, transparent);
     margin-top: 2px;
   }
   .right .face {
@@ -196,15 +196,16 @@
   }
   .void .mat {
     background: color-mix(in srgb, var(--satin-base) 45%, #f6f6f8);
-    outline: 1.5px dashed rgba(60, 60, 74, 0.42);
+    outline: 1.5px dashed color-mix(in srgb, var(--on-mat) 40%, transparent);
     outline-offset: -2px;
   }
   :global([data-theme='dark']) .void {
     color: var(--ink);
   }
   :global([data-theme='dark']) .void .mat {
-    background: color-mix(in srgb, var(--satin-base) 85%, #000);
-    outline-color: rgba(255, 255, 255, 0.35);
+    background: linear-gradient(170deg, #14233b, #0c1628);
+    box-shadow: none;
+    outline-color: rgba(150, 214, 243, 0.42);
   }
   :global([data-theme='dark']) .void em,
   :global([data-theme='dark']) .void small {

@@ -2,10 +2,11 @@
   // A note and a snooze date for one review item. Both are saved by the engine and can be undone.
   import { call } from '../../lib/api/client';
   import type { ExceptionSummary } from '../../lib/api/types';
-  import { day } from '../../lib/format';
+  import { dateFault, day } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import { caseDecision } from './decisions';
+  import Why from '../../lib/ui/Why.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
   // `draft` is also the note kept with a decision, so there is one note field per item.
   let {
@@ -55,19 +56,26 @@
     }}
   >
     <label for="{uid}-n">Your note</label>
-    <textarea class="field" id="{uid}-n" rows="3" bind:value={note} placeholder="What you checked or who you asked"
-    ></textarea>
+    <textarea
+      class="field"
+      id="{uid}-n"
+      rows="3"
+      maxlength="1000"
+      bind:value={note}
+      placeholder="What you checked or who you asked"></textarea>
     <Button size="s" type="submit" disabled={note === (item.note ?? '') || busy}>Save note</Button>
   </form>
   {#if item.status === 'open'}
     <form
+      novalidate
       onsubmit={(e) => {
         e.preventDefault();
         void snooze();
       }}
     >
       <label for="{uid}-s">Snooze until</label>
-      <DateField id="{uid}-s" min={tomorrow} bind:value={until} />
+      <DateField id="{uid}-s" min={tomorrow} aria-invalid={!!dateFault(until, tomorrow)} bind:value={until} />
+      <Why text={dateFault(until, tomorrow)} />
       <Button size="s" type="submit" disabled={!until || until < tomorrow || busy}>Snooze</Button>
     </form>
   {/if}

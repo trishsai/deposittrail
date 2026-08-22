@@ -9,6 +9,7 @@
   import State from '../ui/State.svelte';
   import Sources from './Sources.svelte';
   import { openRef } from './open';
+  import { edges } from '../design/edges';
   let { drill, label }: { drill: Drill; label: string } = $props();
 
   let page = $state.raw<RowPage | null>(null),
@@ -69,6 +70,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     class="list"
+    {@attach edges}
     bind:this={box}
     bind:clientHeight={view}
     onscroll={scrolled}
@@ -79,7 +81,7 @@
   >
     <div style:height="{rows.length * ROW}px" class="pad" role="rowgroup">
       {#each rows.slice(from, to) as r, i (r.ref.kind + r.ref.id + '-' + (from + i))}
-        <div role="row" class="r" aria-rowindex={from + i + 1} style:transform="translateY({(from + i) * ROW}px)">
+        <div role="row" class="r hov" aria-rowindex={from + i + 1} style:transform="translateY({(from + i) * ROW}px)">
           <span role="cell" class="d num">{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</span>
           <button class="t" onclick={(e) => openRef(e.currentTarget.parentElement, r.ref, r.description)}>
             <b>{r.description}</b>
@@ -88,7 +90,7 @@
               </span>{/if}
           </button>
           <span role="cell" class="c">
-            {#if r.category}<i style:background={catColor(r.category)}></i>{r.category.name}{/if}
+            {#if r.category}<i style:background={catColor(r.category)}></i><span>{r.category.name}</span>{/if}
           </span>
           <span role="cell">
             {#if r.state}<State state={r.state} label={r.state_label ?? undefined} />{/if}
@@ -101,6 +103,10 @@
 </SheetFrame>
 
 <style>
+  /* In line with the title above it. */
+  .note {
+    padding: 8px 28px 14px;
+  }
   .list {
     flex: 1;
     min-height: 0;
@@ -118,11 +124,11 @@
     padding: 0 20px;
     border-radius: 20px;
     display: grid;
-    grid-template-columns: 78px minmax(0, 1fr) minmax(0, 150px) auto 116px;
+    grid-template-columns: 78px minmax(0, 1fr) minmax(0, 184px) auto 116px;
     align-items: center;
-    gap: 14px;
+    gap: 20px;
   }
-  /* A straight hairline, inset to the text; hover is a rounded fill. */
+  /* A straight hairline, inset to the text; hover lifts the row over it. */
   .r::after {
     content: '';
     position: absolute;
@@ -133,9 +139,6 @@
     background: var(--line);
   }
   @media (hover: hover) {
-    .r:hover {
-      background: var(--well);
-    }
     .r:hover::after {
       opacity: 0;
     }
@@ -171,7 +174,11 @@
     font-size: var(--t-label);
     color: var(--ink-2);
     white-space: nowrap;
+    min-width: 0;
+  }
+  .c span {
     overflow: hidden;
+    text-overflow: ellipsis;
   }
   .c i {
     width: 9px;

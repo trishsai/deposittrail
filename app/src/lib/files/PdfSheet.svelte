@@ -6,6 +6,8 @@
   import { call, fileUrl } from '../api/client';
   import type { PdfField, PdfPage, Region } from '../api/types';
   import { day, money, plural } from '../format';
+  import DateField from '../ui/DateField.svelte';
+  import Why from '../ui/Why.svelte';
   import { app, changed } from '../state/app.svelte';
   import { problem, say } from '../state/toast.svelte';
   import { reduced } from '../design/motion';
@@ -13,6 +15,7 @@
   import Icon from '../ui/Icon.svelte';
   import Panel from '../ui/Panel.svelte';
   import { breakable, sureness } from './labels';
+  import { edges } from '../design/edges';
 
   let {
     file,
@@ -99,6 +102,12 @@
     const next = fields[Math.max(0, Math.min(fields.length - 1, i + by))];
     if (next) void pick(next.id, true);
   }
+  // The engine checks the value too. These are the two slips worth catching while it is typed.
+  const wrong = $derived.by(() => {
+    if (!field || !/rate|fee/.test(field.field)) return '';
+    if (/^\s*[-−(]/.test(draft)) return 'A rate or fee cannot be below zero.';
+    return field.field.includes('percent') && parseFloat(draft) > 100 ? 'A percentage cannot be more than 100.' : '';
+  });
   async function decide(change: { value?: string; reject?: boolean }) {
     const id = app.business?.id,
       f = field;
@@ -184,7 +193,7 @@
   </div>
 
   <div class="side">
-    <Panel class="lead" r={36} fill="var(--satin)" edge="var(--ring-soft)">
+    <Panel class="lead" r={32} fill="var(--satin)" edge="var(--ring-soft)">
       <h1>{breakable(name)}</h1>
       <p>
         {#if !fields}Reading the values.
@@ -196,11 +205,11 @@
       </p>
     </Panel>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="found" onkeydown={keys}>
+    <div class="found" onkeydown={keys} {@attach edges}>
       {#each fields ?? [] as f (f.id)}
         <div class={['f', f.id === chosen && 'on']}>
           <button
-            class="pickf"
+            class={['pickf', f.id !== chosen && 'hov']}
             data-field={f.id}
             aria-current={f.id === chosen}
             tabindex={f.id === chosen ? 0 : -1}
@@ -224,15 +233,21 @@
               {#if f.raw_text !== f.value}<p>On the page: <q>{f.raw_text}</q></p>{/if}
               {#if f.affects}<p>Used for {f.affects}.</p>{/if}
               {#if editing}
-                <form class="fix" onsubmit={(e) => (e.preventDefault(), void decide({ value: draft }))}>
-                  <input
-                    class="field"
-                    aria-label="Correct {f.label}"
-                    bind:value={draft}
-                    placeholder={f.date ? 'YYYY-MM-DD' : ''}
-                    onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (editing = false))}
-                  />
-                  <Button size="s" tone="dark" type="submit" {busy}>Save</Button>
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <form
+                  class="fix"
+                  onsubmit={(e) => (e.preventDefault(), void decide({ value: draft }))}
+                  onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (editing = false))}
+                >
+                  {#if f.date}<DateField aria-label="Correct {f.label}" bind:value={draft} />{:else}<input
+                      class="field"
+                      aria-label="Correct {f.label}"
+                      maxlength="120"
+                      aria-invalid={!!wrong}
+                      bind:value={draft}
+                    />{/if}
+                  <div class="full"><Why text={wrong} /></div>
+                  <Button size="s" tone="dark" type="submit" {busy} disabled={!draft.trim() || !!wrong}>Save</Button>
                   <Button size="s" onclick={() => (editing = false)}>Cancel</Button>
                 </form>
               {:else}
@@ -303,6 +318,12 @@
     border-color: #9a3d22;
     border-style: dotted;
   }
+  @media (hover: hover) and (pointer: fine) {
+    .box:hover {
+      background: rgba(47, 95, 208, 0.08);
+      box-shadow: 0 0 0 3px rgba(47, 95, 208, 0.12);
+    }
+  }
   .box.on,
   .box.mark {
     border-width: 2.5px;
@@ -334,7 +355,7 @@
     padding: 22px 76px 20px 24px;
   }
   h1 {
-    font-size: 1.25rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     overflow-wrap: anywhere;
@@ -376,7 +397,7 @@
     font-size: var(--t-micro);
   }
   .v {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -423,7 +444,9 @@
     flex-wrap: wrap;
     gap: 6px;
   }
-  .fix input {
+  .fix input,
+  .fix > :global(.date),
+  .full {
     flex: 1 1 100%;
   }
   .keys {

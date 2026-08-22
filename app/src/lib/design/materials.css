@@ -1,53 +1,49 @@
 /* Satin: a soft base with broad arcs of light. Painted once, never animated. */
 .m-champagne {
-  --mb: #e6e2d4;
   background:
     radial-gradient(circle at -18% 118%, transparent 58%, rgba(255, 255, 255, 0.62) 64%, transparent 71%),
     radial-gradient(circle at 128% 128%, transparent 46%, rgba(255, 255, 255, 0.7) 51%, transparent 57%),
     radial-gradient(70% 50% at 62% 4%, rgba(255, 255, 255, 0.75), transparent 72%),
-    linear-gradient(150deg, #efebe1 10%, #e4e0d2 48%, #d3d0bf 100%);
+    linear-gradient(150deg, var(--gold-1) 10%, var(--gold-2) 48%, var(--gold-3) 100%);
 }
 .m-iris {
-  --mb: #e9e8f4;
   background:
     linear-gradient(
       158deg,
       transparent 40%,
-      rgba(203, 232, 238, 0.95) 49%,
-      rgba(207, 196, 240, 0.95) 59%,
-      rgba(252, 214, 196, 0.98) 72%,
-      rgba(255, 232, 214, 0.9) 82%,
-      rgba(238, 236, 246, 0.6) 96%
+      var(--iris-a) 49%,
+      var(--iris-b) 59%,
+      var(--iris-c) 72%,
+      var(--iris-d) 82%,
+      transparent 98%
     ),
-    linear-gradient(160deg, #f8f8fc 10%, #eeeff8 60%, #f3eef6);
+    linear-gradient(160deg, var(--iris-1) 10%, var(--iris-2) 60%, var(--iris-3));
 }
 .m-tide {
-  --mb: #dfe4f4;
   background:
     linear-gradient(
       154deg,
       transparent 26%,
-      rgba(236, 220, 242, 0.95) 37%,
-      rgba(193, 203, 242, 0.95) 48%,
-      rgba(212, 237, 240, 0.95) 59%,
-      rgba(246, 246, 253, 0.9) 68%,
-      rgba(190, 199, 240, 0.95) 86%,
-      rgba(214, 219, 247, 0.9)
+      var(--tide-a) 37%,
+      var(--tide-b) 48%,
+      var(--tide-c) 59%,
+      var(--tide-1) 68%,
+      var(--tide-d) 86%,
+      var(--tide-2)
     ),
-    linear-gradient(160deg, #fafafd, #e8eaf7);
+    linear-gradient(160deg, var(--tide-1), var(--tide-2));
 }
 .m-pearl {
-  --mb: #dde2e4;
   background:
     radial-gradient(circle at 130% 130%, transparent 52%, rgba(255, 255, 255, 0.6) 57%, transparent 64%),
     radial-gradient(80% 40% at 60% 26%, rgba(255, 255, 255, 0.85), transparent 75%),
-    linear-gradient(165deg, #e9edee 5%, #d8dfe1 46%, #c6ced1 100%);
+    linear-gradient(165deg, var(--sea-1) 5%, var(--sea-2) 46%, var(--sea-3) 100%);
 }
 .m-row-gold {
   background:
     linear-gradient(168deg, transparent 30%, rgba(255, 255, 255, 0.5) 44%, transparent 58%),
     radial-gradient(60% 120% at 88% 8%, rgba(255, 255, 255, 0.55), transparent 70%),
-    linear-gradient(175deg, #e9e4da, #dcd7c9 60%, #d6d1c0);
+    linear-gradient(175deg, var(--row-1), var(--row-2) 60%, var(--row-3));
 }
 .m-row-mist {
   background:
@@ -58,19 +54,12 @@
 .m-row-graphite {
   background:
     linear-gradient(166deg, transparent 34%, rgba(255, 255, 255, 0.17) 50%, transparent 63%),
-    linear-gradient(175deg, #4b4b4c, #3b3b3c 65%, #414142);
+    linear-gradient(175deg, color-mix(in oklab, var(--graphite) 90%, #fff), var(--graphite-2) 65%, var(--graphite));
 }
 .m-wide-iris {
   background:
-    linear-gradient(
-      165deg,
-      transparent 20%,
-      rgba(203, 232, 238, 0.9) 40%,
-      rgba(207, 196, 240, 0.9) 54%,
-      rgba(252, 218, 200, 0.95) 70%,
-      transparent 90%
-    ),
-    linear-gradient(170deg, #f8f8fc, #ecebf6);
+    linear-gradient(165deg, transparent 20%, var(--iris-a) 40%, var(--iris-b) 54%, var(--iris-c) 70%, transparent 90%),
+    linear-gradient(170deg, var(--iris-1), var(--iris-2));
 }
 .m-metal {
   background: conic-gradient(
@@ -84,13 +73,52 @@
     #f4f4f5
   );
 }
-:root[data-theme='dark'] :is(.m-champagne, .m-iris, .m-tide, .m-pearl, .m-row-gold, .m-row-mist, .m-wide-iris) {
-  filter: brightness(0.86) saturate(1.06);
-}
-:root[data-theme='dark'] .m-row-graphite {
-  background:
-    linear-gradient(166deg, transparent 34%, rgba(255, 255, 255, 0.1) 50%, transparent 63%),
-    linear-gradient(175deg, #1b1b1d, #141416);
+/* After dark the same cards are cut from the lit cloth, each from a different part of it. A card wider
+   than the cloth stretches it, because the pattern does not tile. */
+/* The first layer is the category's light. It is clear until a category is in focus. */
+:root[data-theme='dark'] {
+  & :is(.m-champagne, .m-pearl, .m-tide, .m-iris, .m-wide-iris, .m-row-gold, .m-row-mist, .m-row-graphite) {
+    background-blend-mode: color, normal, normal;
+  }
+  & .m-champagne {
+    background:
+      linear-gradient(var(--card-3), var(--card-3)),
+      linear-gradient(170deg, rgba(226, 246, 253, 0.72), rgba(200, 236, 250, 0.2)),
+      url('./silk-bright.webp') 12% 8% / max(620px, 100%);
+  }
+  & .m-pearl {
+    background:
+      linear-gradient(var(--card-2), var(--card-2)),
+      linear-gradient(170deg, rgba(178, 224, 244, 0.5), rgba(74, 163, 211, 0.18)),
+      url('./silk-bright.webp') 4% 96% / max(560px, 100%);
+  }
+  & .m-tide {
+    background:
+      linear-gradient(150deg, var(--card-1), var(--card-2)),
+      url('./silk-bright.webp') 88% 88% / max(640px, 100%);
+  }
+  & .m-iris,
+  & .m-wide-iris {
+    background:
+      linear-gradient(150deg, var(--card-2), var(--card-1)),
+      url('./silk-bright.webp') 60% 30% / max(700px, 100%);
+  }
+  & .m-row-gold {
+    background:
+      linear-gradient(100deg, var(--card-1), var(--card-2)),
+      url('./silk-bright.webp') 70% 24% / max(660px, 100%);
+  }
+  & .m-row-mist {
+    background:
+      linear-gradient(var(--card-3), var(--card-3)),
+      linear-gradient(rgba(214, 240, 251, 0.6), rgba(214, 240, 251, 0.4)),
+      url('./silk-bright.webp') 20% 60% / max(660px, 100%);
+  }
+  & .m-row-graphite {
+    background:
+      linear-gradient(100deg, var(--card-1), var(--card-2)),
+      url('./silk-deep.webp') 30% 8% / max(900px, 100%);
+  }
 }
 
 /* Form controls live in fields.css. */

@@ -10,6 +10,7 @@
   import { query } from '../state/query.svelte';
   import { problem, say } from '../state/toast.svelte';
   import Button from '../ui/Button.svelte';
+  import { edges } from '../design/edges';
 
   // The rule-worded letter comes first; a model's wording replaces it if one answers.
   const ask = (use_model: boolean) => () => (app.business ? { business_id: app.business.id, use_model } : null);
@@ -85,7 +86,7 @@
   }
 </script>
 
-<article class="brief">
+<article class="brief" {@attach edges}>
   <header>
     <p class="date">{date}</p>
     <p class="who">Morning brief for {app.business?.name}</p>
@@ -96,14 +97,14 @@
     <p class="wait" role="status">Adding up this morning's figures</p>
   {:else if dash.data}
     <h1>
-      <button class="door" onclick={(e) => openDrill(e.currentTarget, dash.data!.headline.drill, 'Today')}>
+      <button class="door hov" onclick={(e) => openDrill(e.currentTarget, dash.data!.headline.drill, 'Today')}>
         {words(dash.data.headline.text, asOf)}
       </button>
     </h1>
     <ul class="figs">
       {#each figures as f (f.label)}
         <li>
-          <button onclick={(e) => openDrill(e.currentTarget, f.drill, f.label)}>
+          <button class="hov" onclick={(e) => openDrill(e.currentTarget, f.drill, f.label)}>
             <span>{f.label}</span><b class="num">{f.value}</b>
           </button>
         </li>
@@ -177,7 +178,7 @@
   }
   h1 {
     margin-top: 22px;
-    font-size: 2.25rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.036em;
     line-height: 1.12;
@@ -213,14 +214,8 @@
     font-weight: 600;
     letter-spacing: -0.03em;
   }
-  @media (hover: hover) {
-    .figs button:hover,
-    .door:hover {
-      background: var(--well);
-    }
-  }
   h2 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
     margin-bottom: 6px;

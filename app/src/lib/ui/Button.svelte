@@ -24,32 +24,26 @@
   {...rest}
   disabled={rest.disabled || busy}
   aria-busy={busy}
-  class={['btn', tone, size, rest.class]}
+  class={['btn key', tone, size, rest.class]}
 >
-  {#if icon}<Icon name={icon} size={size === 's' ? 15 : 17} />{/if}{@render children()}
+  {#if icon}<Icon name={icon} size={size === 's' ? 14 : 16} />{/if}{@render children()}
 </button>
 
 <style>
   .btn {
-    height: 40px;
-    padding: 0 19px;
+    height: var(--c-m);
+    padding: 0 16px;
     border-radius: 99px;
     font-weight: 540;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 7px;
     white-space: nowrap;
-    transition:
-      transform var(--d-press) ease-out,
-      opacity var(--d-quick) ease;
-  }
-  .btn:active {
-    transform: scale(0.965);
   }
   .s {
-    height: 36px;
-    padding: 0 17px;
+    height: var(--c-s);
+    padding: 0 14px;
     font-size: var(--t-label);
   }
   .pearl {

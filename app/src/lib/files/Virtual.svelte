@@ -1,6 +1,7 @@
 <script lang="ts" generics="T">
   // A windowed list with arrow-key movement: only the rows in view are in the page.
   import { tick, type Snippet } from 'svelte';
+  import { edges } from '../design/edges';
   let {
     items,
     height,
@@ -73,6 +74,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 <div
   class="virtual"
+  {@attach edges}
   bind:this={box}
   bind:clientHeight={view}
   onscroll={() => (top = box?.scrollTop ?? 0)}

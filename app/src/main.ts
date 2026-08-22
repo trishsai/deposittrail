@@ -3,6 +3,8 @@ import './lib/design/tokens.css';
 import './lib/design/base.css';
 import './lib/design/materials.css';
 import './lib/design/fields.css';
+import './lib/design/depth.css';
+import './lib/design/light.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { installTabOrder } from './lib/design/keyboard';

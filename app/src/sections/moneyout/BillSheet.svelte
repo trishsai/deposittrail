@@ -175,7 +175,7 @@
               </option>{/each}
           </select>
         </label>
-        <label class="tick">
+        <label class="choice">
           <input type="checkbox" bind:checked={rule} />Use this for future bills from {s.vendor_name}
         </label>
       </div>
@@ -185,7 +185,7 @@
       {#if pdf}
         <DocPage fileId={pdf.file_id} page={pdf.page!} fields={d.pdf_fields} name={pdf.file_name} />
         {#if d.pdf_fields.some((f) => f.status === 'unconfirmed')}
-          <Panel class="s" r={30} fill="var(--well)" edge="none">
+          <Panel class="s" r={26} fill="var(--well)" edge="none">
             <h2>Check what was read</h2>
             {#each d.pdf_fields.filter((f) => f.status === 'unconfirmed') as f (f.id)}<div class="fld">
                 <span><small>{f.label}</small><b>{f.value}</b></span>
@@ -194,7 +194,7 @@
           </Panel>
         {/if}
       {:else}
-        <Panel class="s" r={36} fill="var(--well)" edge="none">
+        <Panel class="s" r={32} fill="var(--well)" edge="none">
           <h2>Source</h2>
           <p class="dim">This bill came from a spreadsheet row, so there is no page image.</p>
           {#if d.sources.length}<p><Sources sources={d.sources} max={3} /></p>{/if}
@@ -246,7 +246,7 @@
     width: 230px;
   }
   :global(.sf-side .s) {
-    padding: 20px;
+    padding: 18px 22px;
   }
   .fld {
     display: flex;

@@ -29,7 +29,7 @@
 </script>
 
 {#if d}
-  <Panel class="cust" r={42} fill="var(--well)" edge="none">
+  <Panel class="cust" r={36} fill="var(--well)" edge="none">
     <div class="h">
       <h2>{d.summary.name}</h2>
       <Orb
@@ -68,7 +68,7 @@
         </Button>{/if}
     </div>
   </Panel>
-  <Panel class="fx" r={42} fill="var(--well-2)" edge="none">
+  <Panel class="fx" r={36} fill="var(--well-2)" edge="none">
     <h3>Effect on cash</h3>
     <LateEffect customerId={id} name={d.summary.name} />
   </Panel>
@@ -138,7 +138,7 @@
     padding: 18px 20px;
   }
   h3 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
     margin-bottom: 8px;

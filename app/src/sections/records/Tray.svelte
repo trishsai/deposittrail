@@ -45,7 +45,7 @@
 
 <div class="tray" style:height="{height}px">
   <button
-    class="sheet slot"
+    class="sheet stand slot"
     style:left="{left}px"
     style:width="{wide}px"
     style:height="{tall}px"
@@ -58,7 +58,7 @@
   {#each sheets as b, i (b.batch_id)}
     {const t = $derived(trouble(b))}
     <button
-      class="sheet {skins[i % skins.length]}"
+      class="sheet stand {skins[i % skins.length]}"
       style:left="{left + (i + 1) * step}px"
       style:width="{wide}px"
       style:height="{tall - Math.min(i, 3) * drop}px"
@@ -89,13 +89,10 @@
     padding: 13px 12px 26px;
     border-radius: 24px 24px 0 0;
     box-shadow: var(--sh-card);
-    color: #1d1c19;
+    color: var(--on-mat);
     text-align: left;
     overflow: hidden;
     transition: transform var(--d-move) var(--arrive);
-  }
-  :global([data-theme='dark']) .sheet:not(.slot) {
-    color: #141414;
   }
   @media (hover: hover) {
     .sheet:hover {

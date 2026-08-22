@@ -93,7 +93,7 @@
 
   const total = (s: StageState) => page?.counts.find((c) => c.state === s)?.count ?? 0;
   const options = $derived([
-    { id: 'decide', label: `To decide ${count(DECIDE.reduce((n, s) => n + total(s), 0))}` },
+    { id: 'decide', label: page ? `To decide ${count(DECIDE.reduce((n, s) => n + total(s), 0))}` : 'To decide' },
     ...(['uncertain', 'missing', 'in_transit', 'partial', 'matched'] as StageState[])
       .map((s) => ({ s, n: page?.counts.find((c) => c.state === s)?.count ?? 0 }))
       .filter((o) => o.n || filter === o.s)
@@ -108,6 +108,8 @@
     search = '';
   };
   const asOf = $derived(app.business?.as_of_date ?? undefined);
+  // "Payment from Fernhill Hotel" with "Fernhill Hotel" below says the name twice and wraps.
+  const direct = (r: RouteSummary) => routeTitle(r.route) === `Payment from ${r.processor_label}`;
 </script>
 
 <div class="pills" style:top="{shelfTop + 18}px">
@@ -163,11 +165,11 @@
       >
         {#snippet row(i: number, on: boolean)}
           {const r = $derived(rows[i]!)}
-          <div class={['rt', on && 'on']}>
+          <div class={['rt hov', on && 'on']}>
             <MiniRoute stages={r.route.stages} links={r.route.links} />
             <span class="name">
-              <b>{routeTitle(r.route)}</b>
-              <small>{day(r.route.date, asOf)}, {r.processor_label}</small>
+              <b>{direct(r) ? r.processor_label : routeTitle(r.route)}</b>
+              <small>{day(r.route.date, asOf)}, {direct(r) ? 'customer payment' : r.processor_label}</small>
             </span>
             <span class="st">
               {#if r.route.state !== 'matched'}<State state={r.route.state} />{:else}<span class="vh">
@@ -176,7 +178,9 @@
             </span>
             <span class="amt">
               <b class="num">{money(r.route.amount)}</b>
-              {#if r.difference.minor}<small class="num">{money(r.difference)} unexplained</small>{/if}
+              {#if r.difference.minor}<small class="num">
+                  {r.difference.minor === r.route.amount.minor ? '' : money(r.difference)} unexplained
+                </small>{/if}
             </span>
           </div>
         {/snippet}
@@ -225,9 +229,9 @@
   }
   .rt {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) auto auto;
+    grid-template-columns: 72px minmax(0, 1fr) 114px 118px;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     height: 100%;
     padding: 0 16px;
     border-radius: 18px;
@@ -236,7 +240,7 @@
   .rt.on {
     background: var(--pearl);
     color: var(--on-pearl);
-    box-shadow: 0 6px 16px -10px rgba(30, 30, 44, 0.45);
+    box-shadow: var(--sh-lift);
   }
   .name,
   .amt {
@@ -258,9 +262,12 @@
     color: var(--ink-3);
     white-space: nowrap;
   }
+  .rt.on small,
+  :global([data-theme='dark']) .rt small {
+    color: var(--ink-2);
+  }
   .amt {
     text-align: right;
-    min-width: 84px;
   }
   .amt b {
     font-weight: 600;

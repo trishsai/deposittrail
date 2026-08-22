@@ -27,6 +27,7 @@
     unmapped,
     type Item,
   } from './queue.svelte';
+  import { edges } from '../design/edges';
 
   let { close }: { close: () => void } = $props();
 
@@ -183,7 +184,7 @@
 </script>
 
 <div class={['imp', !item && 'empty']}>
-  <Panel class="lead" r={40} fill="var(--satin)" edge="var(--ring-soft)">
+  <Panel class="lead" r={36} fill="var(--satin)" edge="var(--ring-soft)">
     {#if !item}
       <h1>Nothing to import</h1>
       <p>Drop files anywhere in the window, or add them from Records.</p>
@@ -216,7 +217,7 @@
     {/if}
   </Panel>
 
-  <div class="scroll" bind:this={body}>
+  <div class="scroll" bind:this={body} {@attach edges}>
     {#if showSummary}
       <section class="moment">
         <ul class="sum">
@@ -488,7 +489,7 @@
                 </label>
               {/if}
               {#if item.kind === 'card_csv' || bankish}
-                <label class="tick">
+                <label class="choice">
                   <input
                     type="checkbox"
                     checked={item.options.negate_amounts ?? false}
@@ -658,7 +659,7 @@
     padding: 22px 84px 20px 30px;
   }
   h1 {
-    font-size: 1.75rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1.15;
@@ -734,12 +735,12 @@
     font-size: var(--t-label);
   }
   h2 {
-    font-size: 1.1875rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.022em;
   }
   h3 {
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     margin-top: 6px;
   }
@@ -799,6 +800,7 @@
   }
   .link {
     text-decoration: underline;
+    text-decoration-color: var(--ink-faint);
     text-underline-offset: 3px;
   }
   .map {
@@ -921,7 +923,7 @@
     background: var(--well);
   }
   .counts b {
-    font-size: 1.75rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.035em;
     line-height: 1.1;

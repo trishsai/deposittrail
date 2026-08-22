@@ -109,7 +109,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    color: #161616;
+    color: var(--on-mat);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9);
   }
   h2 {

@@ -96,7 +96,7 @@
     position: absolute;
     right: calc(100% + 8px);
     top: -8px;
-    font-size: 11.5px;
+    font-size: var(--t-micro);
     line-height: 16px;
     color: var(--ink-3);
     white-space: nowrap;
@@ -137,7 +137,7 @@
     top: calc(100% + 8px);
     left: 50%;
     transform: translateX(-50%);
-    font-size: 11.5px;
+    font-size: var(--t-micro);
     color: var(--ink-3);
     white-space: nowrap;
   }
@@ -151,7 +151,7 @@
     transform: translateX(-50%);
     background: var(--graphite);
     color: var(--on-graphite);
-    font-size: 11.5px;
+    font-size: var(--t-micro);
     font-weight: 600;
     line-height: 22px;
     padding: 0 9px;

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Attach evidence from records already imported, or from a file.
   import { call } from '../../lib/api/client';
-  import type { EvidenceKind, EvidenceRow, ImportSource, RecordRef, SearchHit } from '../../lib/api/types';
+  import type { EvidenceKind, EvidenceRow, ImportSource, RecordRef, RefKind, SearchHit } from '../../lib/api/types';
   import { day, money } from '../../lib/format';
   import { app, changed } from '../../lib/state/app.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
@@ -17,6 +17,19 @@
     related,
     close,
   }: { caseId: number; kind: EvidenceKind; label: string; related: EvidenceRow[]; close: () => void } = $props();
+
+  // The records that can stand as evidence. A fee or the dispute itself proves nothing.
+  const evidence: RefKind[] = [
+    'sale',
+    'invoice',
+    'customer_payment',
+    'bank_transaction',
+    'balance_entry',
+    'payout',
+    'refund',
+    'source_file',
+  ];
+  const linked = $derived(related.filter((r) => evidence.includes(r.ref.kind)));
 
   let text = $state(''),
     hits = $state.raw<SearchHit[]>([]),
@@ -37,7 +50,7 @@
       call('search', { business_id, query: q, limit: 8 })
         .then((r) => {
           if (mine !== turn) return;
-          hits = r.groups.flatMap((g) => g.hits).filter((h) => h.ref.kind !== 'exception');
+          hits = r.groups.flatMap((g) => g.hits).filter((h) => evidence.includes(h.ref.kind));
           searched = q;
         })
         .catch(problem);
@@ -118,9 +131,9 @@
     {:else}
       {#if searched}<p class="note">Nothing matches “{searched}”.</p>{/if}
     {/each}
-    {#if !searched && related.length}
+    {#if !searched && linked.length}
       <p class="note gap">Records already linked to this dispute</p>
-      {#each related as r (r.ref.kind + r.ref.id + r.description)}
+      {#each linked as r (r.ref.kind + r.ref.id + r.description)}
         <div class="line">
           <span>{r.description}<small>{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</small></span>
           <span class="end">

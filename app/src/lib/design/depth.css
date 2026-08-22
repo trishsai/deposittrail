@@ -1,0 +1,108 @@
+/* Depth on hover. Three kinds of thing, one recipe each, so everything you can point at answers the
+   same way: it throws a shadow, its edge catches light, and if it opens something it rises.
+   Tiles are the fourth kind and look after themselves in ui/Panel.svelte.
+
+   .stand  a card standing on the shelf (its own file moves it; this adds the light)
+   .slab-row  a satin row
+   .hov    a row or cell in a list, flat at rest
+   .key    a button, pill, chip or round control
+   .seeall a quiet text button; an underlined one only darkens its line */
+
+.stand::after,
+.slab-row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.stand::after {
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.34), transparent 46%);
+  box-shadow:
+    inset 0 0 0 1.5px var(--edge-lit),
+    0 -10px 30px -8px var(--cast),
+    0 -2px 10px -3px var(--cast);
+}
+.slab-row::after {
+  z-index: -1;
+  box-shadow:
+    inset 0 0 0 1.5px var(--edge-lit),
+    var(--sh-lift);
+}
+/* A list row may be placed by its transform, so that one is never eased here. */
+.hov {
+  transition:
+    background-color 120ms ease,
+    box-shadow 160ms ease;
+}
+.key {
+  transition:
+    background-color 120ms ease,
+    box-shadow 160ms ease,
+    transform var(--d-press) ease-out,
+    opacity var(--d-quick) ease;
+}
+.key:active {
+  transform: scale(0.97);
+}
+
+.seeall {
+  color: var(--ink-3);
+  font-size: var(--t-label);
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root button:hover {
+    text-decoration-color: currentColor;
+  }
+  .seeall:hover,
+  :root summary:hover {
+    color: var(--ink);
+  }
+  .stand:hover::after,
+  .slab-row:hover::after {
+    opacity: 1;
+    transition-duration: 110ms;
+  }
+  .stand:hover {
+    transition-duration: 240ms;
+  }
+  .slab-row:hover {
+    transform: translateY(-1px);
+  }
+  .hov:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--raise);
+    color: var(--on-pearl);
+    box-shadow: var(--sh-lift);
+  }
+  .key:hover:not(:disabled) {
+    background-color: var(--pearl-lit);
+    box-shadow: var(--sh-lift);
+  }
+  .key.dark:hover:not(:disabled) {
+    background: linear-gradient(170deg, var(--graphite-lit), var(--graphite));
+  }
+  label:hover > input:is([type='checkbox'], [type='radio']):not(:checked, :disabled) {
+    box-shadow: inset 0 0 0 1.5px var(--graphite);
+  }
+  :is(input, select, textarea).field:hover:not(:disabled, :focus-visible),
+  label.field
+    > :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea):hover:not(
+      :disabled,
+      :focus-visible
+    ),
+  .fields
+    label
+    > :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea):hover:not(
+      :disabled,
+      :focus-visible
+    ) {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--graphite) 38%, transparent),
+      var(--sh-field);
+  }
+}

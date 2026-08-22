@@ -23,6 +23,7 @@
   import Lateness from './Lateness.svelte';
   import PromisesSheet from './PromisesSheet.svelte';
   import { customer } from './patterns';
+  import { edges } from '../../lib/design/edges';
 
   const business_id = app.business!.id;
   const overview = query('receivables_overview', () => ({ business_id }));
@@ -145,7 +146,7 @@
       </p>
     </div>
 
-    <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+    <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
       <b>Show</b>
       <Segmented
         size="s"
@@ -179,8 +180,8 @@
       ]}
     />
 
-    <div class="list" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 86}px">
-      <Panel class="lp" r={36}>
+    <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 88}px">
+      <Panel class="lp" r={32}>
         <header>
           <h2>{mode === 'customers' ? 'Customers' : (chosen?.label ?? 'Open invoices')}</h2>
           {#if mode === 'invoices' && bucket}<Button size="s" onclick={() => (bucket = null)}>Show all</Button>{/if}
@@ -197,7 +198,7 @@
                   {const c = $derived(byName.get(r.counterparty ?? ''))}
                   {const late = $derived(due(r))}
                   <button
-                    class={['row', c?.ref.id === focused && 'on']}
+                    class={['row hov', c?.ref.id === focused && 'on']}
                     onclick={(e) => {
                       if (c) picked = c.ref.id;
                       void openRef(e.currentTarget, r.ref, r.description);
@@ -224,7 +225,7 @@
             <VirtualRows items={customers.data?.rows ?? []} rowH={60} label="Customers" key={(c) => c.ref.id}>
               {#snippet row(c)}
                 <button
-                  class={['row', c.ref.id === focused && 'on']}
+                  class={['row hov', c.ref.id === focused && 'on']}
                   onclick={(e) => {
                     picked = c.ref.id;
                     void openRef(e.currentTarget, c.ref, c.name);
@@ -251,7 +252,7 @@
     </div>
 
     <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-      <Panel class="prom" shape="knob-tr" r={38} bite={68} ring={9} fill="var(--well)" edge="none" bind:el={nestEl}>
+      <Panel class="prom" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none" bind:el={nestEl}>
         <h2>Promises<br />to pay</h2>
         {#if !promises}<p>Checking your invoices.</p>
         {:else if promises.length}
@@ -260,17 +261,17 @@
         {:else}<p>None recorded. Open an invoice to add one.</p>{/if}
         <div class="go"><Button size="s" onclick={promisesSheet}>See all</Button></div>
       </Panel>
-      <div class="kn"><Orb size={58} tone="dark" label="Open promises to pay" onclick={promisesSheet} /></div>
+      <div class="kn"><Orb size={50} tone="dark" label="Open promises to pay" onclick={promisesSheet} /></div>
     </div>
   </div>
 
-  <div class="aside recv-aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
+  <div class="aside recv-aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
     {#if focused}{#key focused}<CustomerPanel id={focused} />{/key}{/if}
     {#if o.attention.length > 1}
       <div class="att">
         <h2>Also overdue</h2>
         {#each o.attention.filter((i) => i.customer.id !== focused).slice(0, 4) as i (i.ref.id)}
-          <button onclick={() => (picked = i.customer.id)}>
+          <button class="hov" onclick={() => (picked = i.customer.id)}>
             <span><b>{i.customer_name}</b><small>{i.number}, {plural(i.days_overdue, 'day')} late</small></span>
             <b class="num">{money(i.open)}</b>
           </button>
@@ -296,8 +297,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(calc(100% - 340px), 440px);
     pointer-events: none;
   }
@@ -312,14 +313,14 @@
   .say p {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
     max-width: 38ch;
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 250px;
     padding: 17px 18px;
     display: grid;
@@ -331,12 +332,7 @@
     font-weight: 600;
     letter-spacing: -0.02em;
   }
-  .list {
-    position: absolute;
-    right: 14px;
-    bottom: 14px;
-  }
-  .list :global(.lp) {
+  .bay :global(.lp) {
     height: 100%;
     padding: 14px 10px 10px;
     display: flex;
@@ -351,7 +347,7 @@
     gap: 8px;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.2;
@@ -423,11 +419,6 @@
     color: var(--ink-2);
     font-size: var(--t-label);
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.prom) {
     height: 100%;
     padding: 20px;
@@ -445,15 +436,10 @@
   }
   .nest :global(.prom p b) {
     color: var(--ink);
-    font-size: 1.125rem;
+    font-size: var(--t-title);
   }
   .go {
     margin-top: auto;
-  }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
   }
   .recv-aside {
     grid-template-rows: auto auto;
@@ -479,10 +465,6 @@
     border-radius: 18px;
     min-height: 48px;
   }
-  .att button:hover {
-    background: var(--pearl);
-    color: var(--on-pearl);
-  }
   .att span {
     display: grid;
     min-width: 0;
@@ -497,7 +479,7 @@
   }
   .fail {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     top: 210px;
     color: var(--ink-2);
   }
@@ -509,13 +491,14 @@
       width: calc(100% - 290px);
     }
     h1 {
-      font-size: 2.5rem;
+      font-size: var(--t-big);
     }
   }
   @container room (max-width:1090px) {
     .recv-aside {
       grid-template-columns: 1fr 1fr;
       grid-template-rows: auto;
+      align-items: start;
       padding: 0 10px 14px;
       overflow: visible;
     }

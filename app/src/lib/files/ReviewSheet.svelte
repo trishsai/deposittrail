@@ -244,7 +244,7 @@
       >
         {#snippet row(r: ImportRow, i: number, on: boolean)}
           <button
-            class={['r', on && 'on']}
+            class={['r hov', on && 'on']}
             data-open
             aria-current={on}
             tabindex={on ? 0 : -1}
@@ -445,7 +445,7 @@
     gap: 10px;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
   }
   .why {

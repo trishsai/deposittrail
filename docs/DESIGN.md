@@ -2,15 +2,17 @@
 
 The desktop app follows one visual reference, a 13.6 second film titled "Crypto Finance Dashboard UI" by Jk Mahbub. We measured it frame by frame and translated its roles into real features. No artwork, labels or logos from it are reused.
 
+Two themes read the same object. **Tide** is the light one: sea glass and shell, deep lagoon controls, apricot as the one warm note. **Cold Front** is the dark one: near-black ink, with brushed ice-blue light rising from the shelf like weather coming in.
+
 ## What we measured
 
 | Property | Reference | DepositTrail |
 | --- | --- | --- |
-| Backdrop | #CAC7C8 to #C3C4C9, soft diagonal | `--backdrop` |
+| Backdrop | #CAC7C8 to #C3C4C9, soft diagonal | `--backdrop`, moved to a cool grey-green |
 | Main surface | #F2F3F6 top, #FDFDFD centre, #EEF1F7 lower left | `--frame` |
 | Stage | white bloom top left, #C4C5CC shade right, #E1E0E3 middle | `--satin-*` over `--satin-base` |
-| Shelf | #D6D6D8 with peach, gold and blue reflections from the cards above | `--shelf`, `.glow` |
-| Dark controls | #414141, never pure black | `--graphite` |
+| Shelf | #D6D6D8 with peach, gold and blue reflections from the cards above | `--shelf`, `.cast`: peach, sage and sky |
+| Dark controls | #414141, never pure black | `--graphite`, deep lagoon #14454F |
 | Type | grotesque display at 600 weight, light soft serif on card labels | Instrument Sans, Fraunces |
 | Focus move | about 1.1 s, symmetric ease, 2 to 2.5 s hold | 560 ms, `cubic-bezier(.52,0,.08,1)`, started only by the user |
 | Bars | left to right wave, about 1.2 s | 34 ms per column, 9 ms per line, 620 ms each |
@@ -21,7 +23,7 @@ The desktop app follows one visual reference, a 13.6 second film titled "Crypto 
 
 1. **One object, not a page of cards.** A frame holds a sculpted stage, a shelf, a nested tile and a right column. The stage never unmounts. Moving between sections reshapes its curve.
 2. **The S curve is the signature.** It shapes the stage and splits the D in the logo.
-3. **Neutral until it means something.** Colour appears for a category the owner focused, or a status.
+3. **Colour means something.** The theme keeps to one family. Any other hue is a category the owner focused, or a status.
 4. **Every figure is a door.** If it shows money it opens the rows behind it.
 5. **Things open from where they are** and fold back to the same place.
 
@@ -33,27 +35,77 @@ The desktop app follows one visual reference, a 13.6 second film titled "Crypto 
 
 ## Type
 
-Display 40 to 56 px at -0.036em. Titles 22, section heads 18, body 14, labels 13, micro 12. Nothing below 11.5 px. Figures use tabular numerals, 600 weight, about -0.03em, with a little extra word spacing. Fraunces at weight 360 appears only on route cards, flank labels and category swatches. Sentence case everywhere. No all-caps labels.
+Seven sizes, each with one job, in `tokens.css`. Nothing on screen uses a size outside the list, apart from the business name in the rail and the figure inside the gauge.
+
+| Token | Size | Job |
+| --- | --- | --- |
+| `--t-display` | 34 to 48 px, by window width | the sentence that opens a section |
+| `--t-hero-figure` | 40 | one figure that is the point of a sheet or tile |
+| `--t-big` | 28 | a lead figure, a sheet title |
+| `--t-figure` | 22 | figures in a row |
+| `--t-title` | 18 | panel titles |
+| `--t-lead` | 15 | a lead sentence, a row's name |
+| `--t-body`, `--t-label` | 13 | everything else |
+| `--t-micro` | 12 | notes, axis words. Nothing is smaller |
+
+Instrument Sans carries the interface. Figures use tabular numerals at 600 weight, about -0.03em. Fraunces at weight 360 appears only on cards that stand on the shelf and on category swatches. Sentence case everywhere, no all-caps labels.
+
+## Materials
+
+- **Satin** (light) is a base in three steps with bands of light over it. Three weaves, `gold`, `iris` and `tide`, keep neighbouring cards apart.
+- **Silk** (dark) is one brushed texture, rendered by `design/silk.py` in two exposures. Cards and rows are cut from the bright one, the shelf is the deep one, so they read as one lit cloth.
+- `.lbl`, `.well` and `.tile` hold text. Text never sits directly on silk unless it is `--on-mat`.
 
 ## Colour
 
-- Category colours avoid red and were chosen by search so that every pair stays apart for normal, protan and deutan vision (worst pair 8.8 light, 8.6 dark, OKLab ×100). A name is always next to a colour or shown on hover and focus. They appear as: selected dot, active chart marks, swatch cards, the `--cat` ambient tint on the stage, and the header of a drill-down. Set `stage.tint`; never recolour text.
-- Status is always a pill or marker with an icon and words: matched (check), on the way (clock), unsure (broken line), overdue (brick), urgent (solid). It never reuses a category colour.
-- Dark mode is the same object in low light: surfaces lift with lightness, dark controls become pearl.
+**Roles.** Greys and blues do the work. `--graphite` is the one strong control colour and there is one of it per panel. Status is always a pill or marker with an icon and words: matched (check), on the way (clock), unsure (broken line), overdue (brick), urgent (solid). It never reuses a category colour, and category light never touches it.
+
+**Category marks.** The eleven category colours avoid red and were chosen by search so that every pair stays apart for normal, protan and deutan vision (worst pair 8.8 light, 8.6 dark, OKLab ×100). A name is always beside a colour, or shown on hover and focus. The owner can change any of them.
+
+**Category light.** When a category is in focus the window takes its light, and gives it back afterwards. It has to look like light changing on one object, so three rules hold it together:
+
+1. Only hue and strength come from the category. Lightness is fixed by role in `light.css`. Every category therefore keeps the same contrast, and none looks louder than another.
+2. The light is three hues. The first is the category, the second is its neighbour 38° round the wheel, the third is halfway from there to the theme's own blue. The colours always run into one another and never meet as two flat patches.
+3. Warm categories travel to blue the way a sunset does, through coral and mauve. Straight across the wheel they would turn to mud. Dark gold reads as olive, so deep controls take a hue pulled toward bronze.
+
+In the light theme the glow lies under the cards on the shelf. In the dark theme it is blended into the silk as colour only, so the brushed light and shade of the cloth stay exactly as they were. It follows a drill-down: the shelf, the chosen card, the rail marker, the chart marks and the head of the sheet carry it, everything else goes quiet. Equipment and Other are nearly grey, so their light lets more of the theme's blue through instead of greying the window.
+
+To use it, wrap a surface in `ui/Fall.svelte` or set `data-lit` with `lightOf(color)`. Never recolour text.
+
+## Depth on hover
+
+Everything that can be pressed answers the pointer, by one recipe per kind of thing (`depth.css`, and `ui/Panel.svelte` for tiles).
+
+| Class | For | What it does |
+| --- | --- | --- |
+| `.stand` | a card on the shelf | rises, edge catches light, throws a shadow |
+| `.slab-row` | a satin row | lifts 1 px, edge catches light |
+| `Panel lift` | a tile that opens something | lifts, the whole tile is the target |
+| `.hov` | a row or cell in a list | a pearl surface comes up under it |
+| `.key` | a button, pill, chip, round control | brighter face, a wider shadow |
+| `.seeall`, underlined text | a quiet link | the line or the ink darkens |
+
+It appears in about 110 ms and leaves in 220. It is off for touch. What is already chosen does not answer again.
+
+## Forms
+
+A field that cannot be used as typed is ringed in `--st-late` (`aria-invalid`), and one line under the form says what to change (`ui/Why.svelte`): "Type an amount such as 450.00.", "Choose Dec 18 or later." It shows while the owner types, not after a failed press. A button that cannot work yet is off. A value edited in place goes back to what it was, and a message says so.
 
 ## Motion
 
 | Token | Use |
 | --- | --- |
-| `--d-press` 110 ms | press scale .965 |
+| `--d-press` 110 ms | press scale |
 | `--d-quick` 180 ms, `--arrive` | hover light, icon nudge |
 | `--d-move` 340 ms, `--drawer` | indicators that glide |
-| `--d-open` 520 to 560 ms | evidence surface, fan |
-| `--d-camera` 760 ms | ambient colour |
+| `--d-open` 520 ms | evidence surface, fan |
+| 620 ms | category light: colours glide, large surfaces cross-fade |
+| 1200 ms | the change of theme |
 
 - `openLayer(element, View, props, label)` is the only way to open detail. The surface grows from `element`, the deck recedes to 97.2 % and 38 % opacity, Escape or the veil folds it back, focus returns.
+- **The change of theme** is a front crossing the window (`front.ts`). A band of brushed silk with a bright rim travels along a tilted, bending edge. It falls and leaves night above it, or lifts and leaves day below it. It uses a view transition, so it is one moving mask over two pictures. Pressing again mid-way starts from the theme on screen.
 - Everything can be interrupted. Animate `transform` and `opacity`; the evidence skin is the single exception. No continuous blur, no looping decoration.
-- Keyboard commands and tables do not animate. Numbers animate only when their data changes. Reduced motion keeps short fades and removes travel.
+- Keyboard commands and tables do not animate. Numbers animate only when their data changes. Reduced motion keeps short fades and removes travel, and the theme cross-fades in 180 ms.
 
 ## Workspace compositions
 
@@ -80,7 +132,7 @@ Tables: 44 px rows, 13 px labels, tabular figures right aligned, a sticky head t
 
 ## Small windows
 
-Below 1090 px of room the stage takes the full width and the right column becomes a second scene under it. Below 810 px of height the rail tightens. Nothing is scaled down.
+The smallest window is 980 by 640. Below 1090 px of room the stage takes the full width and the right column becomes a second scene under it, in two columns. Below 810 px of height the rail tightens. Nothing is scaled down.
 
 ## Copy
 

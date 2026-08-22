@@ -13,7 +13,8 @@
   import type { RowSet } from '../../lib/api/types';
   import { amountText, count, day, money, parseAmount, plural, stamp } from '../../lib/format';
   import { catColor } from '../../lib/design/category';
-  import { applyTheme, theme, type Theme } from '../../lib/design/theme.svelte';
+  import { changeTheme } from '../../lib/design/front';
+  import { theme, type Theme } from '../../lib/design/theme.svelte';
   import { openDrill } from '../../lib/evidence/open';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { stage } from '../../lib/stage/geometry.svelte';
@@ -139,7 +140,7 @@
     </p>
   </div>
 
-  <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+  <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
     <b>Keep it safe</b>
     <Button size="s" tone="dark" onclick={backupSheet}>Back up now</Button>
     <Button size="s" onclick={backupSheet}>Restore</Button>
@@ -152,7 +153,7 @@
   <ul class="shelved" style:height="{Math.max(64, Math.min(170, stage.shelfY - 244))}px" style:top="{stage.shelfY}px">
     {#each records as r, i (r.label)}
       <li style:--step={[0.82, 0.92, 1, 0.94, 0.86, 0.76][i]}>
-        <button class="rec press" onclick={(e) => r.open(e.currentTarget)}>
+        <button class="rec stand" onclick={(e) => r.open(e.currentTarget)}>
           <span class="mat {r.mat}"></span>
           <span>{r.label}</span>
           <b class="num">{detail.data ? count(r.count) : ''}</b>
@@ -176,7 +177,7 @@
   </div>
 
   <div class="surface" style:left="{stage.nestW + 18}px" style:top="{stage.shelfY + 70}px">
-    <Panel class="topic" r={34}>
+    <Panel class="topic" r={32}>
       {#if topic === 'business'}
         <form class="fields two" onsubmit={saveBusiness}>
           <h2>Business</h2>
@@ -224,7 +225,7 @@
             { id: 'light', label: 'Light' },
             { id: 'dark', label: 'Dark' },
           ]}
-          onchange={(v) => applyTheme(v as Theme)}
+          onchange={(v) => changeTheme(v as Theme)}
         />
       {:else if topic === 'ai'}
         <h2>Local AI</h2>
@@ -255,18 +256,18 @@
   </div>
 
   <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-    <Panel class="last" shape="knob-tr" r={38} bite={72} ring={9} fill="var(--well)" edge="none">
+    <Panel class="last" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
       <h2>Last backup</h2>
       <p>{!log.data ? '' : backup ? stamp(backup.at) : 'None yet. A backup holds every business.'}</p>
     </Panel>
     <div class="kn">
-      <Orb size={62} tone="dark" label="Back up now" onclick={backupSheet} />
+      <Orb size={50} tone="dark" label="Back up now" onclick={backupSheet} />
     </div>
   </div>
 </div>
 
 <div class="aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
-  <Panel class="side cats" r={42} ring={7} fill="var(--well)" edge="none">
+  <Panel class="side cats" r={36} ring={7} fill="var(--well)" edge="none">
     <h2>Categories</h2>
     <p>Spent this month.</p>
     <ul>
@@ -282,14 +283,14 @@
       {categories.data ? `Edit all ${categories.data.length}` : 'Edit categories'}
     </Button>
   </Panel>
-  <Panel class="side" r={42} ring={7} fill="var(--well-2)" edge="none">
+  <Panel class="side" r={36} ring={7} fill="var(--well-2)" edge="none">
     <h2>This business</h2>
     <p>Take it out as a file, or remove it.</p>
     <Button size="s" onclick={(e: Event) => open(e, () => import('./BusinessDataSheet.svelte'), 'Export or delete')}>
       Export or delete
     </Button>
   </Panel>
-  <Panel class="side" r={42} ring={7} fill="var(--well-2)" edge="none">
+  <Panel class="side" r={36} ring={7} fill="var(--well-2)" edge="none">
     {#if business.is_sample}
       <h2>Sample tour</h2>
       <p>The planted problems, one at a time.</p>
@@ -318,8 +319,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(calc(100% - 340px), 440px);
   }
   h1 {
@@ -333,13 +334,13 @@
   .say p {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.4;
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 230px;
     padding: 16px 18px;
     display: grid;
@@ -391,9 +392,14 @@
     justify-content: space-between;
     padding: 12px 12px 10px;
     border-radius: 20px 20px 6px 6px;
-    color: #1a1a1b;
+    color: var(--on-mat);
     text-align: left;
-    overflow: hidden;
+    transition: transform var(--d-quick) var(--arrive);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .rec:hover {
+      transform: translateY(-5px);
+    }
   }
   .mat {
     position: absolute;
@@ -406,7 +412,7 @@
     font: 360 0.9375rem/1.2 var(--serif);
   }
   .rec b {
-    font-size: 1.25rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.03em;
   }
@@ -447,7 +453,7 @@
     max-width: 560px;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.25;
@@ -458,7 +464,7 @@
     line-height: 1.4;
   }
   .say p {
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
   }
   .log {
     width: 100%;
@@ -478,11 +484,6 @@
     color: var(--ink-3);
     font-size: var(--t-micro);
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.last) {
     height: 100%;
     padding: 18px 20px;
@@ -491,11 +492,6 @@
   .nest p {
     margin-top: 6px;
     max-width: calc(100% - 46px);
-  }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
   }
   .aside {
     grid-template-rows: minmax(0, 1fr) auto auto;
@@ -546,7 +542,7 @@
   /* Short windows: smaller statement and tighter side cards. */
   @media (max-height: 760px) {
     h1 {
-      font-size: 2rem;
+      font-size: var(--t-big);
     }
     .say {
       top: 74px;
@@ -563,6 +559,7 @@
   /* Below the stage the side cards sit in two columns at their natural height. */
   @container room (max-width: 1090px) {
     .aside {
+      align-items: start;
       grid-template-columns: 1fr 1fr;
       grid-template-rows: auto auto;
       padding: 0 10px 14px;
@@ -577,7 +574,7 @@
   }
   @container room (max-width: 860px) {
     h1 {
-      font-size: 2.25rem;
+      font-size: var(--t-big);
     }
     .content :global(.ctl) {
       width: 200px;

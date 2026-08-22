@@ -13,6 +13,7 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
+  import Figures from '../../lib/ui/Figures.svelte';
   import Missing from '../../lib/ui/Missing.svelte';
   import Orb from '../../lib/ui/Orb.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
@@ -20,6 +21,7 @@
   import DocSheet from './DocSheet.svelte';
   import Packet from './Packet.svelte';
   import { deadline, headline, howToGet, open, readable, reasonText, statusText } from './words';
+  import { edges } from '../../lib/design/edges';
 
   const list = query('chargebacks_list', () => (app.business ? { business_id: app.business.id } : null));
   // Open cases first, the nearest deadline leading; closed cases after.
@@ -161,7 +163,7 @@
       <p>{deadline(c, asOf)}<br />The {reasonText(c.reason)}.</p>
     </div>
 
-    <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+    <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
       <div class="ctl-h">
         <b class="num">{money(c.amount)}</b><span class="num">
           {cases.findIndex((x) => x.ref.id === sum?.ref.id) + 1} of {cases.length}
@@ -181,36 +183,44 @@
       </div>
     </Panel>
 
-    <div class="metrics" style:top="{stage.shelfY}px">
-      <button class="metric" onclick={(e) => openDrill(surface(e), records('Disputed'), 'This dispute')}>
-        <span>Disputed</span><b class="num">{money(c.amount)}</b>
-      </button>
-      <button class="metric" onclick={(e) => openDrill(surface(e), records('Fee'), 'This dispute')}>
-        <span>Dispute fee</span><b class="num">{money(c.fee)}</b>
-      </button>
-      <button
-        class="metric"
-        onclick={() =>
-          (focus = Math.max(
-            0,
-            slots.findIndex((s) => s.required && !s.present),
-          ))}
-        aria-label="{c.evidence_present} of {c.evidence_required} required documents. Show the first one missing"
-      >
-        <span>Required documents</span><b class="num">{c.evidence_present} of {c.evidence_required}</b>
-      </button>
-      <button class="metric" onclick={(e) => openDrill(surface(e), records('Opened'), 'This dispute')}>
-        <span>Opened</span><b class="num">{day(c.opened_on, asOf)}</b>
-      </button>
-    </div>
+    <Figures
+      top={stage.shelfY}
+      items={[
+        {
+          label: 'Disputed',
+          value: money(c.amount),
+          onopen: (el) => openDrill(el, records('Disputed'), 'This dispute'),
+        },
+        {
+          label: 'Dispute fee',
+          value: money(c.fee),
+          onopen: (el) => openDrill(el, records('Fee'), 'This dispute'),
+        },
+        {
+          label: 'Required documents',
+          value: `${c.evidence_present} of ${c.evidence_required}`,
+          aria: `${c.evidence_present} of ${c.evidence_required} required documents. Show the first one missing`,
+          onopen: () =>
+            (focus = Math.max(
+              0,
+              slots.findIndex((s) => s.required && !s.present),
+            )),
+        },
+        {
+          label: 'Opened',
+          value: day(c.opened_on, asOf),
+          onopen: (el) => openDrill(el, records('Opened'), 'This dispute'),
+        },
+      ]}
+    />
 
-    <div class="lower" style:left="{stage.nestW + 14}px" style:top="{stage.shelfY + 96}px">
-      <Panel class="check" r={36}>
+    <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 88}px">
+      <Panel class="check" r={32}>
         <div class="ch">
           <h2>Evidence checklist</h2>
           <span class="num">{have} of {slots.length} on file</span>
         </div>
-        <ul>
+        <ul {@attach edges}>
           {#each slots as s, n (s.kind)}
             <li class={[n === focus && 'at']}>
               <span class={['mark', s.present ? 'ok' : s.required ? 'gone' : 'opt']}>
@@ -250,7 +260,7 @@
     </div>
 
     <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-      <Panel class="due" shape="knob-tr" r={38} bite={66} ring={9} fill="var(--well)" edge="none">
+      <Panel class="due" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
         <h2>Deadline</h2>
         {#if !open(c)}
           <b class="big">{statusText[c.status]}</b>
@@ -268,7 +278,7 @@
       </Panel>
       <div class="kn">
         <Orb
-          size={54}
+          size={50}
           tone="dark"
           label="Open the dispute records"
           onclick={(e: MouseEvent) => openDrill(surface(e, '.nest'), records('Dispute'), 'This dispute')}
@@ -289,14 +299,14 @@
   {/if}
 </div>
 
-<div class="aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
+<div class="aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
   {#if c && d}
-    <Panel class="cases" r={40} ring={7} fill="var(--well)" edge="none">
+    <Panel class="cases" r={36} ring={7} fill="var(--well)" edge="none">
       <h2>Cases</h2>
-      <div class="rows">
+      <div class="rows" {@attach edges}>
         {#each cases as x (x.ref.id)}
           <button
-            class={['case', x.ref.id === sum?.ref.id && 'on']}
+            class={['case hov', x.ref.id === sum?.ref.id && 'on']}
             aria-pressed={x.ref.id === sum?.ref.id}
             onclick={() => (picked = x.ref.id)}
           >
@@ -317,10 +327,10 @@
       </div>
     </Panel>
 
-    <Panel class="pack" r={40} ring={7} fill="var(--well-2)" edge="none">
+    <Panel class="pack" r={36} ring={7} fill="var(--well-2)" edge="none">
       <h2>The packet</h2>
       <p>A zip file with a cover summary and these documents. You submit it to {c.processor_name} yourself.</p>
-      <ul class="inside">
+      <ul class="inside" {@attach edges}>
         {#each contents as { slot, i }, n (n)}
           <li>
             <button onclick={(e) => preview(e.currentTarget, i)}>
@@ -340,7 +350,7 @@
       {/if}
     </Panel>
 
-    <Panel class="when" r={40} ring={7} fill="var(--well)" edge="none">
+    <Panel class="when" r={36} ring={7} fill="var(--well)" edge="none">
       <h2>Timeline</h2>
       <ol>
         {#each timeline as t, n (n)}
@@ -358,8 +368,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(100% - 330px, 440px);
   }
   h1 {
@@ -373,13 +383,13 @@
   .say p {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 250px;
     padding: 17px 18px 16px;
   }
@@ -408,47 +418,7 @@
     flex: 1;
     padding: 0;
   }
-  .metrics {
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    height: 94px;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: center;
-  }
-  .metric {
-    position: relative;
-    display: grid;
-    padding: 8px 8px 8px 20px;
-    border-radius: 20px;
-  }
-  .metric + .metric::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 6px;
-    bottom: 6px;
-    width: 1.5px;
-    background: var(--rule);
-  }
-  .metric span {
-    color: var(--ink-2);
-    font-size: var(--t-body);
-    line-height: 1.25;
-  }
-  .metric b {
-    font-size: var(--t-figure);
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1.3;
-  }
-  .lower {
-    position: absolute;
-    right: 18px;
-    bottom: 18px;
-  }
-  .lower :global(.check) {
+  .bay :global(.check) {
     height: 100%;
     padding: 16px 12px 12px;
     display: flex;
@@ -466,7 +436,7 @@
     font-size: var(--t-label);
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.25;
@@ -558,11 +528,6 @@
     font-size: var(--t-micro);
     line-height: 1.35;
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.due) {
     height: 100%;
     padding: 18px 20px;
@@ -571,7 +536,7 @@
   }
   .big {
     margin-top: auto;
-    font-size: 2rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 1.05;
@@ -586,17 +551,12 @@
     margin-top: 6px;
     line-height: 1.32;
   }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
-  }
   .gone {
     border-radius: 24px;
   }
   h1.statement ~ .gone {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     top: 210px;
     max-width: 44ch;
     background: none;
@@ -613,7 +573,7 @@
     min-height: 0;
   }
   .aside :global(.cases > h2) {
-    padding: 0 8px 10px;
+    padding: 0 6px 10px;
   }
   .rows {
     flex: 1;
@@ -641,7 +601,7 @@
     color: var(--on-graphite);
   }
   .case b {
-    font-size: 1.1875rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.026em;
   }
@@ -736,9 +696,13 @@
   }
   @container room (max-width:1090px) {
     .aside {
-      grid-template: 'a b' auto / 1fr 1fr;
+      overflow: visible;
+      grid-template: auto 1fr / 1fr 1fr;
       padding: 0 10px 14px;
       align-items: start;
+    }
+    .aside :global(.pack) {
+      grid-area: 1 / 2 / span 2;
     }
   }
 </style>

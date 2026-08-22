@@ -2,7 +2,7 @@
   // What if: four kinds of change, each moving the path while it is dragged and each showing its effect.
   import { call } from '../../lib/api/client';
   import type { Adjustment, BillSummary, Category, CustomerSummary, Scenario, Money } from '../../lib/api/types';
-  import { addDays, day, money, parseAmount } from '../../lib/format';
+  import { addDays, amountFault, dateFault, day, money, parseAmount } from '../../lib/format';
   import { app, changed } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
@@ -10,6 +10,7 @@
   import Icon from '../../lib/ui/Icon.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
+  import Why from '../../lib/ui/Why.svelte';
   import { reset, run, set, subject, what } from './scenario.svelte';
 
   let { asOf }: { asOf: string } = $props();
@@ -50,6 +51,8 @@
   );
 
   const oneMinor = $derived(parseAmount(oneText, currency));
+  const badAmount = $derived(amountFault(oneText, currency)),
+    badDate = $derived(dateFault(oneDate, asOf));
   const oneKey = $derived(`one:${oneName.trim() || 'One-off'}:${oneDate || addDays(asOf, 7)}`);
   function oneOff(minor: number | null) {
     const label = oneName.trim() || 'One-off',
@@ -87,7 +90,7 @@
   }
 </script>
 
-<Panel class="whatif" r={42} fill="var(--well)" edge="none">
+<Panel class="whatif" r={36} fill="var(--well)" edge="none">
   <div class="h">
     <h2>What if</h2>
     <Button size="s" tone="quiet" disabled={!what.changes.length} onclick={reset}>Reset</Button>
@@ -174,27 +177,38 @@
           class="field"
           aria-label="Name of the one-off"
           placeholder="Name, e.g. oven repair"
+          maxlength="60"
           bind:value={oneName}
         />
       </div>
       <form
         class="two"
+        novalidate
         onsubmit={(e) => {
           e.preventDefault();
-          oneOff(oneMinor);
+          if (!badDate) oneOff(oneMinor);
         }}
       >
-        <input class="field num" inputmode="decimal" aria-label="Amount" placeholder="Amount" bind:value={oneText} />
+        <input
+          class="field num"
+          inputmode="decimal"
+          aria-label="Amount"
+          placeholder="Amount"
+          aria-invalid={!!badAmount}
+          bind:value={oneText}
+        />
         <input
           class="field"
           type="date"
           aria-label="Date"
           min={asOf}
+          aria-invalid={!!badDate}
           value={oneDate || addDays(asOf, 7)}
           onchange={(e) => (oneDate = e.currentTarget.value)}
         />
-        <Button size="s" type="submit" disabled={!oneMinor}>Add</Button>
+        <Button size="s" type="submit" disabled={!oneMinor || !!badDate}>Add</Button>
       </form>
+      <Why text={badAmount || badDate} />
     {:else if picked}
       <select class="field" aria-label="Bill" value={picked.ref.id} onchange={(e) => (bill = +e.currentTarget.value)}>
         {#each unpaid as b (b.ref.id)}<option value={b.ref.id}>

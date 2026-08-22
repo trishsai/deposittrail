@@ -3,13 +3,14 @@
   import { call } from '../../lib/api/client';
   import type { Assumption } from '../../lib/api/types';
   import { openDrill } from '../../lib/evidence/open';
-  import { addDays, money, parseAmount, words } from '../../lib/format';
+  import { addDays, amountFault, dateFault, money, parseAmount, words } from '../../lib/format';
   import { app, changed } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Pill from '../../lib/ui/Pill.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
+  import Why from '../../lib/ui/Why.svelte';
   let _: { close?: () => void } = $props();
   const business_id = app.business!.id,
     currency = app.business!.currency;
@@ -48,11 +49,25 @@
       problem(e);
     }
   }
-  function setAmount(a: Assumption, text: string) {
-    const minor = parseAmount(text, currency);
-    if (minor == null) return say('Enter an amount such as 450 or 450.00.', { tone: 'problem' });
+  // A value that cannot be used goes back to what it was, and says so.
+  const typed = (a: Assumption) => money(a.amount!).replace(/[^\d.,]/g, '');
+  function setAmount(a: Assumption, input: HTMLInputElement) {
+    const minor = parseAmount(input.value, currency);
+    if (minor == null) {
+      input.value = typed(a);
+      return say('Not changed. Type an amount such as 450.00.', { tone: 'problem' });
+    }
     const negative = (a.amount?.minor ?? 0) < 0;
     void save({ ...plain(a), amount: { minor: negative ? -minor : minor, currency } }, 'Assumption updated.');
+  }
+
+  function setDays(a: Assumption, input: HTMLInputElement) {
+    const days = input.valueAsNumber;
+    if (!Number.isInteger(days) || days < -60 || days > 365) {
+      input.value = String(a.delay_days);
+      return say('Not changed. Type whole days, from −60 to 365.', { tone: 'problem' });
+    }
+    void save({ ...plain(a), delay_days: days }, 'Assumption updated.');
   }
 
   let name = $state(''),
@@ -62,6 +77,8 @@
     cadence = $state('once');
   const asOf = app.business!.as_of_date ?? new Date().toISOString().slice(0, 10);
   const minor = $derived(parseAmount(amount, currency));
+  const badAmount = $derived(amountFault(amount, currency)),
+    badDate = $derived(dateFault(date, asOf));
   async function add(e: SubmitEvent) {
     e.preventDefault();
     await save(
@@ -89,7 +106,7 @@
 >
   <section class="well">
     <h2>Add something the records do not know about</h2>
-    <form onsubmit={add}>
+    <form onsubmit={add} novalidate>
       <input
         class="field"
         aria-label="Name"
@@ -97,7 +114,14 @@
         maxlength="200"
         bind:value={name}
       />
-      <input class="field num" inputmode="decimal" aria-label="Amount" placeholder="Amount" bind:value={amount} />
+      <input
+        class="field num"
+        inputmode="decimal"
+        aria-label="Amount"
+        placeholder="Amount"
+        aria-invalid={!!badAmount}
+        bind:value={amount}
+      />
       <select class="field" aria-label="Money in or out" bind:value={flow}>
         <option value="out">Money out</option><option value="in">Money in</option>
       </select>
@@ -106,6 +130,7 @@
         type="date"
         aria-label="First date"
         min={asOf}
+        aria-invalid={!!badDate}
         value={date || addDays(asOf, 7)}
         onchange={(e) => (date = e.currentTarget.value)}
       />
@@ -117,8 +142,9 @@
           Yearly
         </option>
       </select>
-      <Button size="s" tone="dark" type="submit" disabled={!name.trim() || !minor}>Add</Button>
+      <Button size="s" tone="dark" type="submit" disabled={!name.trim() || !minor || !!badDate}>Add</Button>
     </form>
+    <Why text={badAmount || badDate} />
   </section>
   {#if q.error}<p role="alert">{q.error.message}</p>{/if}
   {#each groups as g (g.title)}
@@ -145,8 +171,7 @@
                     max="365"
                     aria-label="{a.label}: days after the due date"
                     value={a.delay_days}
-                    onchange={(e) =>
-                      save({ ...plain(a), delay_days: e.currentTarget.valueAsNumber }, 'Assumption updated.')}
+                    onchange={(e) => setDays(a, e.currentTarget)}
                   />days
                 </label>
               {:else if a.amount}
@@ -154,8 +179,8 @@
                   class="field num"
                   inputmode="decimal"
                   aria-label="{a.label}: amount"
-                  value={money(a.amount).replace(/[^\d.,]/g, '')}
-                  onchange={(e) => setAmount(a, e.currentTarget.value)}
+                  value={typed(a)}
+                  onchange={(e) => setAmount(a, e.currentTarget)}
                 />
               {:else if a.rate_ppm != null}<span class="num">{a.rate_ppm / 10_000}%</span>{/if}
             </span>
@@ -238,9 +263,15 @@
   .well:first-child {
     margin-top: 0;
   }
-  @container room (max-width:1090px) {
+  @container sheet (max-width: 860px) {
     form {
-      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    }
+    form > input[maxlength] {
+      grid-column: span 2;
+    }
+    form > input[inputmode] {
+      grid-column: span 2;
     }
   }
 </style>

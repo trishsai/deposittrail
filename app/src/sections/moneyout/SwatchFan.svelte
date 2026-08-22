@@ -60,10 +60,10 @@
   };
 </script>
 
-<div class="sf" role="toolbar" tabindex="-1" aria-label="Spending categories" onkeydown={key}>
+<div class={['sf', sel && 'chosen']} role="toolbar" tabindex="-1" aria-label="Spending categories" onkeydown={key}>
   {#each shown as it, i (it.id)}{const on = $derived(it.id === sel)}<button
       bind:this={els[i]}
-      class={['c', on && 'on', i > at && 'right', tall(it.share, i === at) < 88 && 'low']}
+      class={['c stand', on && 'on', i > at && 'right', tall(it.share, i === at) < 88 && 'low']}
       aria-pressed={on}
       tabindex={i === at ? 0 : -1}
       aria-label="{it.title}: {it.figure}. {it.note}"
@@ -85,7 +85,7 @@
       </span>
     </button>{/each}
   {#if rest.length}<button
-      class="c right more"
+      class="c stand right more"
       style:width="{front}px"
       style:height="{room + 40}px"
       style:--x="{x(n - 1)}px"
@@ -111,7 +111,7 @@
     left: 0;
     bottom: -40px;
     border-radius: 24px;
-    color: #1a1a1b;
+    color: var(--on-mat);
     box-shadow: var(--sh-card);
     transform: translate3d(var(--x), var(--y), 0);
     transition: transform var(--d-open) var(--drawer);
@@ -127,7 +127,17 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
   }
   :global([data-theme='dark']) .mat {
-    filter: brightness(0.86);
+    filter: brightness(0.9);
+  }
+  /* One colour leads at a time: the others keep their hue but fall quiet. */
+  .mat {
+    transition: filter 420ms ease;
+  }
+  .chosen .c:not(.on) .mat {
+    filter: saturate(0.42);
+  }
+  :global([data-theme='dark']) .chosen .c:not(.on, .more) .mat {
+    filter: saturate(0.5) brightness(0.72);
   }
   .tx {
     position: absolute;
@@ -152,17 +162,35 @@
     font-weight: 600;
     letter-spacing: -0.026em;
   }
-  /* A short card has room for one line above its amount. */
+  /* A short card has room for two small lines above its amount. */
+  .low .tx {
+    top: 10px;
+  }
   .low .t {
-    white-space: nowrap;
+    font-size: 0.8125rem;
+    line-height: 1.12;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .low b {
+    margin-top: 3px;
+  }
+  .more {
+    color: var(--ink);
+  }
+  .more .mat {
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--glass-edge);
+    filter: none;
   }
   .on b {
-    font-size: 1.375rem;
+    font-size: var(--t-title);
   }
   .on .t {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
   }
   small {
     display: block;

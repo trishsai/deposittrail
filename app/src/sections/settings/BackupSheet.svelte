@@ -74,11 +74,10 @@
   <form class="well fields" onsubmit={create}>
     <h2>Make a backup</h2>
     <label>
-      Passphrase
-      <input type="password" bind:value={pass} autocomplete="new-password" />
-      <span class="hint">At least 8 characters. It cannot be recovered if you forget it.</span>
+      Passphrase<input type="password" bind:value={pass} autocomplete="new-password" aria-describedby="pass-hint" />
     </label>
     <label>Type it again<input type="password" bind:value={again} autocomplete="new-password" /></label>
+    <span class="hint" id="pass-hint">At least 8 characters. It cannot be recovered if you forget it.</span>
     <div class="actions">
       <Button type="submit" tone="dark" busy={busy === 'create'} disabled={!ready}>Back up</Button>
       {#if again && pass !== again}<span class="hint">The two do not match yet.</span>{/if}
@@ -90,8 +89,13 @@
   </form>
   <form class="well fields" onsubmit={inspect}>
     <h2>Restore from a backup</h2>
-    <label>Backup file<input bind:value={path} oninput={() => (found = null)} spellcheck="false" /></label>
-    {#if isTauri}<div class="actions"><Button size="s" onclick={choose}>Choose file</Button></div>{/if}
+    <label class="wide">
+      Backup file
+      <span class="file">
+        <input class="field" bind:value={path} oninput={() => (found = null)} spellcheck="false" />
+        {#if isTauri}<Button onclick={choose}>Choose file</Button>{/if}
+      </span>
+    </label>
     <label>Its passphrase<input type="password" bind:value={openPass} autocomplete="off" /></label>
     <div class="actions">
       <Button type="submit" busy={busy === 'inspect'} disabled={!path.trim() || !openPass}>Look inside</Button>
@@ -113,6 +117,15 @@
 <style>
   .well {
     align-content: start;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+  .well > :global(:not(label)),
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .file {
+    display: flex;
+    gap: 8px;
   }
   .path {
     overflow-wrap: anywhere;

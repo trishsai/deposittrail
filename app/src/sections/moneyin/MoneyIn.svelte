@@ -18,6 +18,7 @@
   import { broken, routeTitle } from '../../lib/ui/route';
   import QueueRow from './QueueRow.svelte';
   import RouteList from './RouteList.svelte';
+  import { edges } from '../../lib/design/edges';
 
   const id = () => (app.business ? { business_id: app.business.id } : null);
   const queue = query('exceptions_list', () => app.business && { business_id: app.business.id, status: 'open' });
@@ -165,7 +166,7 @@
   </div>
 
   {#if route}
-    <Panel class="ctl" r={28} fill="var(--glass)" edge="var(--glass-edge)">
+    <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
       <b class="ttl">{routeTitle(route)}</b>
       <span class="sub num">{money(route.amount)}, {day(route.date, app.business?.as_of_date ?? undefined)}</span>
       <Button size="s" tone="dark" onclick={(e) => openRef(surface(e, '.panel'), route.ref, routeTitle(route))}>
@@ -177,7 +178,7 @@
   <RouteList bind:selection bind:filter shelfTop={stage.shelfY} listLeft={stage.nestW + 20} />
 
   <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-    <Panel class="rules" shape="knob-tr" r={38} bite={64} ring={9} fill="var(--well)" edge="none">
+    <Panel class="rules" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
       <h2>Learned rules</h2>
       {#if rules.data?.length}
         <ul>
@@ -192,7 +193,7 @@
     </Panel>
     <div class="kn">
       <Orb
-        size={54}
+        size={50}
         tone="dark"
         label="Open matching rules"
         onclick={(e: MouseEvent) => openSheet(surface(e), 'rules')}
@@ -205,11 +206,11 @@
   <div class="queue" bind:this={queueBox}>
     <div class="nh">
       <h2>To review</h2>
-      <button onclick={(e) => openSheet(surface(e, '.queue'), 'queue')}>
+      <button class="seeall" onclick={(e) => openSheet(surface(e, '.queue'), 'queue')}>
         {queue.data ? `${plural(queue.data.total_count, 'item')}, see all` : 'See all'}
       </button>
     </div>
-    <div class="q">
+    <div class="q" {@attach edges}>
       {#each items.slice(0, 40) as e, i (e.id)}<button
           class="qr"
           onclick={(ev) => openRef(ev.currentTarget, e.ref, e.title)}
@@ -251,9 +252,9 @@
 <style>
   .top {
     position: absolute;
-    left: 22px;
-    right: 22px;
-    top: 14px;
+    left: var(--st-edge);
+    right: var(--st-edge);
+    top: var(--st-top);
     display: flex;
     justify-content: space-between;
   }
@@ -262,8 +263,8 @@
   }
   .say {
     position: absolute;
-    left: 32px;
-    top: 80px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(calc(100% - 320px), 440px);
   }
   h1 {
@@ -277,7 +278,7 @@
   .say p {
     margin-top: 10px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.4;
   }
   .say ul {
@@ -285,7 +286,7 @@
     display: grid;
     justify-items: start;
     gap: 3px;
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
   }
   .say ul + p {
     margin-top: 6px;
@@ -299,8 +300,8 @@
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 72px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 248px;
     padding: 15px 17px 15px;
     display: grid;
@@ -308,7 +309,7 @@
     gap: 3px;
   }
   .ttl {
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.015em;
     line-height: 1.22;
@@ -327,11 +328,6 @@
     margin-top: 8px;
     box-shadow: none;
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.rules) {
     height: 100%;
     padding: 18px 18px;
@@ -341,7 +337,7 @@
     overflow: hidden;
   }
   .nest h2 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     max-width: calc(100% - 60px);
   }
   .nest ul {
@@ -370,13 +366,8 @@
   .nest .empty {
     margin-top: 16px;
   }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
-  }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.25;
@@ -403,10 +394,6 @@
     align-items: baseline;
     gap: 8px;
     padding: 0 18px 10px;
-  }
-  .nh button {
-    color: var(--ink-3);
-    font-size: var(--t-label);
   }
   .q {
     flex: 1;

@@ -64,7 +64,7 @@
 >
   {#each slabs as s, i (s.id)}<button
       bind:this={els[i]}
-      class={['slab', i === sel && 'on']}
+      class={['slab stand', i === sel && 'on']}
       aria-pressed={i === sel}
       tabindex={i === Math.max(0, sel) ? 0 : -1}
       aria-label="{s.name}{s.fresh ? ', new' : ''}, {s.figure}, {s.per100} of every $100"
@@ -97,8 +97,8 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    color: #1a1a1b;
-    box-shadow: 0 -6px 18px -8px rgba(50, 50, 70, 0.32);
+    color: var(--on-mat);
+    box-shadow: 0 -6px 18px -8px var(--cast);
     transform: translate3d(0, var(--dy), 0);
     transition: transform var(--d-open) var(--drawer);
   }
@@ -136,7 +136,7 @@
     display: inline-block;
   }
   b {
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     line-height: 30px;
     letter-spacing: -0.02em;

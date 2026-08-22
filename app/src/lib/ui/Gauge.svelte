@@ -34,7 +34,7 @@
       />{/if}
     {#if v > 0.004}<path
         d={arc(0, Math.PI * v, R)}
-        stroke="var(--graphite)"
+        stroke="var(--bar-on)"
         stroke-width="5.5"
         stroke-linecap="round"
         fill="none"

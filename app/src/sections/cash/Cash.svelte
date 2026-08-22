@@ -21,6 +21,7 @@
   import ScenarioPanel from './ScenarioPanel.svelte';
   import WeekSheet from './WeekSheet.svelte';
   import { HORIZON, reset, run, what } from './scenario.svelte';
+  import { edges } from '../../lib/design/edges';
 
   const business_id = app.business!.id;
   if (what.business !== business_id) {
@@ -124,7 +125,7 @@
       </p>
     </div>
 
-    <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+    <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
       {#if week}
         <div class="ctl-h"><b>{span(week.week_start, week.week_end)}</b></div>
         <p class="num">{money(week.outflows)} out<br />{money(week.inflows)} expected in</p>
@@ -167,14 +168,14 @@
       />
     {/if}
 
-    <div class="path" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 86}px">
-      <Panel class="pathp" r={36}>
+    <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 88}px">
+      <Panel class="pathp" r={32}>
         <BalancePath {base} changed={trial} onopen={openDay} />
       </Panel>
     </div>
 
     <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-      <Panel class="asm" shape="knob-tr" r={38} bite={68} ring={9} fill="var(--well)" edge="none" bind:el={assume}>
+      <Panel class="asm" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none" bind:el={assume}>
         <h2>Assumptions</h2>
         <p>
           {plural(averages, 'money-in estimate')} and {plural(habits, 'payment habit')}. Change any of them.
@@ -185,7 +186,7 @@
       </Panel>
       <div class="kn">
         <Orb
-          size={58}
+          size={50}
           tone="dark"
           label="Open assumptions"
           onclick={() => openLayer(assume!, AssumptionsSheet, {}, 'Assumptions')}
@@ -194,7 +195,7 @@
     </div>
   </div>
 
-  <div class="aside cash-aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
+  <div class="aside cash-aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
     <ScenarioPanel asOf={base.as_of} />
     <CanPay asOf={base.as_of} />
     {#if shownOutlook}<LowPoint low={shownOutlook.lowest_low} {weeks} onopen={openWeek} />{/if}
@@ -218,8 +219,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(calc(100% - 340px), 440px);
     pointer-events: none;
   }
@@ -234,14 +235,14 @@
   .say p {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
     max-width: 36ch;
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 250px;
     padding: 17px 18px;
   }
@@ -264,19 +265,9 @@
     flex: 1;
     padding: 0 6px;
   }
-  .path {
-    position: absolute;
-    right: 14px;
-    bottom: 14px;
-  }
-  .path :global(.pathp) {
+  .bay :global(.pathp) {
     height: 100%;
     padding: 16px 18px 12px;
-  }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
   }
   .nest :global(.asm) {
     height: 100%;
@@ -285,7 +276,7 @@
     flex-direction: column;
   }
   .nest h2 {
-    font-size: 1.1875rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     max-width: calc(100% - 56px);
@@ -301,11 +292,6 @@
   .go {
     margin-top: auto;
   }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
-  }
   .cash-aside {
     grid-template-rows: auto auto;
     align-content: start;
@@ -315,7 +301,7 @@
   }
   .fail {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     top: 210px;
     color: var(--ink-2);
   }
@@ -327,15 +313,19 @@
       width: calc(100% - 290px);
     }
     h1 {
-      font-size: 2.5rem;
+      font-size: var(--t-big);
     }
   }
   @container room (max-width:1090px) {
     .cash-aside {
       grid-template-columns: 1fr 1fr;
-      grid-template-rows: auto;
+      grid-template-rows: auto 1fr;
+      align-items: start;
       padding: 0 10px 14px;
       overflow: visible;
+    }
+    .cash-aside > :global(:nth-child(2)) {
+      grid-area: 1 / 2 / span 2;
     }
   }
 </style>

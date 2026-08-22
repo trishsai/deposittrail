@@ -11,6 +11,7 @@
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
   import { saveTour, showTour, tour } from './state.svelte';
+  import { edges } from '../design/edges';
 
   const q = query('sample_tour', () => (app.business?.is_sample ? { business_id: app.business.id } : null));
   const stops = $derived(app.business?.is_sample ? (q.data ?? []) : []);
@@ -46,7 +47,7 @@
   <div class="tour">
     <button
       bind:this={toggle}
-      class="tab press"
+      class="tab key"
       aria-label="Sample tour, {done} of {stops.length} opened"
       aria-expanded={open}
       onclick={() => (open = !open)}
@@ -54,7 +55,7 @@
       <Icon name="spark" size={13} w={2} />Tour
     </button>
     {#if open}
-      <div class="list" role="region" aria-label="Sample tour">
+      <div class="list" {@attach edges} role="region" aria-label="Sample tour">
         <header>
           <h2>Things to check</h2>
           <span class="num count">{done} of {stops.length}</span>
@@ -93,8 +94,8 @@
 <style>
   .tour {
     position: absolute;
-    top: 11px;
-    left: calc(50% + 108px);
+    top: 7px;
+    left: calc(50% + 96px);
     pointer-events: auto;
   }
   .tab::after {
@@ -107,7 +108,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 32px;
+    height: 30px;
     white-space: nowrap;
     padding: 0 12px;
     border-radius: 99px;
@@ -119,7 +120,7 @@
   }
   .list {
     position: absolute;
-    top: 42px;
+    top: 38px;
     left: 50%;
     translate: -62% 0;
     width: min(372px, calc(100vw - 140px));
@@ -138,7 +139,7 @@
   }
   h2 {
     flex: 1;
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.02em;
   }
@@ -151,6 +152,7 @@
     font-size: var(--t-micro);
     color: var(--ink-2);
     text-decoration: underline;
+    text-decoration-color: var(--ink-faint);
     text-underline-offset: 3px;
   }
   .list > p {

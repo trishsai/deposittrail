@@ -22,6 +22,7 @@
   import OffersSheet from './OffersSheet.svelte';
   import ReviewSheet from './ReviewSheet.svelte';
   import { per100, periods, shortName } from './words';
+  import { edges } from '../../lib/design/edges';
 
   const intent = nav.intent as { processor_id?: number } | null;
   let processor = $state(String(intent?.processor_id ?? 0)),
@@ -235,8 +236,8 @@
       <Segmented size="s" label="Period" options={periods} bind:value={period} />
     </div>
 
-    <div class="lower" style:left="{stage.nestW + 14}px" style:top="{stage.shelfY + 70}px">
-      <Panel class="rate" r={36}>
+    <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 56}px">
+      <Panel class="rate" r={32}>
         <div class="rh">
           <div>
             <h2>{one ? one.label : 'Rate over time'}</h2>
@@ -268,7 +269,7 @@
     </div>
 
     <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-      <Panel class="contract" shape="knob-tr" r={38} bite={66} ring={9} fill="var(--well)" edge="none">
+      <Panel class="contract" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
         <h2>Contract<br />check</h2>
         {#if compare}
           <p class="who">{shortName(compare.processor.name)}</p>
@@ -289,7 +290,7 @@
       </Panel>
       <div class="kn">
         <Orb
-          size={54}
+          size={50}
           tone="dark"
           label={compare ? 'See the calculation' : 'Enter contract rates'}
           onclick={(e: MouseEvent) =>
@@ -313,9 +314,9 @@
   {/if}
 </div>
 
-<div class="aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
+<div class="aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
   {#if d}
-    <Panel class="by" r={40} ring={7} fill="var(--well-2)" edge="none">
+    <Panel class="by" r={36} ring={7} fill="var(--well-2)" edge="none">
       <h2>By processor</h2>
       {#each d.by_processor as p (p.processor.id)}
         <button
@@ -332,10 +333,10 @@
       {:else}<p class="quiet">No card fees in this period.</p>{/each}
     </Panel>
 
-    <Panel class="watch" r={40} ring={7} fill="var(--well)" edge="none">
+    <Panel class="watch" r={36} ring={7} fill="var(--well)" edge="none">
       <h2>Worth a question</h2>
       <p class="quiet">New fee names and unusual rises, last 90 days</p>
-      <div class="list">
+      <div class="list" {@attach edges}>
         {#each watched as w (w.key)}
           <button class="w" onclick={(e) => openDrill(surface(e), w.drill, w.title)}>
             <span class="tag">{w.tag}</span>
@@ -349,7 +350,7 @@
       </div>
     </Panel>
 
-    {#if parts.length && stage.h > 880}<Panel class="kinds" r={40} ring={7} fill="var(--well)" edge="none">
+    {#if parts.length && stage.h > 880}<Panel class="kinds" r={36} ring={7} fill="var(--well)" edge="none">
         <h2>Fee kinds</h2>
         {#each parts as c (c.kind)}
           <button
@@ -363,7 +364,7 @@
         {/each}
       </Panel>{/if}
 
-    <Panel class="offers" r={40} ring={7} fill="var(--well-2)" edge="none">
+    <Panel class="offers" r={36} ring={7} fill="var(--well-2)" edge="none">
       <div class="oh">
         <h2>Compare offers</h2>
         <Button size="s" onclick={openOffers}>{offers.data?.length ? 'Open worksheet' : 'Add a quote'}</Button>
@@ -395,8 +396,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
   }
   h1 {
     font-size: min(var(--t-display), 3.1rem, var(--fit, 3.1rem));
@@ -412,7 +413,7 @@
   .say p {
     margin-top: 10px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
   }
   .acts {
@@ -423,19 +424,14 @@
   }
   .band {
     position: absolute;
-    left: 22px;
-    right: 22px;
+    left: var(--st-edge);
+    right: var(--st-edge);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 8px 16px;
   }
-  .lower {
-    position: absolute;
-    right: 18px;
-    bottom: 18px;
-  }
-  .lower :global(.rate) {
+  .bay :global(.rate) {
     height: 100%;
     padding: 18px 20px 14px;
     display: flex;
@@ -448,7 +444,7 @@
     gap: 12px;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.22;
@@ -469,11 +465,6 @@
     min-height: 90px;
     margin-top: 30px;
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.contract) {
     height: 100%;
     padding: 16px 18px;
@@ -481,7 +472,7 @@
     flex-direction: column;
   }
   .nest h2 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
   }
   .who {
     color: var(--ink-3);
@@ -498,7 +489,7 @@
     color: var(--ink-2);
   }
   .cmp b {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     color: var(--ink);
     text-align: right;
@@ -519,11 +510,6 @@
   }
   .add {
     margin-top: auto;
-  }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
   }
   .aside {
     grid-auto-rows: max-content;
@@ -582,7 +568,7 @@
     grid-column: 2;
     grid-row: 1 / 3;
     align-self: center;
-    font-size: 1.1875rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.026em;
   }
@@ -613,7 +599,7 @@
     color: var(--st-unsure);
     border-radius: 99px;
     padding: 0 9px;
-    font-size: 11.5px;
+    font-size: var(--t-micro);
     font-weight: 600;
     line-height: 22px;
   }
@@ -628,7 +614,7 @@
     font-size: var(--t-micro);
   }
   .wf {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
   }
   .note {
     grid-column: 1 / -1;
@@ -665,12 +651,14 @@
   }
   .gone {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     top: 210px;
     max-width: 44ch;
   }
   @container room (max-width:1090px) {
     .aside {
+      align-items: start;
+      overflow: visible;
       grid-template: 'a b' auto 'c b' auto 'd b' auto / 1fr 1fr;
       padding: 0 10px 14px;
     }

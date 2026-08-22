@@ -9,6 +9,7 @@
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Why from '../../lib/ui/Why.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
@@ -29,6 +30,8 @@
       use(saved);
     } else void fresh(inv.data.reminders.length ? 'second' : 'first');
   });
+  const empty = $derived(!!draft && (!draft.subject.trim() || !draft.body.trim()));
+  const badEmail = $derived(!!draft?.to_email && !/^\S+@\S+\.\S+$/.test(draft.to_email.trim()));
   function use(r: ReminderDraft) {
     draft = { ...r };
     pristine = r.subject + r.body;
@@ -106,21 +109,31 @@
   {/snippet}
   {#if draft}
     <section class="well">
-      <label class="lbl">Subject<input class="field" bind:value={draft.subject} /></label>
-      <label class="lbl body">Message<textarea class="field" rows="12" bind:value={draft.body}></textarea></label>
+      <label class="lbl">
+        Subject<input class="field" maxlength="200" aria-invalid={!draft.subject.trim()} bind:value={draft.subject} />
+      </label>
+      <label class="lbl body">
+        Message<textarea class="field" rows="12" aria-invalid={!draft.body.trim()} bind:value={draft.body}></textarea>
+      </label>
       <label class="lbl">
         Their email, optional<input
           class="field"
           type="email"
+          aria-invalid={badEmail}
           value={draft.to_email ?? ''}
           oninput={(e) => (draft!.to_email = e.currentTarget.value || null)}
         />
       </label>
+      <Why
+        text={empty
+          ? 'A reminder needs a subject and a message.'
+          : badEmail && 'That does not look like an email address. Leave it empty if you do not have one.'}
+      />
     </section>
   {:else if inv.error}<p role="alert">{inv.error.message}</p>{/if}
   {#snippet side()}
     {#if s && inv.data}
-      <Panel class="s" r={36} fill="var(--well)" edge="none">
+      <Panel class="s" r={32} fill="var(--well)" edge="none">
         <h2>Filled from your records</h2>
         <dl>
           <dt>Invoice</dt>
@@ -143,9 +156,9 @@
     {/if}
   {/snippet}
   {#snippet footer()}
-    <Button disabled={!draft} onclick={file}>Save as a file</Button>
-    <Button disabled={!draft} onclick={keep}>Save draft</Button>
-    <Button tone="dark" disabled={!draft} onclick={copy}>Copy text</Button>
+    <Button disabled={!draft || empty || badEmail} onclick={file}>Save as a file</Button>
+    <Button disabled={!draft || empty || badEmail} onclick={keep}>Save draft</Button>
+    <Button tone="dark" disabled={!draft || empty} onclick={copy}>Copy text</Button>
   {/snippet}
 </SheetFrame>
 
@@ -160,7 +173,7 @@
     min-height: 200px;
   }
   :global(.sf-side .s) {
-    padding: 20px;
+    padding: 18px 22px;
   }
   dl {
     display: grid;

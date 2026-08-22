@@ -66,7 +66,7 @@
     <div class="grid" style:--n={cols.length}>
       <span></span>
       {#each cols as c, i (c.m.ref.kind + c.m.ref.id)}<button
-          class="doc"
+          class="doc key"
           onclick={(e) => openRef(e.currentTarget, c.m.ref, c.m.description)}
         >
           {c.m.ref.kind === 'vendor_bill' ? `Bill ${i + 1}` : `Payment ${i}`}
@@ -153,7 +153,11 @@
     font-weight: 600;
     box-shadow: none;
   }
-  .joined:first-of-type {
+  .k + .joined {
     border-radius: 12px 0 0 12px;
+  }
+  .joined:has(+ .k),
+  .joined:last-child {
+    border-radius: 0 12px 12px 0;
   }
 </style>

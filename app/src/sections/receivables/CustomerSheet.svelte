@@ -33,56 +33,62 @@
       d.next_action,
     )}"
   >
-    <h2>Invoices</h2>
-    <table>
-      <thead>
-        <tr><th>Invoice</th><th>Due</th><th>State</th><th class="r">Amount</th><th class="r">Open</th></tr>
-      </thead>
-      <tbody>
-        {#each all ? invoices : invoices.slice(0, 8) as i (i.ref.id)}<tr>
-            <th scope="row">
-              <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), i.ref, i.number)}>
-                {i.number}
-              </button>
-            </th>
-            <td>{i.due_on ? day(i.due_on, asOf) : ''}</td>
-            <td>
-              {#if i.status === 'paid'}<Pill tone="ok" icon="check" label="Paid" />
-              {:else if i.days_overdue > 0}<Pill
-                  tone="late"
-                  icon="clock"
-                  label="{plural(i.days_overdue, 'day')} late"
-                />
-              {:else if i.status === 'disputed'}<Pill tone="unsure" icon="gap" label="Disputed" />
-              {:else if i.status === 'void'}<Pill tone="unsure" icon="x" label="Void" />
-              {:else}<Pill tone="wait" icon="clock" label={i.status === 'partial' ? 'Part paid' : 'Not due'} />{/if}
-            </td>
-            <td class="r num">{money(i.amount)}</td>
-            <td class="r num">{money(i.open)}</td>
-          </tr>{/each}
-      </tbody>
-    </table>
-    {#if invoices.length > 8}<Button size="s" onclick={() => (all = !all)}>
-        {all ? 'Show fewer' : `Show all ${invoices.length}`}
-      </Button>{/if}
-    {#if d.promises.length}<h2>Promises</h2>
-      <PromiseList promises={d.promises} />{/if}
-    <h2>Payments received</h2>
-    {#if d.payments.length}<table>
+    <section class="well">
+      <h2>Invoices</h2>
+      <table>
+        <thead>
+          <tr><th>Invoice</th><th>Due</th><th>State</th><th class="r">Amount</th><th class="r">Open</th></tr>
+        </thead>
         <tbody>
-          {#each d.payments.slice(0, 12) as p (p.ref.kind + p.ref.id)}<tr>
+          {#each all ? invoices : invoices.slice(0, 8) as i (i.ref.id)}<tr>
               <th scope="row">
-                <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), p.ref, p.description)}>
-                  {p.description}
+                <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), i.ref, i.number)}>
+                  {i.number}
                 </button>
               </th>
-              <td>{p.date ? day(p.date, asOf) : ''}</td>
-              <td class="r num">{money(p.amount)}</td>
+              <td>{i.due_on ? day(i.due_on, asOf) : ''}</td>
+              <td>
+                {#if i.status === 'paid'}<Pill tone="ok" icon="check" label="Paid" />
+                {:else if i.days_overdue > 0}<Pill
+                    tone="late"
+                    icon="clock"
+                    label="{plural(i.days_overdue, 'day')} late"
+                  />
+                {:else if i.status === 'disputed'}<Pill tone="unsure" icon="gap" label="Disputed" />
+                {:else if i.status === 'void'}<Pill tone="unsure" icon="x" label="Void" />
+                {:else}<Pill tone="wait" icon="clock" label={i.status === 'partial' ? 'Part paid' : 'Not due'} />{/if}
+              </td>
+              <td class="r num">{money(i.amount)}</td>
+              <td class="r num">{money(i.open)}</td>
             </tr>{/each}
         </tbody>
-      </table>{:else}<p class="dim">No payments from this customer are matched yet.</p>{/if}
+      </table>
+      {#if invoices.length > 8}<Button size="s" onclick={() => (all = !all)}>
+          {all ? 'Show fewer' : `Show all ${invoices.length}`}
+        </Button>{/if}
+    </section>
+    {#if d.promises.length}<section class="well">
+        <h2>Promises</h2>
+        <PromiseList promises={d.promises} />
+      </section>{/if}
+    <section class="well">
+      <h2>Payments received</h2>
+      {#if d.payments.length}<table>
+          <tbody>
+            {#each d.payments.slice(0, 12) as p (p.ref.kind + p.ref.id)}<tr>
+                <th scope="row">
+                  <button class="link" onclick={(e) => openRef(e.currentTarget.closest('tr'), p.ref, p.description)}>
+                    {p.description}
+                  </button>
+                </th>
+                <td>{p.date ? day(p.date, asOf) : ''}</td>
+                <td class="r num">{money(p.amount)}</td>
+              </tr>{/each}
+          </tbody>
+        </table>{:else}<p class="dim">No payments from this customer are matched yet.</p>{/if}
+    </section>
     {#snippet side()}
-      <Panel class="s" r={36} fill="var(--well)" edge="none">
+      <Panel class="s" r={32} fill="var(--well)" edge="none">
         <h2>How they pay</h2>
         <Lateness pattern={d.pattern} />
         <p class="dim">
@@ -90,7 +96,7 @@
         </p>
         {#if d.pattern}<p class="dim">Rests on {plural(d.pattern.sample_size, 'paid invoice')}.</p>{/if}
       </Panel>
-      {#if d.summary.open.minor > 0}<Panel class="s" r={36} fill="var(--well-2)" edge="none">
+      {#if d.summary.open.minor > 0}<Panel class="s" r={32} fill="var(--well-2)" edge="none">
           <h2>Effect on cash</h2>
           <LateEffect customerId={ref.id} name={d.summary.name} />
         </Panel>{/if}
@@ -105,7 +111,7 @@
 
 <style>
   :global(.sf-side .s) {
-    padding: 20px;
+    padding: 18px 22px;
   }
   :global(.sf-side .s .dim) {
     margin-top: 8px;

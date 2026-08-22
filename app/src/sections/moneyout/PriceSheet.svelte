@@ -95,15 +95,15 @@
     display: grid;
     place-items: center;
     border-radius: 30% 30% 20% 20% / 16% 16% 12% 12%;
-    color: #1a1a1b;
+    color: var(--on-mat);
     font: 360 1.0625rem var(--serif);
     text-align: center;
     box-shadow: var(--sh-card);
-    background: linear-gradient(155deg, #efebe1, #d3d0bf);
+    background: linear-gradient(155deg, var(--gold-1), var(--gold-3));
     clip-path: polygon(14% 0, 86% 0, 78% 10%, 100% 24%, 96% 100%, 4% 100%, 0 24%, 22% 10%);
   }
   .now {
-    background: linear-gradient(155deg, #fafafd, #c9cdf0);
+    background: linear-gradient(155deg, var(--tide-1), var(--tide-d));
   }
   figcaption {
     display: grid;
@@ -111,7 +111,7 @@
     line-height: 1.2;
   }
   figcaption b {
-    font-size: 1.625rem;
+    font-size: var(--t-figure);
     font-weight: 600;
     letter-spacing: -0.03em;
   }

@@ -19,6 +19,7 @@
     <button
       type="button"
       role="radio"
+      class="hov"
       aria-checked={k === value}
       aria-label={k}
       title={k[0]!.toUpperCase() + k.slice(1)}

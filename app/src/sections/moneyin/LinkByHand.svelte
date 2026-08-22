@@ -12,6 +12,7 @@
   import Segmented from '../../lib/ui/Segmented.svelte';
   import { matchDecision } from './decisions';
   import { untrack } from 'svelte';
+  import { edges } from '../../lib/design/edges';
 
   let { d, onclose }: { d: RouteDetail; onclose: () => void } = $props();
   const business_id = app.business!.id;
@@ -121,7 +122,7 @@
         placeholder="Search bank text or amount"
         aria-label="Search bank deposits"
       />
-      <ul role="radiogroup" aria-label="Bank deposit">
+      <ul {@attach edges} role="radiogroup" aria-label="Bank deposit">
         {#each bankRows as r (r.ref.id)}<li>
             <label class={['pick', bank === r.ref.id && 'on']}>
               <input type="radio" name="bank" checked={bank === r.ref.id} onchange={() => (bank = r.ref.id)} />
@@ -153,7 +154,7 @@
           placeholder="Search name, number or amount"
           aria-label="Search records"
         />
-        <ul aria-label="Records">
+        <ul {@attach edges} aria-label="Records">
           {#each recRows as r (r.ref.kind + r.ref.id)}<li>
               <label class={['pick', picked(r.ref) && 'on']}>
                 <input type="checkbox" checked={picked(r.ref)} onchange={() => toggle(r.ref)} />
@@ -219,7 +220,7 @@
     padding-right: 60px;
   }
   h1 {
-    font-size: 1.5rem;
+    font-size: var(--t-figure);
     font-weight: 600;
     letter-spacing: -0.03em;
   }
@@ -240,7 +241,7 @@
     --field-fill: var(--pearl);
   }
   h2 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
   }

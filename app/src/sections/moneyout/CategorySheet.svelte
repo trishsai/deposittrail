@@ -102,7 +102,7 @@
     <section class="well">
       <div class="rh">
         <h2>Latest rows</h2>
-        <label class="tick">
+        <label class="choice">
           <input type="checkbox" bind:checked={rule} />Also move future rows from the same name
         </label>
       </div>

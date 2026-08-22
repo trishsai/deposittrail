@@ -142,7 +142,7 @@
     padding: 0 4px;
   }
   h3 {
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     font-weight: 600;
   }
   header span {
@@ -165,7 +165,7 @@
     align-content: start;
     padding: 11px 13px;
     border-radius: 16px;
-    color: #1a1a1b;
+    color: var(--on-mat);
     text-align: left;
     box-shadow: 0 6px 14px -10px rgba(50, 50, 70, 0.55);
     animation: slot var(--d-open) var(--drawer) both;
@@ -192,7 +192,7 @@
     line-height: 1.3;
   }
   .slip b {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.028em;
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A keyboard list that only draws the rows in view. Arrows move, Enter opens, rows share one height.
   import type { Snippet } from 'svelte';
+  import { edges } from '../design/edges';
   let {
     count,
     rowHeight,
@@ -73,6 +74,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   class="vl"
+  {@attach edges}
   bind:this={box}
   bind:clientHeight={view}
   onscroll={() => (top = box?.scrollTop ?? 0)}

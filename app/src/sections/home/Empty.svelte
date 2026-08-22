@@ -28,7 +28,7 @@
   </div>
 </div>
 <div class="aside" in:fade={{ duration: 260 }}>
-  <Panel class="what" r={42} ring={7} fill="var(--well)" edge="none">
+  <Panel class="what" r={36} ring={7} fill="var(--well)" edge="none">
     <h2>What each file answers</h2>
     <ul>
       {#each fileAnswers as f (f.file)}
@@ -44,8 +44,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(460px, calc(100% - 64px));
   }
   h1 {
@@ -58,12 +58,12 @@
   .say p {
     margin-top: 14px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     max-width: 40ch;
   }
   .keep {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     right: 32px;
     display: grid;
     justify-items: center;

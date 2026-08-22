@@ -225,10 +225,13 @@
     position: absolute;
     top: 7px;
     transform: translateX(-50%);
-    font-size: 11.5px;
+    font-size: var(--t-micro);
     line-height: 14px;
     color: var(--ink-2);
     white-space: nowrap;
+  }
+  :global([data-theme='dark']) .tick {
+    color: var(--ink);
   }
   .today {
     font-weight: 600;
@@ -248,16 +251,27 @@
     justify-items: center;
     align-content: start;
     padding-top: 3px;
-    color: #1a1a1b;
+    color: var(--on-mat);
     font-size: var(--t-micro);
     font-weight: 600;
     background:
-      linear-gradient(160deg, rgba(255, 255, 255, 0.9), transparent 55%), linear-gradient(180deg, #e9ebf0, #c8cbd3);
+      linear-gradient(160deg, rgba(255, 255, 255, 0.9), transparent 55%),
+      linear-gradient(180deg, var(--sea-1), var(--sea-3));
     box-shadow:
       var(--sh-card),
-      inset 0 0 0 1px rgba(60, 60, 80, 0.14);
+      inset 0 0 0 1px color-mix(in srgb, var(--on-mat) 14%, transparent);
     transition: transform var(--d-quick) var(--arrive);
     transform-origin: 50% 100%;
+  }
+  /* It grows from the track, so the row of charges keeps its line. */
+  @media (hover: hover) and (pointer: fine) {
+    .token:not(.on):hover {
+      transform: scale(1.12, 1.07);
+      z-index: 1;
+      box-shadow:
+        inset 0 0 0 1.5px var(--edge-lit),
+        0 -3px 14px -2px var(--cast);
+    }
   }
   /* A lone charge has the whole day to press. */
   .solo::after {
@@ -267,10 +281,11 @@
   }
   .up {
     background:
-      linear-gradient(160deg, rgba(255, 255, 255, 0.9), transparent 55%), linear-gradient(180deg, #f0e3bd, #d9c68e);
+      linear-gradient(160deg, rgba(255, 255, 255, 0.9), transparent 55%),
+      linear-gradient(180deg, var(--up-1), var(--up-2));
   }
   .trial {
-    background: linear-gradient(170deg, #f8f8fc, #cfe6ee 40%, #d3c9f0 75%, #f6d9cc);
+    background: linear-gradient(170deg, var(--iris-1), var(--iris-a) 40%, var(--iris-b) 75%, var(--iris-c));
   }
   .off {
     background: transparent;
@@ -297,7 +312,7 @@
     color: var(--ink);
     font-weight: 600;
   }
-  :global([data-theme='dark']) .token:not(.on, .off) {
-    filter: brightness(0.82);
+  :global([data-theme='dark']) .token:not(.on, .off, .up, .trial) {
+    background: linear-gradient(180deg, #8fd0ea, #2f7fb2);
   }
 </style>

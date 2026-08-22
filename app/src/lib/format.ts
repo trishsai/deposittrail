@@ -108,5 +108,20 @@ export const parseAmount = (text: string, currency = 'USD') => {
   return Number(m[1] + (m[2] ?? '').padEnd(digits, '0'));
 };
 
+/** What to change about an amount or a date as typed; nothing while the field is blank or fine. */
+export const amountFault = (text: string, currency = 'USD', zero = false) => {
+  if (!text.trim()) return '';
+  const minor = parseAmount(text, currency);
+  if (minor == null) return `Type an amount such as ${exponent(currency) ? '450.00' : '450'}.`;
+  return minor || zero ? '' : 'Type an amount above zero.';
+};
+export const dateFault = (iso: string, from: string, to = '', asOf = from) =>
+  iso && iso < from
+    ? `Choose ${day(from, asOf)} or later.`
+    : iso && to && iso > to
+      ? `Choose ${day(to, asOf)} or earlier.`
+      : '';
+
 /** Engine sentences carry ISO dates; on screen a date is written in words. */
-export const words = (text: string, asOf?: string) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d, asOf));
+export const words = (text: string, asOf?: string) =>
+  text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d, asOf)).replace(/(^|[\s(])-(?=\p{Sc}\d)/gu, '$1−');

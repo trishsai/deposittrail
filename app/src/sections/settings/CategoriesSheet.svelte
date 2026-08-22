@@ -8,6 +8,7 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
+  import Why from '../../lib/ui/Why.svelte';
   import Swatches from './Swatches.svelte';
 
   const id = app.business!.id;
@@ -17,6 +18,8 @@
     colour = $state(palette[0]!),
     busy = $state(false);
 
+  const taken = (text: string, but = 0) =>
+    list.data?.find((c) => c.id !== but && c.name.toLowerCase() === text.trim().toLowerCase());
   async function update(c: Category, patch: { name?: string; colour_key?: string; custom_colour?: string }) {
     try {
       await call('category_update', { business_id: id, id: c.id, ...patch });
@@ -29,11 +32,14 @@
   const rename = (c: Category, input: HTMLInputElement) => {
     const next = input.value.trim();
     if (!next) input.value = c.name;
-    else if (next !== c.name) void update(c, { name: next });
+    else if (taken(next, c.id)) {
+      input.value = c.name;
+      problem(new Error(`Not renamed. There is already a category called ${taken(next, c.id)!.name}.`));
+    } else if (next !== c.name) void update(c, { name: next });
   };
   async function add(e: SubmitEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || taken(name)) return;
     busy = true;
     try {
       await call('category_create', { business_id: id, name: name.trim(), kind: 'expense', colour_key: colour });
@@ -54,16 +60,21 @@
   sub="Names and colours used wherever money out is grouped."
 >
   <form class="well fields add" onsubmit={add}>
-    <label>New spending category<input bind:value={name} maxlength="60" autocomplete="off" /></label>
+    <label>
+      New spending category<input bind:value={name} maxlength="60" autocomplete="off" aria-invalid={!!taken(name)} />
+    </label>
     <Swatches label="Colour of the new category" value={colour} pick={(c) => (colour = c)} />
-    <div class="actions"><Button type="submit" tone="dark" {busy} disabled={!name.trim()}>Add category</Button></div>
+    <div class="actions">
+      <Button type="submit" tone="dark" {busy} disabled={!name.trim() || !!taken(name)}>Add category</Button>
+    </div>
+    <Why text={taken(name) && `There is already a category called ${taken(name)!.name}.`} />
   </form>
   {#if list.error}<p class="note" role="alert">{list.error.message}</p>{/if}
   <ul class="well list">
     {#each list.data ?? [] as c (c.id)}
       <li>
         <button
-          class="dot"
+          class="dot hov"
           aria-label="Change colour of {c.name}"
           aria-expanded={open === c.id}
           onclick={() => (open = open === c.id ? 0 : c.id)}

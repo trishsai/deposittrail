@@ -55,7 +55,7 @@
     {#if status.error}<p class="note" role="alert">{status.error.message}</p>{/if}
     {#if s}<p class="note">{s.memory_note}</p>{/if}
   </section>
-  <label class="well tick">
+  <label class="well choice hov">
     <input
       type="checkbox"
       checked={on}
@@ -93,7 +93,7 @@
 </SheetFrame>
 
 <style>
-  .tick {
+  .choice {
     font-size: var(--t-body);
     margin-top: 10px;
   }

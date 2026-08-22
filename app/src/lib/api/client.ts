@@ -7,12 +7,21 @@ const BRIDGE: string = import.meta.env.VITE_BRIDGE ?? 'http://127.0.0.1:7878';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
+/** The engine writes its reasons in lower case, ready to follow a colon. Alone on screen they are sentences. */
+const sentence = (text: string) => {
+  const t = text
+    .trim()
+    .replaceAll(';', '.')
+    .replace(/\. +([a-z])/g, (_, c: string) => `. ${c.toUpperCase()}`);
+  return t && t[0]!.toUpperCase() + t.slice(1) + (/[.!?”]$/.test(t) ? '' : '.');
+};
+
 export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly op: string;
 
   constructor(op: string, body: ErrorBody) {
-    super(body.message);
+    super(sentence(body.message));
     this.name = 'ApiError';
     this.code = body.code;
     this.op = op;

@@ -3,6 +3,8 @@
   import Stage from './lib/stage/Stage.svelte';
   import { stage } from './lib/stage/geometry.svelte';
   import { layers } from './lib/stage/layers.svelte';
+  import { lightOf } from './lib/design/light';
+  import { theme } from './lib/design/theme.svelte';
   import { current, goto, nav, warm } from './lib/stage/navigate.svelte';
   import { app, boot } from './lib/state/app.svelte';
   import { isTauri } from './lib/api/client';
@@ -14,6 +16,8 @@
 
   const receded = $derived(layers.list.some((l) => !l.closing));
   const Section = $derived(current.view);
+  // The theme decides which value a category token has, so the light is worked out again with it.
+  const light = $derived((theme.dark, lightOf(stage.tint)));
   // macOS draws its traffic lights inside our strip; Windows gets the app's own controls there.
   const windows = isTauri && navigator.userAgent.includes('Windows');
   const mac = isTauri && navigator.userAgent.includes('Mac');
@@ -25,7 +29,8 @@
 
 <div
   class="win"
-  style:--cat={stage.tint ?? 'transparent'}
+  style={light}
+  data-lit={stage.tint ? '' : undefined}
   style:--strip-left={mac ? '92px' : undefined}
   style:--strip-right={windows ? '150px' : undefined}
 >
@@ -71,7 +76,7 @@
   .deck {
     position: absolute;
     inset: 0;
-    padding: 18px 14px 14px 20px;
+    padding: 16px 12px 12px 17px;
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
     gap: 18px;
@@ -94,17 +99,17 @@
     display: grid;
     min-width: 0;
     min-height: 0;
-    grid-template: 'hero aside' minmax(0, 1fr) / minmax(0, 1fr) clamp(380px, 32.5cqw, 470px);
+    grid-template: 'hero aside' minmax(0, 1fr) / minmax(0, 1fr) clamp(348px, 30.5cqw, 440px);
     column-gap: 16px;
   }
   /* Small windows: the stage takes the full width and the right column becomes a second scene below it. */
   @container room (max-width:1090px) {
     .main {
-      grid-template: 'hero' 780px 'aside' auto / minmax(0, 1fr);
+      grid-template: 'hero' 780px 'aside' max-content / minmax(0, 1fr);
       row-gap: 18px;
       overflow-y: auto;
       overscroll-behavior: contain;
-      border-radius: 52px;
+      border-radius: 46px;
       scrollbar-width: none;
     }
   }
@@ -112,7 +117,7 @@
     .main {
       grid-template-rows: 700px;
       overflow-y: auto;
-      border-radius: 52px;
+      border-radius: 46px;
       scrollbar-width: none;
     }
   }

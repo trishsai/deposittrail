@@ -1,0 +1,260 @@
+/* Category light. While a spending category is in focus (`data-lit` on the window), its hue travels
+   through the things that carry colour: the shelf, the glow above it, the cards, the chosen pill,
+   the rail marker and the chart marks. light.ts supplies the hue, a neighbouring hue and a strength;
+   lightness is set here, by role, so contrast is the same for every category.
+   Status colours are never touched. */
+
+/* Registered as colours so a change glides from whatever is on screen to the next category. */
+@property --graphite {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --graphite-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --graphite-lit {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --on-graphite {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --on-graphite-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --bar-on {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --rim {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cast {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --card-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --card-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --card-3 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --gold-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --gold-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --gold-3 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --row-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --row-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --row-3 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --iris-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --iris-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --iris-3 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --iris-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --iris-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --iris-c {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --iris-d {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --tide-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --tide-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --tide-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --tide-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --tide-c {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --tide-d {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --sea-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --sea-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --sea-3 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.win {
+  transition-duration: 620ms;
+  transition-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  transition-property:
+    --graphite, --graphite-2, --graphite-lit, --on-graphite, --on-graphite-2, --bar-on, --rim, --cast, --card-1,
+    --card-2, --card-3, --gold-1, --gold-2, --gold-3, --row-1, --row-2, --row-3, --iris-1, --iris-2, --iris-3, --iris-a,
+    --iris-b, --iris-c, --iris-d, --tide-1, --tide-2, --tide-a, --tide-b, --tide-c, --tide-d, --sea-1, --sea-2, --sea-3;
+}
+:root[data-front] .win {
+  transition: none;
+}
+.win[data-lit] {
+  /* marks and controls: deep on the pale theme */
+  --bar-on: oklch(0.48 calc(0.115 * var(--k)) var(--hd));
+  --graphite: oklch(0.38 calc(0.078 * var(--k)) var(--hd));
+  --graphite-2: oklch(0.325 calc(0.07 * var(--k)) var(--hd));
+  --graphite-lit: oklch(0.44 calc(0.088 * var(--k)) var(--hd));
+  --on-graphite: oklch(0.985 calc(0.008 * var(--k)) var(--h));
+  --on-graphite-2: oklch(0.84 calc(0.04 * var(--k)) var(--h));
+  --cast: oklch(0.45 calc(0.08 * var(--k)) var(--h) / 0.32);
+  /* satin */
+  --gold-1: oklch(0.965 calc(0.02 * var(--k)) var(--h));
+  --gold-2: oklch(0.925 calc(0.048 * var(--k)) var(--h));
+  --gold-3: oklch(0.865 calc(0.075 * var(--k)) var(--h));
+  --row-1: oklch(0.955 calc(0.025 * var(--k)) var(--h));
+  --row-2: oklch(0.92 calc(0.045 * var(--k)) var(--h));
+  --row-3: oklch(0.88 calc(0.065 * var(--k)) var(--h));
+  --iris-2: oklch(0.955 calc(0.018 * var(--k)) var(--h));
+  --iris-a: oklch(0.89 calc(0.06 * var(--k)) var(--h2));
+  --iris-b: oklch(0.83 calc(0.095 * var(--k)) var(--h));
+  --iris-c: oklch(0.88 calc(0.07 * var(--k)) var(--h2));
+  --iris-d: oklch(0.94 calc(0.035 * var(--k)) var(--h2));
+  --tide-2: oklch(0.945 calc(0.025 * var(--k)) var(--h));
+  --tide-a: oklch(0.92 calc(0.045 * var(--k)) var(--h2));
+  --tide-b: oklch(0.81 calc(0.1 * var(--k)) var(--h));
+  --tide-c: oklch(0.91 calc(0.055 * var(--k)) var(--h2));
+  --tide-d: oklch(0.8 calc(0.095 * var(--k)) var(--h));
+  --sea-1: oklch(0.955 calc(0.018 * var(--k)) var(--h2));
+  --sea-2: oklch(0.9 calc(0.04 * var(--k)) var(--h2));
+  --sea-3: oklch(0.835 calc(0.06 * var(--k)) var(--h2));
+}
+/* After dark the category lights the cloth itself. The silk keeps its own light and dark, which is
+   what the text on it was measured against, and takes only the colour. */
+:root[data-theme='dark'] .win[data-lit] {
+  /* a grey category lets some of the blue through instead of draining the cloth */
+  --tint: min(1, 0.35 + 1.1 * var(--k));
+  --card-1: oklch(0.84 calc(0.082 * var(--k)) var(--h) / var(--tint));
+  --card-2: oklch(0.8 calc(0.07 * var(--k)) var(--h2) / var(--tint));
+  --card-3: oklch(0.88 calc(0.05 * var(--k)) var(--h) / var(--tint));
+  --rim: oklch(0.94 calc(0.06 * var(--k)) var(--h));
+  --bar-on: oklch(0.82 calc(0.115 * var(--k)) var(--h));
+  --graphite: oklch(0.935 calc(0.048 * var(--k)) var(--h));
+  --graphite-2: oklch(0.86 calc(0.085 * var(--k)) var(--h));
+  --graphite-lit: oklch(0.975 calc(0.022 * var(--k)) var(--h));
+  --on-graphite: oklch(0.21 calc(0.04 * var(--k)) var(--h));
+  --on-graphite-2: oklch(0.41 calc(0.05 * var(--k)) var(--h));
+  --cast: oklch(0.72 calc(0.12 * var(--k)) var(--h) / 0.32);
+}
+/* What falls on the wall behind the cards and on the shelf. These are large, so they do not repaint their
+   way from colour to colour: each light is its own layer, and one fades in as the last fades out. */
+:is(.win, .fall)[data-lit] {
+  --wash: oklch(0.88 calc(0.095 * var(--k)) var(--h) / 0.72);
+  --wash-2: oklch(0.9 calc(0.055 * var(--k)) var(--h2) / 0.42);
+}
+.fall:not([data-lit]) {
+  --wash: transparent;
+  --wash-2: transparent;
+}
+.fall[data-lit] {
+  --haze-1: oklch(0.86 calc(0.1 * var(--k)) var(--h) / 0.62);
+  --haze-2: oklch(0.88 calc(0.075 * var(--k)) var(--h2) / 0.55);
+  --glow-1: oklch(0.87 calc(0.085 * var(--k)) var(--h2));
+  --glow-2: oklch(0.86 calc(0.1 * var(--k)) var(--h));
+  --glow-3: oklch(0.87 calc(0.075 * var(--k)) var(--h2));
+}
+:root[data-theme='dark'] :is(.win, .fall)[data-lit] {
+  --wash: oklch(0.66 calc(0.13 * var(--k)) var(--h) / 0.4);
+  --wash-2: oklch(0.56 calc(0.12 * var(--k)) var(--h2) / 0.2);
+}
+:root[data-theme='dark'] .fall[data-lit] {
+  --tint: min(1, 0.35 + 1.1 * var(--k));
+  --haze-1: oklch(0.76 calc(0.13 * var(--k)) var(--h) / 0.5);
+  --haze-2: oklch(0.6 calc(0.13 * var(--k)) var(--h2) / 0.42);
+  --lit-1: oklch(0.72 calc(0.118 * var(--k)) var(--h) / var(--tint));
+  --lit-2: oklch(0.6 calc(0.112 * var(--k)) var(--h2) / var(--tint));
+  --lit-3: oklch(0.52 calc(0.1 * var(--k)) var(--h3) / var(--tint));
+}

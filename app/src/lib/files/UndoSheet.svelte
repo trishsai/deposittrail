@@ -90,7 +90,7 @@
     overflow-wrap: anywhere;
   }
   h2 {
-    font-size: 1.1875rem;
+    font-size: var(--t-title);
     font-weight: 600;
   }
   ul {

@@ -92,7 +92,7 @@
     color: var(--ink-2);
   }
   .pair b {
-    font-size: 2rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.04em;
   }

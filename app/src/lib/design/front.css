@@ -1,0 +1,69 @@
+/* The front that crosses the window when the theme changes. Driven by front.ts, which also sets the
+   shape of the cloth and of its rim. */
+.cold-front {
+  position: fixed;
+  top: var(--front-top);
+  left: 0;
+  width: 100vw;
+  height: var(--front-tall);
+  z-index: 1000;
+  pointer-events: none;
+}
+.cold-front i {
+  position: absolute;
+  inset: 0;
+}
+.cold-front .silk {
+  view-transition-name: front;
+}
+.cold-front .rim {
+  view-transition-name: rim;
+}
+/* Painted on the snapshot layers themselves: a web view may take an empty snapshot of an element that
+   was added in the same step. Without snapshots the elements carry the same paint. */
+.cold-front .silk,
+::view-transition-image-pair(front) {
+  background: url('./silk-bright.webp') 50% 0 / 100% 120%;
+  clip-path: var(--front-cut);
+  -webkit-mask: linear-gradient(#000 34%, rgba(0, 0, 0, 0.74) 60%, transparent 98%);
+  mask: linear-gradient(#000 34%, rgba(0, 0, 0, 0.74) 60%, transparent 98%);
+}
+.cold-front .rim,
+::view-transition-image-pair(rim) {
+  background: var(--front-rim) 0 0 / 100% 100% no-repeat;
+}
+::view-transition-new(front),
+::view-transition-new(rim) {
+  display: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+[data-front='night'],
+[data-front='dawn'] {
+  &::view-transition-group(root),
+  &::view-transition-old(root),
+  &::view-transition-new(root),
+  &::view-transition-group(front),
+  &::view-transition-group(rim) {
+    animation: none;
+    mix-blend-mode: normal;
+    opacity: 1;
+  }
+  &::view-transition-group(front) {
+    z-index: 2;
+  }
+  &::view-transition-group(rim) {
+    z-index: 3;
+  }
+}
+/* Going light, the dark window is the old one, and it has to stay on top while it leaves. */
+[data-front='dawn']::view-transition-old(root) {
+  z-index: 1;
+}
+[data-front='still'] {
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    animation-duration: 180ms;
+  }
+}

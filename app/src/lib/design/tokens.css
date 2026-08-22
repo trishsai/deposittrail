@@ -1,18 +1,21 @@
-/* DepositTrail design tokens. Values sampled from the reference film, then
-   adjusted only where text contrast required it. Names describe roles. */
+/* DepositTrail design tokens. One light theme and one dark one, two readings of the same object:
+   Tide by day, Cold Front by night. Names describe roles. Changed only where contrast required it. */
 :root {
   color-scheme: light;
   /* type */
   --sans: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
   --serif: 'Fraunces Variable', 'Fraunces', Georgia, serif;
-  --t-display: clamp(2.5rem, 1.1rem + 2.45vw, 3.5rem);
-  --t-title: 1.375rem;
-  --t-lead: 1.0625rem;
-  --t-body: 0.875rem;
+  /* Seven sizes, each with one job. Nothing on screen uses a size outside this list,
+     apart from the business name in the rail and the figure inside the gauge. */
+  --t-display: clamp(2.125rem, 1.05rem + 1.7vw, 3rem); /* the sentence that opens a section */
+  --t-hero-figure: 2.5rem; /* one figure that is the point of a sheet or tile */
+  --t-big: 1.75rem; /* a lead figure or a sheet title */
+  --t-figure: 1.375rem; /* figures in a row */
+  --t-title: 1.125rem; /* panel titles */
+  --t-lead: 0.9375rem; /* a lead sentence, a row's name */
+  --t-body: 0.8125rem;
   --t-label: 0.8125rem;
   --t-micro: 0.75rem;
-  --t-figure: 1.5rem;
-  --t-hero-figure: 2.875rem;
   /* space */
   --s1: 4px;
   --s2: 8px;
@@ -22,72 +25,143 @@
   --s6: 32px;
   --s7: 48px;
   /* shape */
-  --r-frame: 56px;
-  --r-hero: 52px;
+  --r-frame: 50px;
+  --r-hero: 46px;
   --r-panel: 40px;
   --r-tile: 34px;
   --r-card: 24px;
   --r-field: 18px;
   --r-pill: 999px;
-  --rail: 84px;
-  --orb: 52px;
-  --orb-s: 40px;
+  /* the stage: every section hangs its text and controls on these same lines */
+  --st-x: 30px;
+  --st-edge: 20px;
+  --st-top: 12px;
+  --st-say: 70px;
+  --rail: 76px;
+  /* controls: one large, one normal and one small height */
+  --orb: 46px;
+  --orb-s: 36px;
+  --c-l: 42px;
+  --c-m: 36px;
+  --c-s: 32px;
 
-  /* light: pearl under a soft studio lamp */
-  --backdrop: linear-gradient(125deg, #cbc8c9 0%, #cfcecf 34%, #c4c5ca 72%, #b9babf 100%);
+  /* light: Tide. Sea glass and shell, deep lagoon controls, apricot as the one warm note. */
+  --backdrop: linear-gradient(125deg, #bccacb 0%, #c3cfd0 34%, #b9c7cb 72%, #a9bbc1 100%);
   --frame:
     radial-gradient(26% 34% at 20% 74%, #fff 20%, transparent 100%),
-    radial-gradient(60% 70% at 0% 82%, #e9eef8 0%, transparent 70%),
-    radial-gradient(70% 60% at 70% 70%, #fff 0%, transparent 76%), linear-gradient(180deg, #f1f2f6, #fbfcfd);
-  --frame-solid: #f7f8fa;
-  --ring: #fefeff;
-  --ring-soft: #f0f1f7;
-  --track: linear-gradient(180deg, #dfdee3, #e4e4e8 60%, #e3dfdd);
-  --satin-base: #dad9dd;
+    radial-gradient(60% 70% at 0% 82%, #dcf0f0 0%, transparent 70%),
+    radial-gradient(70% 60% at 70% 70%, #fff 0%, transparent 76%), linear-gradient(180deg, #edf5f5, #fafdfd);
+  --frame-solid: #f4f9f9;
+  --ring: #fcffff;
+  --ring-soft: #e9f3f3;
+  --track: linear-gradient(180deg, #d3e1e2, #dbe6e6 60%, #e2e2da);
+  --satin-base: #cfdddf;
   --satin-light: rgba(255, 255, 255, 0.95);
   --satin-light-2: rgba(255, 255, 255, 0.62);
-  --satin-shade: rgba(186, 188, 199, 0.72);
-  --satin-shade-2: rgba(200, 199, 206, 0.8);
-  --shelf: #d7d7da;
+  --satin-shade: rgba(150, 183, 192, 0.72);
+  --satin-shade-2: rgba(178, 203, 207, 0.8);
+  --shelf: #ccdadb;
   --shelf-edge: rgba(255, 255, 255, 0.95);
-  --tile: linear-gradient(160deg, #e8e8ea, #e1e0e5);
+  --tile: linear-gradient(160deg, #e1ebeb, #d6e3e4);
   --tile-edge: rgba(255, 255, 255, 0.95);
   --glass-edge: rgba(255, 255, 255, 0.85);
-  --well: linear-gradient(165deg, #eceef0, #e3e6e8 70%, #e2e4e8);
-  --well-2: linear-gradient(165deg, #e4e3e5, #dddee3);
+  --well: linear-gradient(165deg, #e4eff0, #d8e7e8 70%, #d6e3e8);
+  --well-2: linear-gradient(165deg, #dde8e8, #d2dfe2);
   --sheet:
-    radial-gradient(60% 50% at 0% 100%, #ecf0f8 0%, transparent 75%), linear-gradient(180deg, #f9fafb, #ffffff 60%);
-  --sheet-2: #f3f4f7;
+    radial-gradient(60% 50% at 0% 100%, #e0f1f1 0%, transparent 75%), linear-gradient(180deg, #f6fbfb, #ffffff 60%);
+  --sheet-2: #edf4f5;
+  --veil: rgba(251, 253, 253, 0.95); /* under a heading that sticks while rows pass behind it */
+  --foot: linear-gradient(90deg, #e6f4f4, #fff 52%); /* the sheet's own lower edge, under its buttons */
   /* a field on a white sheet; on tinted tiles and wells it is pearl */
-  --field-sunk: #eceef1;
+  --field-sunk: #e4eeef;
   --satin:
     radial-gradient(60% 90% at 6% 0%, var(--satin-light) 10%, transparent 100%),
     radial-gradient(40% 80% at 100% 100%, var(--satin-light-2), transparent 100%),
     radial-gradient(50% 80% at 88% 40%, var(--satin-shade), transparent 100%),
     radial-gradient(50% 60% at 50% 70%, var(--satin-shade-2), transparent 100%), var(--satin-base);
-  --glass: linear-gradient(150deg, rgba(247, 247, 249, 0.86), rgba(232, 232, 236, 0.62));
-  --ink: #131314;
-  --ink-2: #45454a;
-  --ink-3: #56565d;
-  --ink-faint: #a4a4ab;
-  --line: rgba(24, 24, 30, 0.09);
+  --glass: linear-gradient(150deg, rgba(244, 251, 251, 0.86), rgba(220, 234, 236, 0.62));
+  /* text on a satin card or row, which stays pale in both themes */
+  --on-mat: #10191b;
+  /* text laid straight on the shelf */
+  --on-shelf: var(--ink);
+  --on-shelf-2: var(--ink-3);
+  /* light standing above the shelf, and the rim where the shelf catches it */
+  --haze-1: transparent;
+  --haze-2: transparent;
+  --rim: var(--shelf-edge);
+  --ink: #0e1a1c;
+  --ink-2: #37494c;
+  --ink-3: #475a5d;
+  --ink-faint: #92a6a9;
+  --line: rgba(10, 50, 58, 0.11);
   --rule: rgba(255, 255, 255, 0.9);
-  --grid: rgba(40, 42, 52, 0.13);
-  --graphite: #414142;
-  --graphite-2: #353536;
-  --on-graphite: #fbfbfc;
-  --on-graphite-2: #c2c2c6;
+  --grid: rgba(20, 66, 76, 0.15);
+  --graphite: #14454f;
+  --graphite-2: #0e3841;
+  --on-graphite: #f6fcfc;
+  --on-graphite-2: #a9cacf;
   --pearl: #fdfdfe;
   --on-pearl: #131314;
-  --orb-pearl: linear-gradient(145deg, #ffffff 20%, #e9e9f0 60%, #f8f8fb);
-  --bar: #b6b8bb;
-  --bar-2: #c9cacd;
-  --bar-on: #3b3b3d;
+  --orb-pearl: linear-gradient(145deg, #ffffff 20%, #dfeeef 60%, #f5fbfb);
+  --bar: #9db7bb;
+  --bar-2: #b7cbce;
+  --bar-on: #0f5a68;
+  /* satin materials: a base in three steps, bands of light laid over it */
+  --gold-1: #e4f3ea;
+  --gold-2: #cbe6da;
+  --gold-3: #a9d3c5;
+  --row-1: #dcefe8;
+  --row-2: #c4e2d8;
+  --row-3: #b1d6cb;
+  --iris-1: #f7fcfd;
+  --iris-2: #e6f3f6;
+  --iris-3: #f6f1ec;
+  --iris-a: #a8e2e0;
+  --iris-b: #a5c8ef;
+  --iris-c: #ffc9a8;
+  --iris-d: #ffe3cb;
+  --tide-1: #f8fdfd;
+  --tide-2: #dceff3;
+  --tide-a: #cfe9f6;
+  --tide-b: #8fc6e6;
+  --tide-c: #b4ece2;
+  --tide-d: #8dbfe0;
+  --sea-1: #e2f0f1;
+  --sea-2: #c8dfe2;
+  --sea-3: #a9cbd1;
+  /* what the cards above throw onto the shelf */
+  --glow-1: #ffcdb0;
+  --glow-2: #a9dcc8;
+  --glow-3: #a4cdec;
+  --up-1: #ffe2c9;
+  --up-2: #f6ba90;
+  --page: #bccacc;
   --sh-orb: 0 1px 1px rgba(30, 30, 44, 0.05), 0 6px 14px -4px rgba(30, 30, 44, 0.22);
   --sh-dark: 0 8px 18px -8px rgba(20, 20, 26, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --sh-card: 0 -2px 26px -6px rgba(66, 66, 86, 0.26), 0 0 0 0.5px rgba(255, 255, 255, 0.6);
   --sh-sheet: 0 40px 90px -30px rgba(38, 38, 56, 0.38), 0 6px 24px -10px rgba(38, 38, 56, 0.18);
   --sh-frame: 0 34px 70px -30px rgba(40, 40, 52, 0.42), 0 2px 6px rgba(40, 40, 52, 0.06);
+  /* category light on the dark cloth; see light.css */
+  --lit-1: transparent;
+  --lit-2: transparent;
+  --lit-3: transparent;
+  --card-1: transparent;
+  --card-2: transparent;
+  --card-3: transparent;
+  --wash: transparent;
+  --wash-2: transparent;
+  /* depth on hover: a box throws a shadow and its edge catches the light */
+  --sh-lift:
+    0 1px 2px rgba(10, 48, 56, 0.08), 0 7px 14px -7px rgba(10, 48, 56, 0.26), 0 18px 30px -16px rgba(10, 48, 56, 0.32);
+  --cast: rgba(12, 62, 74, 0.3);
+  --edge-lit: #fff;
+  --sheen: rgba(255, 255, 255, 0.55);
+  --pearl-lit: #fff;
+  --raise: #fdfefe;
+  --sh-field: 0 4px 12px -6px rgba(10, 48, 56, 0.3);
+  --graphite-lit: #1c5c69;
+  --on-shelf-hover: rgba(255, 255, 255, 0.42);
+  --on-shelf-neg: var(--st-late);
   --focus: #2f5fd0;
   --scrim: rgba(226, 227, 232, 0.5);
   --field-fill: var(--pearl);
@@ -97,7 +171,7 @@
   --st-ok-bg: #dcebe2;
   --st-wait: #3f5f86;
   --st-wait-bg: #dde6f0;
-  --st-unsure: #7d5a10;
+  --st-unsure: #785610;
   --st-unsure-bg: #f3e6c6;
   --st-late: #9a3d22;
   --st-late-bg: #f6dfd6;
@@ -128,67 +202,88 @@
   --d-camera: 760ms;
   --stagger: 45ms;
 }
+/* Dark: Cold Front. Ink above, and brushed blue light rising from the shelf like a front coming in.
+   The cards and rows are cut from the same lit cloth (silk-bright), the shelf is its deep side
+   (silk-deep). Warm colour is left to status and categories. See design/silk.py. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --backdrop: linear-gradient(125deg, #131315 0%, #17171a 40%, #101114 100%);
-  --frame:
-    radial-gradient(90% 70% at 4% 78%, #22252d 0%, transparent 60%),
-    radial-gradient(70% 60% at 60% 50%, #26262a 0%, transparent 72%), linear-gradient(180deg, #232327, #1d1d20);
-  --frame-solid: #222225;
-  --ring: #2b2b2f;
-  --ring-soft: #303138;
-  --track: linear-gradient(180deg, #17171a, #1a1a1d);
-  --satin-base: #38383d;
-  --satin-light: rgba(122, 122, 134, 0.5);
-  --satin-light-2: rgba(104, 106, 120, 0.4);
-  --satin-shade: rgba(24, 25, 30, 0.62);
-  --satin-shade-2: rgba(34, 34, 40, 0.6);
-  --shelf: #2e2e32;
-  --shelf-edge: rgba(255, 255, 255, 0.14);
-  --tile: linear-gradient(160deg, #3b3b40, #323237);
-  --tile-edge: rgba(255, 255, 255, 0.12);
-  --glass-edge: rgba(255, 255, 255, 0.2);
-  --well: linear-gradient(165deg, #2c2e31, #26282b 70%, #27282c);
-  --well-2: linear-gradient(165deg, #2e2e32, #29292e);
-  --sheet: radial-gradient(60% 50% at 0% 100%, #262a33 0%, transparent 75%), linear-gradient(180deg, #27272b, #232326);
-  --sheet-2: #34343a;
-  --field-sunk: #35353b;
+  --backdrop: linear-gradient(125deg, #0a0f1a 0%, #0b111e 40%, #060a12 100%);
+  --frame: radial-gradient(70% 55% at 2% 92%, #15314f 0%, transparent 70%), linear-gradient(180deg, #111a2b, #0d1524);
+  --frame-solid: #111a2b;
+  --ring: #17233b;
+  --ring-soft: #1a2943;
+  --track: linear-gradient(180deg, #0a101c, #0d1525);
+  --satin-base: #0c1322;
+  --satin-light: rgba(44, 88, 134, 0.42);
+  --satin-light-2: rgba(49, 144, 200, 0.24);
+  --satin-shade: rgba(6, 10, 19, 0.6);
+  --satin-shade-2: rgba(7, 12, 23, 0.7);
+  --shelf: #0e1d33;
+  --shelf-edge: rgba(150, 214, 243, 0.24);
+  --rim: #c4ebfb;
+  --haze-1: rgba(96, 184, 226, 0.62);
+  --haze-2: rgba(49, 144, 200, 0.42);
+  --tile: linear-gradient(160deg, rgba(17, 30, 51, 0.92), rgba(11, 19, 34, 0.95));
+  --tile-edge: rgba(150, 214, 243, 0.17);
+  --glass-edge: rgba(150, 214, 243, 0.22);
+  --glass: linear-gradient(150deg, rgba(38, 72, 107, 0.62), rgba(20, 38, 63, 0.66));
+  --well: linear-gradient(165deg, #131f35, #0f192b 70%, #101b2f);
+  --well-2: linear-gradient(165deg, #15223a, #101b2f);
+  --sheet: radial-gradient(60% 50% at 0% 100%, #15314f 0%, transparent 75%), linear-gradient(180deg, #121c2f, #0e1626);
+  --sheet-2: #1a2740;
+  --veil: rgba(16, 25, 43, 0.95);
+  --foot: linear-gradient(90deg, #142b46, #0e1626 52%);
+  --field-sunk: #1a2843;
   --satin:
     radial-gradient(60% 90% at 6% 0%, var(--satin-light) 0%, transparent 100%),
     radial-gradient(50% 80% at 88% 40%, var(--satin-shade), transparent 100%), var(--satin-base);
-  --glass: linear-gradient(150deg, rgba(86, 86, 94, 0.55), rgba(58, 58, 66, 0.5));
-  --ink: #f4f4f6;
-  --ink-2: #c9c9cf;
-  --ink-3: #adadb5;
-  --ink-faint: #6b6b73;
-  --line: rgba(255, 255, 255, 0.09);
-  --rule: rgba(255, 255, 255, 0.14);
-  --grid: rgba(255, 255, 255, 0.1);
-  --graphite: #ececef;
-  --graphite-2: #fff;
-  --on-graphite: #18181a;
-  --on-graphite-2: #55555b;
-  --pearl: #3e3e44;
-  --on-pearl: #f4f4f6;
-  --orb-pearl: linear-gradient(145deg, #55555d 10%, #3b3b42 60%, #4a4a52);
-  --bar: #6d6f76;
-  --bar-2: #505259;
-  --bar-on: #f0f0f3;
-  --sh-orb: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 16px -6px rgba(0, 0, 0, 0.6);
-  --sh-dark: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
-  --sh-card: 0 -2px 30px -6px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
-  --sh-sheet: 0 40px 90px -30px rgba(0, 0, 0, 0.8), 0 0 0 0.5px rgba(255, 255, 255, 0.08);
-  --sh-frame: 0 34px 70px -30px rgba(0, 0, 0, 0.8), 0 0 0 0.5px rgba(255, 255, 255, 0.07);
-  --focus: #9db9ff;
-  --scrim: rgba(18, 18, 21, 0.55);
+  --on-mat: #071524;
+  --on-shelf: #fff;
+  --on-shelf-2: #eaf6fc;
+  --ink: #eef6fb;
+  --ink-2: #bfd1de;
+  --ink-3: #9db3c5;
+  --ink-faint: #607a91;
+  --line: rgba(170, 220, 250, 0.12);
+  --rule: rgba(206, 238, 252, 0.34);
+  --grid: rgba(170, 220, 250, 0.12);
+  --graphite: #d3f0fb;
+  --graphite-2: #a9dcf2;
+  --on-graphite: #0a1a2c;
+  --on-graphite-2: #35556f;
+  --pearl: #1e3353;
+  --on-pearl: #eef6fb;
+  --orb-pearl: linear-gradient(145deg, #345781 10%, #1e3557 60%, #2a4870);
+  --bar: #456789;
+  --bar-2: #2c4867;
+  --bar-on: #7bc8e7;
+  --page: #0a0f1a;
+  --sh-orb: 0 1px 0 rgba(200, 236, 252, 0.12) inset, 0 8px 16px -6px rgba(1, 4, 12, 0.7);
+  --sh-dark: 0 8px 20px -8px rgba(1, 4, 12, 0.8), 0 0 22px -6px rgba(123, 200, 231, 0.34);
+  --sh-card: 0 -2px 30px -6px rgba(2, 8, 20, 0.6), 0 0 0 0.5px rgba(200, 236, 252, 0.16);
+  --sh-sheet: 0 40px 90px -30px rgba(0, 2, 8, 0.85), 0 0 0 0.5px rgba(170, 220, 250, 0.12);
+  --sh-frame: 0 34px 70px -30px rgba(0, 2, 8, 0.85), 0 0 0 0.5px rgba(170, 220, 250, 0.09);
+  --sh-lift:
+    0 0 0 1px rgba(150, 214, 243, 0.2), 0 10px 22px -10px rgba(0, 3, 10, 0.8), 0 4px 26px -6px rgba(96, 184, 226, 0.32);
+  --cast: rgba(74, 163, 211, 0.34);
+  --edge-lit: rgba(176, 226, 247, 0.62);
+  --sheen: rgba(123, 200, 231, 0.16);
+  --pearl-lit: #2a466c;
+  --raise: #233a5c;
+  --sh-field: 0 0 18px -6px rgba(123, 200, 231, 0.4);
+  --graphite-lit: #f2fbff;
+  --on-shelf-hover: rgba(255, 255, 255, 0.1);
+  --on-shelf-neg: #ffcdbb;
+  --focus: #ffe0bd;
+  --scrim: rgba(6, 10, 19, 0.62);
   --st-ok: #a5d9bd;
-  --st-ok-bg: #243a30;
+  --st-ok-bg: #173a36;
   --st-wait: #b0c9e8;
-  --st-wait-bg: #26323f;
+  --st-wait-bg: #1d3551;
   --st-unsure: #ecc877;
-  --st-unsure-bg: #3c321b;
+  --st-unsure-bg: #3a301d;
   --st-late: #f2ab91;
-  --st-late-bg: #43281f;
+  --st-late-bg: #45262b;
   --st-urgent: #fff;
   --st-urgent-bg: #b5382f;
   --c-inventory: oklch(0.744 0.122 90);

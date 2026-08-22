@@ -28,6 +28,7 @@
   import ThreeWaySheet from './ThreeWaySheet.svelte';
   import { describe, findings, type Finding } from './findings';
   import { billState, flagWords, unpaid } from './words';
+  import { edges } from '../../lib/design/edges';
 
   const business_id = app.business!.id;
   const spending = query('spending_get', () => ({ business_id }));
@@ -136,7 +137,7 @@
       </p>
     </div>
 
-    <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+    <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
       <b>{picked ? picked.category.name : cat === 'none' ? 'No category' : 'All spending'}</b>
       <div class="ctl-b">
         {#if cat}
@@ -190,8 +191,8 @@
       ]}
     />
 
-    <div class="list" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 86}px">
-      <Panel class="lp" r={36}>
+    <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 88}px">
+      <Panel class="lp" r={32}>
         <header>
           <h2>Bills</h2>
           <Segmented
@@ -218,7 +219,7 @@
               {#snippet row(b)}
                 {const st = $derived(billState(b))}
                 <button
-                  class="row"
+                  class="row hov"
                   onclick={(e) => openRef(e.currentTarget, b.ref, `${b.vendor_name} ${b.number ?? ''}`)}
                 >
                   <span class="t">
@@ -242,7 +243,7 @@
     </div>
 
     <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-      <Panel class="cred" shape="knob-tr" r={38} bite={68} ring={9} fill="var(--well)" edge="none">
+      <Panel class="cred" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
         <h2>Credits<br />owed to you</h2>
         {#if credit}
           <b class="num">{money(credit.outstanding)}</b>
@@ -252,11 +253,11 @@
               ? `, and ${credits.data!.length - 1} more`
               : ''}.
           </p>
-        {:else}<p>None waiting. Import vendor credits to track them.</p>{/if}
+        {:else if credits.data}<p>None waiting. Import vendor credits to track them.</p>{/if}
       </Panel>
       <div class="kn">
         <Orb
-          size={58}
+          size={50}
           tone="dark"
           label="Open credits owed to you"
           disabled={!credit}
@@ -280,7 +281,7 @@
       <h2>Before you pay</h2>
       <span>{loaded ? plural(found.length, 'finding') : ''}</span>
     </div>
-    <div class="fl">
+    <div class="fl" {@attach edges}>
       {#each found as f, i (f.key)}{const x = $derived(describe(f))}<SatinRow
           tone={i < 3 ? x.tone : 'plain'}
           icon={x.icon}
@@ -309,8 +310,8 @@
 <style>
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(calc(100% - 340px), 440px);
     pointer-events: none;
   }
@@ -325,14 +326,14 @@
   .say p {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
     max-width: 38ch;
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 250px;
     padding: 17px 18px;
   }
@@ -352,12 +353,7 @@
     flex: 1;
     padding: 0 6px;
   }
-  .list {
-    position: absolute;
-    right: 14px;
-    bottom: 14px;
-  }
-  .list :global(.lp) {
+  .bay :global(.lp) {
     height: 100%;
     padding: 14px 10px 10px;
     display: flex;
@@ -371,7 +367,7 @@
     padding: 0 8px;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.2;
@@ -392,10 +388,6 @@
     padding: 0 12px;
     border-radius: 18px;
     box-shadow: inset 0 -1px 0 var(--line);
-  }
-  .row:hover {
-    background: var(--pearl);
-    color: var(--on-pearl);
   }
   .t {
     display: grid;
@@ -440,11 +432,6 @@
     color: var(--ink-2);
     font-size: var(--t-label);
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.cred) {
     height: 100%;
     padding: 20px;
@@ -466,11 +453,6 @@
     font-size: var(--t-label);
     color: var(--ink-3);
     line-height: 1.32;
-  }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
   }
   .out-aside {
     grid-template-rows: auto minmax(0, 1fr);
@@ -503,7 +485,7 @@
   }
   .fail {
     position: absolute;
-    left: 32px;
+    left: var(--st-x);
     top: 210px;
     color: var(--ink-2);
   }
@@ -515,7 +497,7 @@
       width: calc(100% - 290px);
     }
     h1 {
-      font-size: 2.5rem;
+      font-size: var(--t-big);
     }
   }
   @container room (max-width:1090px) {

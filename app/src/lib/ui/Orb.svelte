@@ -1,9 +1,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  let { icon = 'open', label, size = 52, tone = 'pearl', iconSize, ...rest }: any = $props();
+  let { icon = 'open', label, size = 42, tone = 'pearl', iconSize, ...rest }: any = $props();
 </script>
 
-<button class="orb {tone}" style:--o="{size}px" aria-label={label} title={label} {...rest}>
+<button class="orb key {tone}" style:--o="{size}px" aria-label={label} title={label} {...rest}>
   <Icon name={icon} size={iconSize ?? Math.round(size * 0.42)} w={size < 40 ? 1.9 : 1.6} />
 </button>
 
@@ -15,9 +15,6 @@
     display: grid;
     place-items: center;
     flex: none;
-    transition:
-      transform var(--d-press) ease-out,
-      box-shadow var(--d-quick) ease;
   }
   .orb :global(svg) {
     transition: transform var(--d-quick) var(--arrive);

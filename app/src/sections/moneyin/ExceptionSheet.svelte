@@ -128,7 +128,7 @@
         {#if d.evidence.length}
           <ul class="ev">
             {#each d.evidence.slice(0, 40) as r (r.ref.kind + r.ref.id)}<li>
-                <button class="row" onclick={(e) => openRef(e.currentTarget, r.ref, r.description)}>
+                <button class="row hov" onclick={(e) => openRef(e.currentTarget, r.ref, r.description)}>
                   <span class="when num">{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</span>
                   <span class="what">
                     <b>{r.description}</b>{#if r.counterparty}<small>{r.counterparty}</small>{/if}
@@ -164,13 +164,13 @@
 
 {#snippet aside()}
   {#if item && d}
-    <Panel class="side tile" r={34} fill="var(--well)" edge="none">
+    <Panel class="side tile" r={28} fill="var(--well)" edge="none">
       <Investigate context={d.subject.kind === 'processor' ? null : d.subject} />
     </Panel>
-    <Panel class="side tile" r={34} fill="var(--well-2)" edge="none">
+    <Panel class="side tile" r={28} fill="var(--well-2)" edge="none">
       <CaseTools {item} bind:draft={note} ondecided={(w) => (done = w)} />
     </Panel>
-    <Panel class="side tile" r={34} fill="var(--well-2)" edge="none">
+    <Panel class="side tile" r={28} fill="var(--well-2)" edge="none">
       <h2>History</h2>
       <ul class="hist">
         {#each d.history as h, i (i)}<li>
@@ -234,7 +234,7 @@
     margin-top: 10px;
   }
   :global(.sf-side .side) {
-    padding: 20px;
+    padding: 18px 22px;
   }
   .kicker {
     display: flex;
@@ -257,7 +257,7 @@
     color: var(--on-graphite);
   }
   h2 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
   }
@@ -286,8 +286,11 @@
     grid-template-columns: 74px minmax(0, 1fr) auto;
     gap: 10px;
     align-items: center;
-    width: 100%;
-    min-height: 42px;
+    width: calc(100% + 20px);
+    margin-inline: -10px;
+    padding: 4px 10px;
+    border-radius: 14px;
+    min-height: 44px;
   }
   .when {
     color: var(--ink-3);

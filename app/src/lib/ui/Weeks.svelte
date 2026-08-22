@@ -84,7 +84,7 @@
 <div class="wk" role="toolbar" tabindex="-1" aria-label="Weeks ahead" onkeydown={key}>
   {#each weeks as w, i (w.id)}<button
       bind:this={els[i]}
-      class={['w', w.tight && 'tight', i === sel && 'on']}
+      class={['w stand', w.tight && 'tight', i === sel && 'on']}
       aria-pressed={i === sel}
       tabindex={i === sel ? 0 : -1}
       aria-label="Week of {w.label}: {w.outText} due, {w.inText} expected{w.balanceText
@@ -108,6 +108,16 @@
       <span class="l">{w.label}</span><b class="num">{w.outText}</b><small>{w.note ?? 'due'}</small>
     </div>{/each}
   <svg {width} {height} aria-hidden="true">
+    <defs>
+      <clipPath id="tight">
+        {#each weeks as w, i (w.id)}{#if w.tight}<rect
+              x={pad + i * (cw + gap)}
+              y={height - tall(w)}
+              width={cw}
+              height={tall(w)}
+            />{/if}{/each}
+      </clipPath>
+    </defs>
     {#if floor < 0}<line
         x1={pad}
         x2={width - pad}
@@ -117,7 +127,7 @@
         stroke-width="1.2"
         stroke-dasharray="2 5"
       /><text x={width - pad} y={py(0) - 5} text-anchor="end" class="zero">$0</text>{/if}
-    <path d={band} fill="var(--graphite)" opacity=".09" /><path
+    <path d={band} fill="var(--bar-on)" opacity=".13" /><path
       d={curve('balance')}
       fill="none"
       stroke="var(--graphite)"
@@ -131,6 +141,16 @@
         stroke="var(--graphite)"
         stroke-width="2"
       />{/each}
+    <!-- The part that crosses a pale card is drawn again in the card's own ink. -->
+    <g clip-path="url(#tight)">
+      <path d={curve('balance')} fill="none" stroke="var(--on-mat)" stroke-width="2.5" />
+      {#each weeks as w, i}{#if w.tight}<circle
+            cx={px(i)}
+            cy={py(w.balance)}
+            r={i === sel ? 6 : 4}
+            fill="var(--on-mat)"
+          />{/if}{/each}
+    </g>
   </svg>
 </div>
 
@@ -168,7 +188,7 @@
     background: var(--glass);
   }
   .tight {
-    color: #1a1a1b;
+    color: var(--on-mat);
   }
   .tight .mat {
     box-shadow:
@@ -185,7 +205,7 @@
     color: var(--ink);
   }
   .dark {
-    color: #1a1a1b;
+    color: var(--on-mat);
   }
   .dark small {
     opacity: 0.9;
@@ -198,7 +218,7 @@
   b {
     display: block;
     margin-top: 3px;
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.026em;
     line-height: 1.2;
@@ -224,7 +244,7 @@
     mask: radial-gradient(circle 15px at 50% 0, transparent 98%, #000);
   }
   .zero {
-    font-size: 11.5px;
+    font-size: var(--t-micro);
     fill: var(--st-late);
   }
   .on .plain {

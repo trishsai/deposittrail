@@ -71,7 +71,7 @@
   <div class="split">
     <ul class="list">
       {#each q.data ?? [] as t (t.id)}<li>
-          <button class={['t', t.id === openId && 'on']} aria-current={t.id === openId} onclick={() => pick(t)}>
+          <button class={['t hov', t.id === openId && 'on']} aria-current={t.id === openId} onclick={() => pick(t)}>
             <b>{breakable(t.name)}</b><span>{kinds[t.source_kind]}{t.builtin ? ', built in' : ''}</span>
           </button>
         </li>{:else}<li class="dim">
@@ -102,7 +102,7 @@
               <Button size="s" tone="dark" onclick={remove}>Delete template</Button>
             </div>
           {:else}<div class="acts">
-              <Button size="s" tone="quiet" onclick={() => (removing = true)}>Delete</Button>
+              <Button size="s" onclick={() => (removing = true)}>Delete</Button>
             </div>{/if}
         {/if}
       </div>
@@ -125,11 +125,6 @@
     width: 100%;
     padding: 12px 20px;
     border-radius: var(--r-field);
-  }
-  @media (hover: hover) {
-    .t:hover {
-      background: var(--well);
-    }
   }
   .t.on {
     background: var(--well);
@@ -160,7 +155,7 @@
     flex: 1;
   }
   h3 {
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     font-weight: 600;
   }
   dl {

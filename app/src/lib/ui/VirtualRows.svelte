@@ -2,6 +2,7 @@
   // Fixed-height rows; only those in view are in the page. Up and Down move between rows.
   import { tick } from 'svelte';
   import type { Snippet } from 'svelte';
+  import { edges } from '../design/edges';
   let {
     items,
     rowH,
@@ -20,7 +21,6 @@
   let box: HTMLElement | undefined = $state(),
     top = $state(0),
     view = $state(400);
-  const more = $derived(top + view < items.length * rowH - 4);
   const from = $derived(Math.max(0, Math.min(items.length, Math.floor(top / rowH)) - 5)),
     to = $derived(Math.min(items.length, Math.ceil((top + view) / rowH) + 5));
   function scrolled() {
@@ -43,7 +43,8 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  class={['vl', more && 'more']}
+  class="vl"
+  {@attach edges}
   bind:this={box}
   bind:clientHeight={view}
   onscroll={scrolled}
@@ -72,9 +73,6 @@
     overflow: auto;
     contain: strict;
     overscroll-behavior: contain;
-  }
-  .more {
-    mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
   }
   .pad {
     position: relative;

@@ -31,7 +31,7 @@
 </script>
 
 {#snippet item(i: CashItem)}
-  <button class={['it', i.certainty]} disabled={!i.drill && !i.ref} onclick={(e) => open(e.currentTarget, i)}>
+  <button class={['it hov', i.certainty]} disabled={!i.drill && !i.ref} onclick={(e) => open(e.currentTarget, i)}>
     <span class="t">
       <b>{words(payoutTitle(i.label))}</b>
       <small>{words(i.basis)}</small>
@@ -54,7 +54,7 @@
         <li>
           {#if est.length === 1}{@render item(est[0]!)}{:else}
             <details>
-              <summary class="it estimate">
+              <summary class="it estimate hov">
                 <span class="t"><b>{named(est)}, {plural(est.length, 'estimate')}</b></span>
                 <span class="a num">{est.map((i) => money(i.amount, { sign: true })).join(', ')}</span>
               </summary>
@@ -76,8 +76,8 @@
     z-index: 1;
     font-size: var(--t-label);
     font-weight: 600;
-    padding: 14px 0 6px;
-    background: var(--sheet);
+    padding: 14px 16px 6px;
+    background: var(--veil);
   }
   /* Inside a well the day heading stays put: a sheet-coloured band would cut the well. */
   :global(.well) h3 {

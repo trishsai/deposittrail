@@ -279,7 +279,7 @@
     >
       <div class="ghost" bind:this={ghost} aria-hidden="true" inert></div>
       <div class="body" bind:this={body}><View {...layer.props} close={() => closeLayer(layer.id)} /></div>
-      <div class="x"><Orb icon="x" size={44} label="Close" onclick={() => closeLayer(layer.id)} /></div>
+      <div class="x"><Orb icon="x" size={36} label="Close" onclick={() => closeLayer(layer.id)} /></div>
     </div>
   </div>
 </div>
@@ -313,9 +313,9 @@
     height: 100%;
     overflow: hidden;
     outline: none;
-    border-radius: 46px;
+    border-radius: 40px;
     will-change: clip-path, transform;
-    clip-path: inset(0 round 46px);
+    clip-path: inset(0 round 40px);
   }
   .settled .sheet {
     clip-path: none;
@@ -330,7 +330,7 @@
     top: 0;
     width: 100%;
     height: 100%;
-    border-radius: 46px;
+    border-radius: 40px;
     background: var(--sheet);
     box-shadow: var(--sh-sheet);
     contain: layout style;

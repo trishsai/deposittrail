@@ -13,6 +13,7 @@
   import Icon from '../ui/Icon.svelte';
   import { openBrief } from '../brief/open';
   import { typedDate } from './query';
+  import { edges } from '../design/edges';
 
   interface Item {
     key: string;
@@ -245,20 +246,20 @@
 
 <button
   bind:this={pill}
-  class={['pill press', open && 'gone']}
+  class={['pill key dark', open && 'gone']}
   onclick={(e) => show(e.detail > 0)}
   aria-label="Search everything"
   aria-keyshortcuts="Meta+K Control+K"
   aria-expanded={open}
 >
-  <span><Icon name="search" size={19} w={2} /></span>Search records
+  <span><Icon name="search" size={16} w={2} /></span>Search records
 </button>
 
 {#if open}
   <button class="veil" tabindex="-1" aria-label="Close search" onclick={hide}></button>
   <div class="surface" bind:this={surface}>
     <label class="bar">
-      <span><Icon name="search" size={19} w={2} /></span>
+      <span><Icon name="search" size={16} w={2} /></span>
       <input
         bind:this={input}
         bind:value={text}
@@ -276,7 +277,7 @@
       />
       <kbd>esc</kbd>
     </label>
-    <div class="list" id="search-list" role="listbox" aria-label="Results">
+    <div class="list" {@attach edges} id="search-list" role="listbox" aria-label="Results">
       {#each groups as g, gi (g.name)}
         <div role="group" aria-label={g.name}>
           <h3>{g.name}</h3>
@@ -317,17 +318,17 @@
     position: absolute;
     left: 50%;
     top: 1px;
-    height: 52px;
-    width: 200px;
-    margin-left: -100px;
+    height: var(--c-l);
+    width: 176px;
+    margin-left: -88px;
     border-radius: 99px;
     background: linear-gradient(175deg, var(--graphite), var(--graphite-2));
     color: var(--on-graphite-2);
     font-size: var(--t-body);
     display: flex;
     align-items: center;
-    gap: 13px;
-    padding-left: 5px;
+    gap: 10px;
+    padding-left: 4px;
     box-shadow: var(--sh-dark);
   }
   .pill.gone {
@@ -335,8 +336,8 @@
   }
   .pill span,
   .bar > span {
-    width: 42px;
-    height: 42px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -357,7 +358,7 @@
     z-index: 2;
     left: 50%;
     top: 1px;
-    width: min(560px, calc(100% - 24px));
+    width: min(520px, calc(100% - 24px));
     transform: translateX(-50%);
     max-height: min(560px, calc(100% - 20px));
     display: flex;
@@ -370,10 +371,10 @@
   .bar {
     display: flex;
     align-items: center;
-    gap: 13px;
-    height: 52px;
+    gap: 10px;
+    height: var(--c-l);
     flex: none;
-    padding: 0 14px 0 5px;
+    padding: 0 14px 0 4px;
     border-radius: 99px;
     background: linear-gradient(175deg, var(--graphite), var(--graphite-2));
     color: var(--on-graphite);

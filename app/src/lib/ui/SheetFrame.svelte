@@ -4,6 +4,7 @@
   import type { Snippet } from 'svelte';
   import { sheetShape, type SheetSize } from '../stage/layers.svelte';
   import Panel from './Panel.svelte';
+  import { edges } from '../design/edges';
   let {
     title,
     sub = '',
@@ -35,7 +36,12 @@
     <div class="cols">
       <div class="col">
         <div class="head">
-          <Panel class="sf-lead" r={size === 'small' ? 34 : 40} fill="var(--satin)" edge="var(--ring-soft)">
+          <Panel
+            class="sf-lead"
+            r={size === 'small' ? 34 : 40}
+            fill="radial-gradient(75% 130% at 100% 0%, var(--wash), var(--wash-2) 46%, transparent), var(--satin)"
+            edge="var(--ring-soft)"
+          >
             <h1>{title}</h1>
             {#if figure}<b class="fig num">{figure}</b>{/if}
             {#if sub}<p>{sub}</p>{/if}
@@ -43,9 +49,11 @@
           </Panel>
         </div>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div class="sf-body" tabindex="0" role="region" aria-label="{title}, details">{@render children?.()}</div>
+        <div class="sf-body" {@attach edges} tabindex="0" role="region" aria-label="{title}, details">
+          {@render children?.()}
+        </div>
       </div>
-      {#if side}<aside class="sf-side">{@render side()}</aside>{/if}
+      {#if side}<aside class="sf-side" {@attach edges}>{@render side()}</aside>{/if}
     </div>
     {#if footer}<footer>{@render footer()}</footer>{/if}
   </div>
@@ -94,7 +102,7 @@
     padding-right: 28px;
   }
   h1 {
-    font-size: 1.875rem;
+    font-size: var(--t-big);
     font-weight: 600;
     letter-spacing: -0.032em;
     line-height: 1.12;
@@ -103,7 +111,7 @@
     overflow-wrap: break-word;
   }
   .small h1 {
-    font-size: 1.5rem;
+    font-size: var(--t-figure);
   }
   .fig {
     display: block;
@@ -155,7 +163,7 @@
     padding: 12px 6px 0;
   }
   .sf :global(h2) {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
     margin: 0 0 8px;
@@ -226,11 +234,11 @@
       padding-block: 16px 14px;
     }
     h1 {
-      font-size: 1.5rem;
+      font-size: var(--t-figure);
     }
     .fig {
       margin-top: 2px;
-      font-size: 2rem;
+      font-size: var(--t-big);
     }
     p {
       margin-top: 4px;
@@ -262,8 +270,19 @@
       position: sticky;
       bottom: -14px;
       margin-top: auto;
-      padding-bottom: 14px;
-      background: var(--sheet);
+      margin-inline: -12px;
+      padding: 12px 18px 14px;
+    }
+    /* What scrolls under the buttons fades out before it reaches them. */
+    .two footer::before {
+      content: '';
+      position: absolute;
+      inset: -18px 0 0;
+      z-index: -1;
+      background: var(--foot);
+      -webkit-mask-image: linear-gradient(transparent, #000 26px);
+      mask-image: linear-gradient(transparent, #000 26px);
+      pointer-events: none;
     }
   }
 </style>

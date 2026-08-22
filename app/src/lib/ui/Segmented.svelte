@@ -45,6 +45,7 @@
 <div class="seg {size}" role="radiogroup" aria-label={label} tabindex="-1" onkeydown={key}>
   {#each options as o, n (o.id)}<button
       bind:this={els[n]}
+      class="key"
       role="radio"
       aria-checked={n === i}
       tabindex={n === i ? 0 : -1}
@@ -64,20 +65,19 @@
   .seg {
     position: relative;
     display: inline-flex;
-    gap: 6px;
+    gap: 5px;
     isolation: isolate;
   }
   button {
     position: relative;
-    height: 36px;
-    padding: 0 17px;
+    height: var(--c-s);
+    padding: 0 14px;
     border-radius: 99px;
     font-size: var(--t-label);
     font-weight: 520;
     color: var(--ink);
     background: var(--pearl);
     white-space: nowrap;
-    transition: color var(--d-quick) ease;
   }
   .u {
     position: relative;
@@ -103,8 +103,8 @@
       width var(--d-move) var(--drawer);
   }
   .s button {
-    height: 30px;
-    padding: 0 13px;
+    height: 28px;
+    padding: 0 12px;
     font-size: var(--t-micro);
   }
 </style>

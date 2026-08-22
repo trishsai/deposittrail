@@ -24,7 +24,7 @@
   );
 </script>
 
-<span class={['row', plain ? 'plain' : s.tone, columns && 'columns']}>
+<span class={['row', !(plain && columns) && 'slab-row', plain ? 'plain' : s.tone, columns && 'columns']}>
   {#if !(plain && columns)}<span class={['mat', !plain && `m-row-${s.tone}`]}></span>{/if}
   <span class="med m-metal"><Icon name={kinds[item.kind].icon} size={18} w={1.8} /></span>
   <span class="t">
@@ -49,7 +49,7 @@
     height: 100%;
     padding: 0 12px 0 11px;
     border-radius: 26px;
-    color: #1d1c19;
+    color: var(--on-mat);
     transition: transform var(--d-press) ease-out;
   }
   .columns {
@@ -82,7 +82,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    color: #161616;
+    color: var(--on-mat);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9);
   }
   .t {
@@ -120,8 +120,8 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    color: #141414;
-    background: linear-gradient(145deg, #fff 20%, #e9e9f0 60%, #f8f8fb);
+    color: var(--on-mat);
+    background: linear-gradient(145deg, #fff 20%, #e4eef2 60%, #f7fbfc);
     box-shadow: var(--sh-orb);
   }
 </style>

@@ -242,7 +242,7 @@
 
 {#snippet aside()}
   {#if d}
-    <Panel class="side tile" r={34} fill="var(--well)" edge="none">
+    <Panel class="side tile" r={28} fill="var(--well)" edge="none">
       <h2>What happened when</h2>
       <ol class="time">
         {#each d.timeline as t, i (i)}<li class={t.state}>
@@ -251,19 +251,19 @@
       </ol>
     </Panel>
     {#if d.missing_links.length}
-      <Panel class="side tile ask" r={34} fill="var(--well-2)" edge="none">
+      <Panel class="side tile ask" r={28} fill="var(--well-2)" edge="none">
         <h2>What is missing</h2>
         {#each d.missing_links as m (m.stage)}<p>
             {m.message}{m.needs_import ? ` Import ${m.needs_import} to close this gap.` : ''}
           </p>{/each}
       </Panel>
     {/if}
-    <Panel class="side tile" r={34} fill="var(--well)" edge="none"><Investigate context={d.ref} /></Panel>
+    <Panel class="side tile" r={28} fill="var(--well)" edge="none"><Investigate context={d.ref} /></Panel>
     {#if review}
-      <Panel class="side tile" r={34} fill="var(--well-2)" edge="none"><CaseTools item={review} /></Panel>
+      <Panel class="side tile" r={28} fill="var(--well-2)" edge="none"><CaseTools item={review} /></Panel>
     {/if}
     {#if d.decisions.length}
-      <Panel class="side tile" r={34} fill="var(--well-2)" edge="none">
+      <Panel class="side tile" r={28} fill="var(--well-2)" edge="none">
         <h2>Your decisions</h2>
         <ul class="hist">
           {#each d.decisions as x (x.id)}<li>
@@ -332,7 +332,7 @@
     padding: 13px 14px 12px;
     display: flex;
     flex-direction: column;
-    color: #1a1a1b;
+    color: var(--on-mat);
     box-shadow: 0 10px 24px -16px rgba(50, 50, 70, 0.5);
   }
   .mat {
@@ -365,7 +365,7 @@
   .route li > b {
     margin-top: auto;
     padding-top: 10px;
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.028em;
     white-space: nowrap;
@@ -446,7 +446,7 @@
     font-weight: 620;
   }
   tfoot .a {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     color: var(--st-unsure);
   }
   .reasons {
@@ -462,10 +462,10 @@
     align-items: center;
   }
   :global(.sf-side .side) {
-    padding: 20px;
+    padding: 18px 22px;
   }
   h2 {
-    font-size: 1.0625rem;
+    font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
   }

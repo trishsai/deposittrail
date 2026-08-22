@@ -50,6 +50,8 @@
     error = '';
   });
 
+  const wrong = (text: string, places: number) => !!text.trim() && decimal(text, places) == null;
+  const tooMuch = $derived((decimal(form.percent, 4) ?? 0) > 1_000_000);
   async function save(e: Event) {
     e.preventDefault();
     if (!business) return;
@@ -58,6 +60,7 @@
     const ppm = form.percent.trim() ? decimal(form.percent, 4) : null,
       fixed = form.fixed.trim() ? decimal(form.fixed, 2) : null,
       monthly = form.monthly.trim() ? decimal(form.monthly, 2) : null;
+    if (tooMuch) return (error = 'A percent of each sale cannot be more than 100.');
     if ((form.percent.trim() && ppm == null) || (form.fixed.trim() && fixed == null))
       return (error = 'Use plain numbers, such as 2.75 for percent and 0.10 for dollars.');
     if (form.monthly.trim() && monthly == null) return (error = 'Monthly fee needs to be a number, such as 10.00.');
@@ -169,13 +172,28 @@
       <form id="rates" onsubmit={save}>
         <label class="field wide">Name for these rates<input bind:value={form.label} maxlength="80" /></label>
         <label class="field">
-          Percent of each sale<input bind:value={form.percent} inputmode="decimal" placeholder="2.75" />
+          Percent of each sale<input
+            bind:value={form.percent}
+            inputmode="decimal"
+            placeholder="2.75"
+            aria-invalid={wrong(form.percent, 4) || tooMuch}
+          />
         </label>
         <label class="field">
-          Fixed fee per sale<input bind:value={form.fixed} inputmode="decimal" placeholder="0.10" />
+          Fixed fee per sale<input
+            bind:value={form.fixed}
+            inputmode="decimal"
+            placeholder="0.10"
+            aria-invalid={wrong(form.fixed, 2)}
+          />
         </label>
         <label class="field">
-          Monthly fee<input bind:value={form.monthly} inputmode="decimal" placeholder="10.00" />
+          Monthly fee<input
+            bind:value={form.monthly}
+            inputmode="decimal"
+            placeholder="10.00"
+            aria-invalid={wrong(form.monthly, 2)}
+          />
         </label>
         <label class="field">Starts on<DateField bind:value={form.from} /></label>
       </form>

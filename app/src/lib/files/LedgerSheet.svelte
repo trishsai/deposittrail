@@ -164,9 +164,21 @@
           <DateField bare hint="Any date" aria-label="To date" bind:value={f.to} />
         </span>
         <span class="range amounts" role="group" aria-label="Amount range">
-          <input inputmode="decimal" aria-label="Smallest amount" placeholder="Least $" bind:value={f.min} />
+          <input
+            inputmode="decimal"
+            aria-label="Smallest amount"
+            placeholder="Least $"
+            aria-invalid={!!f.min.trim() && minor(f.min) == null}
+            bind:value={f.min}
+          />
           <span>to</span>
-          <input inputmode="decimal" aria-label="Largest amount" placeholder="Most $" bind:value={f.max} />
+          <input
+            inputmode="decimal"
+            aria-label="Largest amount"
+            placeholder="Most $"
+            aria-invalid={!!f.max.trim() && minor(f.max) == null}
+            bind:value={f.max}
+          />
         </span>
       </span>
       <span class="toggle">
@@ -205,7 +217,7 @@
         onend={() => page?.next_cursor && void load(page.next_cursor)}
       >
         {#snippet row(r: EvidenceRow, _i: number, on: boolean)}
-          <div class={['r', on && 'on']}>
+          <div class={['r hov', on && 'on']}>
             <span class="num d">{r.date ? day(r.date, asOf) : ''}</span>
             <button
               class="t"
@@ -300,6 +312,8 @@
   }
   .amounts input {
     width: 62px;
+    height: 26px;
+    border-radius: 8px;
     text-align: center;
   }
   .toggle {
@@ -352,6 +366,11 @@
   .head .amt {
     text-align: right;
   }
+  @media (hover: hover) and (pointer: fine) {
+    .head button:hover {
+      color: var(--ink);
+    }
+  }
   .vl {
     grid-row: 3;
     min-height: 0;
@@ -367,7 +386,7 @@
     border-radius: 18px;
     font-size: var(--t-label);
   }
-  /* A straight hairline, inset to the text; hover and selection are rounded fills. */
+  /* A straight hairline, inset to the text; selection is a rounded fill, hover lifts the row. */
   .r::after {
     content: '';
     position: absolute;
@@ -381,9 +400,6 @@
     background: var(--well);
   }
   @media (hover: hover) {
-    .r:hover {
-      background: var(--well);
-    }
     .r:hover::after,
     .r.on::after {
       opacity: 0;

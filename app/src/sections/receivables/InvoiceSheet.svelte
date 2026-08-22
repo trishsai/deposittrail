@@ -4,13 +4,14 @@
   import type { RecordRef } from '../../lib/api/types';
   import Sources from '../../lib/evidence/Sources.svelte';
   import { openRef } from '../../lib/evidence/open';
-  import { day, money, plural, parseAmount } from '../../lib/format';
+  import { amountFault, dateFault, day, money, plural, parseAmount } from '../../lib/format';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { app, changed } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import { problem, say } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
+  import Why from '../../lib/ui/Why.svelte';
   import PromiseList from './PromiseList.svelte';
   import ReminderSheet from './ReminderSheet.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
@@ -25,10 +26,12 @@
   let on = $state(''),
     text = $state(''),
     note = $state('');
+  const badAmount = $derived(amountFault(text, currency)),
+    badDate = $derived(s ? dateFault(on, s.issued_on, '', asOf) : '');
   async function record(e: SubmitEvent) {
     e.preventDefault();
+    if (!on || badAmount || badDate) return;
     const minor = text.trim() ? parseAmount(text, currency) : null;
-    if (text.trim() && minor == null) return say('Enter an amount such as 450 or 450.00.', { tone: 'problem' });
     try {
       const p = await call('promise_record', {
         business_id,
@@ -102,14 +105,19 @@
       <h2>Promises</h2>
       {#if d.promises.length}<PromiseList promises={d.promises} />{/if}
       {#if s.open.minor > 0}
-        <form onsubmit={record}>
-          <label class="lbl">Promised by<DateField required hint="Date" bind:value={on} /></label>
-          <label class="lbl">Amount, optional<input class="field num" inputmode="decimal" bind:value={text} /></label>
+        <form onsubmit={record} novalidate>
+          <label class="lbl">
+            Promised by<DateField required hint="Date" min={s.issued_on} aria-invalid={!!badDate} bind:value={on} />
+          </label>
+          <label class="lbl">
+            Amount, optional<input class="field num" inputmode="decimal" aria-invalid={!!badAmount} bind:value={text} />
+          </label>
           <label class="lbl">
             Note<input class="field" maxlength="300" placeholder="Who said it" bind:value={note} />
           </label>
-          <Button size="s" type="submit" disabled={!on}>Record promise</Button>
+          <Button size="s" type="submit" disabled={!on || !!badAmount || !!badDate}>Record promise</Button>
         </form>
+        <Why text={badDate || badAmount} />
       {/if}
       {#if d.reminders.length}<h2>Saved reminders</h2>
         <ul>

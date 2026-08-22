@@ -17,11 +17,13 @@
   import { query } from '../../lib/state/query.svelte';
   import { problem } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Figures from '../../lib/ui/Figures.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Orb from '../../lib/ui/Orb.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
   import SatinRow from '../../lib/ui/SatinRow.svelte';
   import Tray from './Tray.svelte';
+  import { edges } from '../../lib/design/edges';
 
   const args = () => (app.business ? { business_id: app.business.id } : null);
   const imports = query('import_list', args);
@@ -200,7 +202,7 @@
     </p>
   </div>
 
-  <Panel class="ctl" r={30} fill="var(--glass)" edge="var(--glass-edge)">
+  <Panel class="ctl" r={26} fill="var(--glass)" edge="var(--glass-edge)">
     <div class="ctl-h"><b>Add records</b><span>CSV or PDF</span></div>
     <Button size="s" tone="dark" onclick={(e) => add(surface(e, '.panel'))}>Choose files</Button>
     {#if isTauri}<p class="hint">Or drop them anywhere in this window.</p>
@@ -212,22 +214,23 @@
     {/if}
   </Panel>
 
-  <div class="metrics" style:top="{stage.shelfY}px">
-    {#each metrics as m (m.id)}
-      <button class="metric" aria-pressed={show === m.id} onclick={() => (show = show === m.id ? 'all' : m.id)}>
-        <span class="ml">{m.label}</span>
-        <b class="num">{imports.data ? count(tally[m.id]) : ' '}</b>
-      </button>
-    {/each}
-  </div>
+  <Figures
+    top={stage.shelfY}
+    items={metrics.map((m) => ({
+      label: m.label,
+      value: imports.data ? count(tally[m.id]) : undefined,
+      pressed: show === m.id,
+      onopen: () => (show = show === m.id ? 'all' : m.id),
+    }))}
+  />
 
-  <div class="lower" style:left="{stage.nestW + 18}px" style:top="{stage.shelfY + 100}px">
-    <Panel class="files" r={34}>
+  <div class="bay" style:left="{stage.nestW + 12}px" style:top="{stage.shelfY + 88}px">
+    <Panel class="files" r={32}>
       <div class="fh">
         <h2>
           {show === 'all' ? 'Imported files' : `Files with ${metrics.find((m) => m.id === show)!.label.toLowerCase()}`}
         </h2>
-        {#if show !== 'all'}<button class="all" onclick={() => (show = 'all')}>Show all</button>
+        {#if show !== 'all'}<button class="all key" onclick={() => (show = 'all')}>Show all</button>
         {:else}<span class="num">{imports.data ? plural(listed.length, 'file') : ''}</span>{/if}
       </div>
       <div class="vl">
@@ -241,7 +244,7 @@
         {:else}
           <Virtual items={listed} height={56} label="Imported files" key={(b) => b.batch_id}>
             {#snippet row(b: ImportBatch, _i: number, on: boolean)}
-              <button class="f" data-open tabindex={on ? 0 : -1} onclick={(e) => openFile(b, e.currentTarget)}>
+              <button class="f hov" data-open tabindex={on ? 0 : -1} onclick={(e) => openFile(b, e.currentTarget)}>
                 <span class="n">
                   <b title={b.file_name}>{breakable(clip(b.file_name, 34))}</b>
                   <small>{kinds[b.source_kind]}{b.committed_at ? `, ${day(b.committed_at, asOf)}` : ''}</small>
@@ -271,7 +274,7 @@
   </div>
 
   <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
-    <Panel class="tpls" shape="knob-tr" r={38} bite={72} ring={9} fill="var(--well)" edge="none">
+    <Panel class="tpls" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
       <h2>Templates</h2>
       {#if templates.data?.length}
         <p>A known layout is read the same way next time.</p>
@@ -283,13 +286,13 @@
       {:else}<p>Save a layout while importing, and the next file like it is recognised.</p>{/if}
     </Panel>
     <div class="kn">
-      <Orb size={62} tone="dark" label="Open templates" onclick={(e: MouseEvent) => templateSheet(surface(e))} />
+      <Orb size={50} tone="dark" label="Open templates" onclick={(e: MouseEvent) => templateSheet(surface(e))} />
     </div>
   </div>
 </div>
 
-<div class="aside" in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
-  <Panel class="guide" r={42} ring={7} fill="var(--well)" edge="none">
+<div class="aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
+  <Panel class="guide" r={36} ring={7} fill="var(--well)" edge="none">
     {#if waiting}
       {const c = $derived(current())}
       <h2>{c?.phase === 'importing' ? 'Importing' : 'Import in progress'}</h2>
@@ -317,7 +320,7 @@
     {#if waiting}<Button size="s" tone="dark" onclick={(e) => showImport(surface(e, '.panel'))}>Continue</Button>{/if}
   </Panel>
 
-  {#if live.length}<Panel class="fresh" r={42} ring={7} fill="var(--well)" edge="none">
+  {#if live.length}<Panel class="fresh" r={36} ring={7} fill="var(--well)" edge="none">
       <h2>How current</h2>
       <p>
         {bankThrough ? `Bank records reach ${day(bankThrough, asOf)}.` : 'No bank records yet.'} Oldest import first.
@@ -329,7 +332,7 @@
       </ul>
     </Panel>{/if}
 
-  <Panel class="missing" r={42} ring={7} fill="var(--well-2)" edge="none">
+  <Panel class="missing" r={36} ring={7} fill="var(--well-2)" edge="none">
     <h2>{!data ? 'What is here' : gaps.length ? 'Still missing' : 'Every kind is here'}</h2>
     {#if gaps.length}
       <ul>
@@ -344,12 +347,12 @@
     {#if bankRows != null}
       <div class="ledger">
         <div><span>Bank ledger</span><b class="num">{count(bankRows)}</b></div>
-        <Orb size={40} label="Open all transactions" onclick={(e: MouseEvent) => ledger(surface(e, '.panel'))} />
+        <Orb size={36} label="Open all transactions" onclick={(e: MouseEvent) => ledger(surface(e, '.panel'))} />
       </div>
     {/if}
   </Panel>
 
-  <div class="next">
+  <div class="next" {@attach edges}>
     <div class="nh">
       <h2>Rows that need you</h2>
       <span class="num">
@@ -379,9 +382,9 @@
 <style>
   .top {
     position: absolute;
-    left: 22px;
-    right: 22px;
-    top: 14px;
+    left: var(--st-edge);
+    right: var(--st-edge);
+    top: var(--st-top);
     display: flex;
     justify-content: space-between;
   }
@@ -390,8 +393,8 @@
   }
   .say {
     position: absolute;
-    left: 32px;
-    top: 82px;
+    left: var(--st-x);
+    top: var(--st-say);
     width: min(calc(100% - 340px), 430px);
   }
   h1 {
@@ -405,13 +408,13 @@
   .say p {
     margin-top: 12px;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--t-lead);
     line-height: 1.35;
   }
   .content :global(.ctl) {
     position: absolute;
-    right: 22px;
-    top: 80px;
+    right: var(--st-edge);
+    top: var(--st-say);
     width: 264px;
     padding: 18px 18px;
     display: grid;
@@ -451,58 +454,7 @@
     color: var(--on-pearl);
     font-size: var(--t-label);
   }
-  .metrics {
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    height: 98px;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    align-items: center;
-  }
-  .metric {
-    position: relative;
-    display: grid;
-    align-content: center;
-    gap: 2px;
-    height: 74px;
-    padding: 0 12px 0 20px;
-    border-radius: 20px;
-    min-width: 0;
-  }
-  .metric + .metric::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 1.5px;
-    background: var(--rule);
-  }
-  .metric[aria-pressed='true'] {
-    background: var(--pearl);
-    color: var(--on-pearl);
-  }
-  .metric[aria-pressed='true'] .ml {
-    color: inherit;
-  }
-  .ml {
-    color: var(--ink-2);
-    font-size: var(--t-body);
-    line-height: 1.2;
-  }
-  .metric b {
-    font-size: var(--t-figure);
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1.2;
-  }
-  .lower {
-    position: absolute;
-    right: 18px;
-    bottom: 16px;
-  }
-  .lower :global(.files) {
+  .bay :global(.files) {
     height: 100%;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -525,10 +477,11 @@
   .all {
     color: var(--ink);
     text-decoration: underline;
+    text-decoration-color: var(--ink-faint);
     text-underline-offset: 3px;
   }
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--t-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.25;
@@ -552,11 +505,6 @@
     border-radius: 18px;
     box-shadow: inset 0 -1px 0 var(--line);
     outline-offset: -2px;
-  }
-  @media (hover: hover) {
-    .f:hover {
-      background: var(--sheet-2);
-    }
   }
   .n {
     display: grid;
@@ -606,18 +554,13 @@
     background: var(--st-wait-bg);
     color: var(--st-wait);
   }
-  .nest {
-    position: absolute;
-    left: 4px;
-    bottom: 3px;
-  }
   .nest :global(.tpls) {
     height: 100%;
     padding: 18px 20px;
     overflow: hidden;
   }
   .nest h2 {
-    font-size: 1.25rem;
+    font-size: var(--t-title);
   }
   .nest p {
     font-size: var(--t-label);
@@ -636,11 +579,6 @@
     font-weight: 560;
     box-shadow: inset 0 -1px 0 var(--line);
     line-height: 1.25;
-  }
-  .kn {
-    position: absolute;
-    right: 0;
-    top: 0;
   }
   .aside {
     grid-auto-rows: max-content;
@@ -737,7 +675,7 @@
     font-size: var(--t-label);
   }
   .ledger b {
-    font-size: 1.5rem;
+    font-size: var(--t-figure);
     font-weight: 600;
     letter-spacing: -0.034em;
   }
@@ -770,6 +708,8 @@
   }
   @container room (max-width: 1090px) {
     .aside {
+      align-items: start;
+      overflow: visible;
       grid-template: 'a b' auto 'd b' auto 'c b' auto / 1fr 1fr;
       padding: 0 10px 14px;
     }
@@ -788,7 +728,7 @@
   }
   @container room (max-width: 860px) {
     h1 {
-      font-size: 2.25rem;
+      font-size: var(--t-big);
     }
     .content :global(.ctl) {
       width: 236px;

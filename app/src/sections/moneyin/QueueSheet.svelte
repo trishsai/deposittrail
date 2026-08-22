@@ -106,7 +106,7 @@
           <ul>
             {#each g.rows as r (r.id)}
               <li class={{ loud: loud.has(r.id) }}>
-                <button class="item" onclick={(e) => openRef(e.currentTarget, r.ref, r.title)}>
+                <button class="item hov" onclick={(e) => openRef(e.currentTarget, r.ref, r.title)}>
                   <QueueRow item={r} plain={!loud.has(r.id)} columns />
                 </button>
               </li>
@@ -133,7 +133,7 @@
     position: sticky;
     top: -12px;
     z-index: 1;
-    background: var(--sheet);
+    background: var(--veil);
     padding: 12px 12px 6px;
   }
   .groups h2 {
@@ -172,9 +172,6 @@
     background: var(--line);
   }
   @media (hover: hover) {
-    li:not(.loud) .item:hover {
-      background: var(--well);
-    }
     li:hover::before,
     li:hover + li::before {
       opacity: 0;

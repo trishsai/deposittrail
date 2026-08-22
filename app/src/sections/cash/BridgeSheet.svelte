@@ -64,7 +64,7 @@
           {#each bars as r, i (r.key)}<li style:--i={i}>
               <svelte:element
                 this={r.step ? 'button' : 'div'}
-                class={['row', !r.step && 'total']}
+                class={['row', r.step && 'hov', !r.step && 'total']}
                 role={r.step ? 'button' : undefined}
                 onclick={r.step
                   ? (e: Event) => openDrill(e.currentTarget as HTMLElement, r.step!.drill, r.step!.label)
@@ -114,9 +114,6 @@
     border-radius: 18px;
     animation: in var(--d-open) var(--arrive) backwards;
     animation-delay: calc(var(--i) * 80ms);
-  }
-  button.row:hover {
-    background: var(--sheet-2);
   }
   .t {
     display: grid;
