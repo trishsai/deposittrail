@@ -116,6 +116,7 @@
     <section>
       <h2>Money received</h2>
       <input
+        autocomplete="off"
         class="field"
         type="search"
         bind:value={bankSearch}
@@ -148,6 +149,7 @@
           bind:value={side}
         />
         <input
+          autocomplete="off"
           class="field"
           type="search"
           bind:value={recSearch}
@@ -190,6 +192,7 @@
     {#if mixed}<p class="hint" role="alert">Choose one sort of record. Split the deposit to cover two sorts.</p>{/if}
     <div class="act">
       {#if needsName}<input
+          autocomplete="off"
           class="field"
           bind:value={name}
           aria-label="Name the difference"

@@ -92,7 +92,7 @@
     <label class="wide">
       Backup file
       <span class="file">
-        <input class="field" bind:value={path} oninput={() => (found = null)} spellcheck="false" />
+        <input autocomplete="off" class="field" bind:value={path} oninput={() => (found = null)} spellcheck="false" />
         {#if isTauri}<Button onclick={choose}>Choose file</Button>{/if}
       </span>
     </label>

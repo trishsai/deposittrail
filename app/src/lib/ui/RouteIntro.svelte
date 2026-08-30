@@ -101,7 +101,7 @@
     right: 40px;
   }
   .face b {
-    font: 360 1rem/1.2 var(--serif);
+    font: 360 var(--t-lead)/1.2 var(--serif);
   }
   .face small {
     font-size: var(--t-micro);

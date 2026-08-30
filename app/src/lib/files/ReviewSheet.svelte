@@ -212,6 +212,7 @@
     <div class="tools">
       <Segmented size="s" label="Show rows by outcome" {options} bind:value={filter} />
       <input
+        autocomplete="off"
         class="field"
         type="search"
         placeholder="Search the original text"
@@ -292,6 +293,7 @@
           <dt>{f.field}</dt>
           <dd>
             {#if draft}<input
+                autocomplete="off"
                 class="field"
                 aria-label={f.field}
                 bind:value={fixes[selected.source.source_row_id]![i]}

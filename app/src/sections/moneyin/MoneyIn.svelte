@@ -440,7 +440,7 @@
     min-width: 0;
   }
   .ln span b {
-    font-weight: 540;
+    font-weight: 560;
     font-size: var(--t-label);
     overflow-wrap: anywhere;
     line-height: 1.25;

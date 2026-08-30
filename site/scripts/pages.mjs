@@ -8,7 +8,7 @@ const json = async (p) => JSON.parse(await readFile(at(p), 'utf8'));
 const { shots } = await json('src/shots.json');
 const release = await json('src/release.json');
 const mark = (await readFile(at('../brand/mark.svg'), 'utf8'))
-  .replace(/fill="#1c1c1d"/g, 'fill="currentColor"')
+  .replace(/fill="#0e1a1c"/g, 'fill="currentColor"')
   .replace('role="img" aria-label="DepositTrail"', 'aria-hidden="true" class="mark"');
 
 const REPO = 'https://github.com/trishsai/deposittrail';

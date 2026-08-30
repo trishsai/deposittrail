@@ -153,7 +153,7 @@
   }
   .t {
     display: block;
-    font: 360 0.875rem/1.18 var(--serif);
+    font: 360 var(--t-lead)/1.18 var(--serif);
   }
   b {
     display: block;
@@ -167,7 +167,7 @@
     top: 10px;
   }
   .low .t {
-    font-size: 0.8125rem;
+    font-size: var(--t-body);
     line-height: 1.12;
     display: -webkit-box;
     -webkit-box-orient: vertical;

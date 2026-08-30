@@ -110,10 +110,16 @@
             Promised by<DateField required hint="Date" min={s.issued_on} aria-invalid={!!badDate} bind:value={on} />
           </label>
           <label class="lbl">
-            Amount, optional<input class="field num" inputmode="decimal" aria-invalid={!!badAmount} bind:value={text} />
+            Amount, optional<input
+              autocomplete="off"
+              class="field num"
+              inputmode="decimal"
+              aria-invalid={!!badAmount}
+              bind:value={text}
+            />
           </label>
           <label class="lbl">
-            Note<input class="field" maxlength="300" placeholder="Who said it" bind:value={note} />
+            Note<input autocomplete="off" class="field" maxlength="300" placeholder="Who said it" bind:value={note} />
           </label>
           <Button size="s" type="submit" disabled={!on || !!badAmount || !!badDate}>Record promise</Button>
         </form>

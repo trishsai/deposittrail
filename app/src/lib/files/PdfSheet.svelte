@@ -240,6 +240,7 @@
                   onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (editing = false))}
                 >
                   {#if f.date}<DateField aria-label="Correct {f.label}" bind:value={draft} />{:else}<input
+                      autocomplete="off"
                       class="field"
                       aria-label="Correct {f.label}"
                       maxlength="120"
@@ -386,11 +387,11 @@
     width: 100%;
     padding: 9px 16px;
     border-radius: var(--r-card);
-    box-shadow: inset 0 -1px 0 var(--line);
+    background: var(--hair);
     outline-offset: -2px;
   }
   .f.on .pickf {
-    box-shadow: none;
+    background: none;
   }
   .l {
     color: var(--ink-3);

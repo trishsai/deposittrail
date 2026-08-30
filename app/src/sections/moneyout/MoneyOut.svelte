@@ -105,6 +105,7 @@
     else void openDrill(el, f.surcharge.drill, f.surcharge.name);
   }
   const loaded = $derived(!!(first.data && dups.data && prices.data && extras.data));
+  const settled = $derived(first.settled && dups.settled && prices.settled && extras.settled);
   const statement = $derived(
     !loaded
       ? 'Money out'
@@ -282,7 +283,7 @@
       <span>{loaded ? plural(found.length, 'finding') : ''}</span>
     </div>
     <div class="fl" {@attach edges}>
-      {#each found as f, i (f.key)}{const x = $derived(describe(f))}<SatinRow
+      {#each settled ? found : [] as f, i (f.key)}{const x = $derived(describe(f))}<SatinRow
           tone={i < 3 ? x.tone : 'plain'}
           icon={x.icon}
           title={x.title}
@@ -387,7 +388,7 @@
     gap: 10px;
     padding: 0 12px;
     border-radius: 18px;
-    box-shadow: inset 0 -1px 0 var(--line);
+    background: var(--hair);
   }
   .t {
     display: grid;

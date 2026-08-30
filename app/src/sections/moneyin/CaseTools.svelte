@@ -57,6 +57,7 @@
   >
     <label for="{uid}-n">Your note</label>
     <textarea
+      spellcheck="true"
       class="field"
       id="{uid}-n"
       rows="3"

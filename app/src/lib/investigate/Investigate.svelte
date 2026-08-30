@@ -359,7 +359,7 @@
     animation: in var(--d-move) var(--arrive) both;
   }
   .steps b {
-    font-weight: 540;
+    font-weight: 560;
     display: block;
     line-height: 1.3;
   }
@@ -416,7 +416,7 @@
     font-weight: 600;
   }
   .findings b {
-    font-weight: 620;
+    font-weight: 600;
   }
   .cites {
     display: flex;

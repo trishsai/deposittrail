@@ -164,7 +164,7 @@
     padding-right: 48px;
   }
   .date {
-    font: 360 1.5rem/1.2 var(--serif);
+    font: 360 var(--t-figure)/1.2 var(--serif);
   }
   .who,
   .quiet {

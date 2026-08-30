@@ -299,7 +299,7 @@
 </div>
 
 <div class="aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
-  {#if list.data && rows.length}
+  {#if list.data && rows.length && soon.settled && year.settled}
     <Panel class="ups" r={36} ring={7} fill="var(--well)" edge="none">
       <h2>Went up</h2>
       <div class="rows" {@attach edges}>

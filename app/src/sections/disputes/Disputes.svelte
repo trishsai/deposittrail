@@ -453,7 +453,7 @@
     align-items: start;
     padding: 9px 10px;
     border-radius: 18px;
-    box-shadow: inset 0 -1px 0 var(--line);
+    background: var(--hair);
   }
   li.at {
     background: var(--pearl);

@@ -549,8 +549,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 400 0.9375rem/1.32 var(--serif);
-    font-weight: 360;
+    font: 360 var(--t-lead)/1.32 var(--serif);
     color: var(--ink);
   }
   .flank span {
@@ -616,7 +615,7 @@
   }
   .ends b {
     color: var(--ink);
-    font-weight: 540;
+    font-weight: 560;
     font-size: var(--t-label);
   }
   .def {
@@ -737,7 +736,7 @@
     border-radius: 12px;
     color: var(--on-mat);
     padding: 8px 9px;
-    font: 380 0.6875rem/1.15 var(--serif);
+    font: 360 var(--t-micro)/1.15 var(--serif);
     box-shadow:
       0 8px 18px -8px var(--cast),
       inset 0 0 0 1px rgba(255, 255, 255, 0.5);
@@ -749,7 +748,7 @@
     position: absolute;
     left: 9px;
     bottom: 11px;
-    font: 600 0.8125rem/1 var(--sans);
+    font: 600 var(--t-body)/1 var(--sans);
     letter-spacing: -0.03em;
   }
   .sw span {

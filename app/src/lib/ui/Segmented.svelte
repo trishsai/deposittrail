@@ -74,7 +74,7 @@
     padding: 0 14px;
     border-radius: 99px;
     font-size: var(--t-label);
-    font-weight: 520;
+    font-weight: 560;
     color: var(--ink);
     background: var(--pearl);
     white-space: nowrap;

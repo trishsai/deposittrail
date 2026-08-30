@@ -57,6 +57,13 @@ ol {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
+b,
+strong {
+  font-weight: 600;
+}
+small {
+  font-size: var(--t-micro);
+}
 .num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -156,7 +163,7 @@ ol {
   background: var(--graphite);
   color: var(--on-graphite);
   font-size: var(--t-micro);
-  font-weight: 540;
+  font-weight: 560;
   line-height: 26px;
   padding: 0 11px;
   border-radius: 99px;

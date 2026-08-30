@@ -468,6 +468,7 @@
                   {#if newAccount}<label class="field">
                       Name of the new account
                       <input
+                        autocomplete="off"
                         value={item.options.account_name ?? ''}
                         placeholder="Checking 4417"
                         onchange={(e) => set('account_name', e.currentTarget.value.trim() || null)}
@@ -478,6 +479,7 @@
                 <label class="field narrow">
                   Card processor these sales went through
                   <input
+                    autocomplete="off"
                     value={item.options.account_name ?? ''}
                     placeholder="Card processor"
                     list="processors"
@@ -534,6 +536,7 @@
                 <label class="field narrow">
                   Save this layout as a template (optional)
                   <input
+                    autocomplete="off"
                     bind:value={item.templateName}
                     placeholder="Name, such as Harborline batch report"
                     maxlength="100"
@@ -875,7 +878,7 @@
     gap: 1px;
   }
   .dst b {
-    font-weight: 580;
+    font-weight: 560;
   }
   .dst small {
     color: var(--ink-3);
@@ -977,7 +980,7 @@
   dd {
     margin: 0;
     overflow-wrap: anywhere;
-    font-weight: 540;
+    font-weight: 560;
   }
   .delta {
     max-width: 460px;

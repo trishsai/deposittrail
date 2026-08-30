@@ -121,13 +121,13 @@
     display: flex;
     align-items: center;
     min-width: 0;
-    font: 360 0.9375rem/30px var(--serif);
+    font: 360 var(--t-lead)/30px var(--serif);
   }
   .n > span {
     white-space: nowrap;
   }
   .n i {
-    font: 600 11.5px/18px var(--sans);
+    font: 600 var(--t-micro)/18px var(--sans);
     margin-left: 8px;
     padding: 0 8px;
     border-radius: 9px;

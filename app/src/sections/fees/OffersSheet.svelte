@@ -160,11 +160,20 @@
     <h2>{editing ? 'Edit this quote' : 'Add a quote'}</h2>
     <form id="offer" onsubmit={save}>
       <label class="field">
-        Name<input id="offer-name" bind:value={form.name} maxlength="60" aria-invalid={!!error && !form.name.trim()} />
+        Name<input
+          autocomplete="off"
+          id="offer-name"
+          bind:value={form.name}
+          maxlength="60"
+          aria-invalid={!!error && !form.name.trim()}
+        />
       </label>
-      <label class="field">Company, optional<input bind:value={form.provider} maxlength="60" /></label>
+      <label class="field">
+        Company, optional<input autocomplete="off" bind:value={form.provider} maxlength="60" />
+      </label>
       <label class="field">
         Percent of each sale<input
+          autocomplete="off"
           bind:value={form.percent}
           inputmode="decimal"
           placeholder="2.60"
@@ -173,6 +182,7 @@
       </label>
       <label class="field">
         Fee per sale<input
+          autocomplete="off"
           bind:value={form.per}
           inputmode="decimal"
           placeholder="0.10"
@@ -181,6 +191,7 @@
       </label>
       <label class="field">
         Monthly fee<input
+          autocomplete="off"
           bind:value={form.monthly}
           inputmode="decimal"
           placeholder="0.00"
@@ -189,12 +200,15 @@
       </label>
       <label class="field">
         Dispute fee, optional<input
+          autocomplete="off"
           bind:value={form.dispute}
           inputmode="decimal"
           aria-invalid={wrong(form.dispute, 2)}
         />
       </label>
-      <label class="field wide">Notes, optional<input bind:value={form.notes} maxlength="200" /></label>
+      <label class="field wide">
+        Notes, optional<input autocomplete="off" bind:value={form.notes} maxlength="200" />
+      </label>
     </form>
     {#if error}<p class="problem" role="alert">{error}</p>{/if}
   </section>

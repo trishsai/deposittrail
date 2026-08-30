@@ -164,13 +164,13 @@
 
 {#snippet aside()}
   {#if item && d}
-    <Panel class="side tile" r={28} fill="var(--well)" edge="none">
+    <Panel class="pad tile" r={28} fill="var(--well)" edge="none">
       <Investigate context={d.subject.kind === 'processor' ? null : d.subject} />
     </Panel>
-    <Panel class="side tile" r={28} fill="var(--well-2)" edge="none">
+    <Panel class="pad tile" r={28} fill="var(--well-2)" edge="none">
       <CaseTools {item} bind:draft={note} ondecided={(w) => (done = w)} />
     </Panel>
-    <Panel class="side tile" r={28} fill="var(--well-2)" edge="none">
+    <Panel class="pad tile" r={28} fill="var(--well-2)" edge="none">
       <h2>History</h2>
       <ul class="hist">
         {#each d.history as h, i (i)}<li>
@@ -232,9 +232,6 @@
   }
   .kicker {
     margin-top: 10px;
-  }
-  :global(.sf-side .side) {
-    padding: 18px 22px;
   }
   .kicker {
     display: flex;

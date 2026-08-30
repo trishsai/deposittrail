@@ -57,7 +57,7 @@
     background: linear-gradient(170deg, var(--graphite), var(--graphite-2));
     color: var(--on-graphite);
     box-shadow: var(--sh-dark);
-    font-weight: 520;
+    font-weight: 560;
     max-width: min(720px, 90vw);
   }
   .problem {

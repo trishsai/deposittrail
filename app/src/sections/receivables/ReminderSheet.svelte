@@ -110,13 +110,25 @@
   {#if draft}
     <section class="well">
       <label class="lbl">
-        Subject<input class="field" maxlength="200" aria-invalid={!draft.subject.trim()} bind:value={draft.subject} />
+        Subject<input
+          autocomplete="off"
+          class="field"
+          maxlength="200"
+          aria-invalid={!draft.subject.trim()}
+          bind:value={draft.subject}
+        />
       </label>
       <label class="lbl body">
-        Message<textarea class="field" rows="12" aria-invalid={!draft.body.trim()} bind:value={draft.body}></textarea>
+        Message<textarea
+          spellcheck="true"
+          class="field"
+          rows="12"
+          aria-invalid={!draft.body.trim()}
+          bind:value={draft.body}></textarea>
       </label>
       <label class="lbl">
         Their email, optional<input
+          autocomplete="off"
           class="field"
           type="email"
           aria-invalid={badEmail}
@@ -133,7 +145,7 @@
   {:else if inv.error}<p role="alert">{inv.error.message}</p>{/if}
   {#snippet side()}
     {#if s && inv.data}
-      <Panel class="s" r={32} fill="var(--well)" edge="none">
+      <Panel class="pad" r={32} fill="var(--well)" edge="none">
         <h2>Filled from your records</h2>
         <dl>
           <dt>Invoice</dt>
@@ -171,9 +183,6 @@
   }
   .body textarea {
     min-height: 200px;
-  }
-  :global(.sf-side .s) {
-    padding: 18px 22px;
   }
   dl {
     display: grid;

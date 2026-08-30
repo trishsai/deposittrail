@@ -48,7 +48,10 @@ export const count = (n: number) => whole.format(n);
 export const plural = (n: number, one: string, many = one + 's') => `${count(n)} ${n === 1 ? one : many}`;
 
 const parse = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z');
-const dateParts = (key: string) => (iso: string) => dates(key).format(parse(iso));
+/** A month and its day stay on one line: `Dec 14` never breaks before the 14. */
+export const together = (text: string) =>
+  text.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (?=\d)/g, '$1\u00a0');
+const dateParts = (key: string) => (iso: string) => together(dates(key).format(parse(iso)));
 const short = dateParts('{"month":"short","day":"numeric"}'),
   long = dateParts('{"month":"short","day":"numeric","year":"numeric"}');
 /** `Dec 14`, or `Dec 14, 2025` when the year differs from the reference date. */
@@ -61,10 +64,10 @@ export const days = (from: string, to: string) => Math.round((parse(to).getTime(
 export const span = (a: string, b: string) =>
   a.slice(0, 7) === b.slice(0, 7) ? `${day(a)} – ${+b.slice(8, 10)}` : `${day(a)} – ${day(b)}`;
 /** A UTC timestamp in the viewer's own time zone. */
-export const stamp = (utc: string) => stamps.format(new Date(utc));
+export const stamp = (utc: string) => together(stamps.format(new Date(utc)));
 
 /** Keeps names like `INV-1055` on one line: a plain hyphen lets the browser break them. */
-export const unbroken = (s: string) => s.replaceAll('-', '\u2011');
+export const unbroken = (s: string) => together(s.replaceAll('-', '\u2011'));
 
 export function figure(v: FigureValue): string {
   switch (v.type) {

@@ -94,12 +94,12 @@
               void save(r);
             }}
           >
-            <label class="field">Name<input bind:value={name} required /></label>
+            <label class="field">Name<input autocomplete="off" bind:value={name} required /></label>
             {#if 'payer_text' in criteria(r)}<label class="field">
-                Bank wording to look for<input bind:value={text} required minlength="4" />
+                Bank wording to look for<input autocomplete="off" bind:value={text} required minlength="4" />
               </label>{/if}
             {#if 'why' in criteria(r)}<label class="field">
-                Why this difference is acceptable<input bind:value={why} required />
+                Why this difference is acceptable<input autocomplete="off" bind:value={why} required />
               </label>
               <p class="meta">
                 Largest difference: {money({

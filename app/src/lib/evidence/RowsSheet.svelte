@@ -188,7 +188,7 @@
   }
   .a {
     text-align: right;
-    font-weight: 580;
+    font-weight: 560;
   }
   @container rows (max-width: 640px) {
     .r {

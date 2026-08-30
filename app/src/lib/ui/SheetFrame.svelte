@@ -153,6 +153,9 @@
   .sf-side > :global(*) {
     flex: none;
   }
+  .sf-side :global(.panel.pad) {
+    padding: 18px 22px;
+  }
   footer {
     flex: none;
     display: flex;
@@ -162,28 +165,29 @@
     gap: 8px;
     padding: 12px 6px 0;
   }
-  .sf :global(h2) {
+  /* Defaults for what a sheet holds. They weigh less than any rule of the sheet itself. */
+  :global(:where(.sf) h2:not(_)) {
     font-size: var(--t-lead);
     font-weight: 600;
     letter-spacing: -0.02em;
     margin: 0 0 8px;
   }
-  .sf :global(table) {
+  :global(:where(.sf) table) {
     width: 100%;
     border-collapse: collapse;
   }
-  .sf :global(th),
-  .sf :global(td) {
+  :global(:where(.sf) th),
+  :global(:where(.sf) td) {
     text-align: left;
     padding: 9px 10px 9px 0;
     border-bottom: 1px solid var(--line);
-    font-weight: 500;
+    font-weight: 560;
     vertical-align: top;
   }
-  .sf :global(tbody tr:last-child > *) {
+  :global(:where(.sf) tbody tr:last-child > *) {
     border-bottom: 0;
   }
-  .sf :global(thead th) {
+  :global(:where(.sf) thead th) {
     color: var(--ink-3);
     font-size: var(--t-label);
   }

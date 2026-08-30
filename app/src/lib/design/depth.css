@@ -54,6 +54,20 @@
   text-decoration: underline transparent;
   text-underline-offset: 3px;
 }
+/* Words you can press answer over more than their own height. */
+.seeall,
+.door {
+  position: relative;
+}
+.seeall::after,
+.door::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+.door::after {
+  inset: -2px -6px;
+}
 
 @media (hover: hover) and (pointer: fine) {
   :root button:hover {
@@ -75,6 +89,7 @@
     transform: translateY(-1px);
   }
   .hov:hover:not(:disabled, [aria-disabled='true']) {
+    --hair: none;
     background-color: var(--raise);
     color: var(--on-pearl);
     box-shadow: var(--sh-lift);

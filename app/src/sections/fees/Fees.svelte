@@ -315,7 +315,7 @@
 </div>
 
 <div class="aside" {@attach edges} in:fade={{ duration: 260 }} out:fade={{ duration: 110 }}>
-  {#if d}
+  {#if d && fresh.settled && rises.settled && offers.settled}
     <Panel class="by" r={36} ring={7} fill="var(--well-2)" edge="none">
       <h2>By processor</h2>
       {#each d.by_processor as p (p.processor.id)}

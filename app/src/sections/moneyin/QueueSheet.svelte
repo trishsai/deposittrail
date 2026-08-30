@@ -141,7 +141,7 @@
   }
   h2 span {
     color: var(--ink-3);
-    font-weight: 500;
+    font-weight: 560;
     margin-left: 6px;
   }
   li {

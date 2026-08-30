@@ -367,7 +367,7 @@
     gap: 12px;
     padding: 0 12px;
     border-radius: 18px;
-    box-shadow: inset 0 -1px 0 var(--line);
+    background: var(--hair);
   }
   .row.on {
     background: var(--pearl);

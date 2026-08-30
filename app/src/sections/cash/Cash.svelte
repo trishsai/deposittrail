@@ -180,9 +180,6 @@
         <p>
           {plural(averages, 'money-in estimate')} and {plural(habits, 'payment habit')}. Change any of them.
         </p>
-        <div class="go">
-          <Button size="s" onclick={() => openLayer(assume!, AssumptionsSheet, {}, 'Assumptions')}>Review</Button>
-        </div>
       </Panel>
       <div class="kn">
         <Orb
@@ -288,9 +285,6 @@
     font-size: var(--t-label);
     color: var(--ink-3);
     line-height: 1.35;
-  }
-  .go {
-    margin-top: auto;
   }
   .cash-aside {
     grid-template-rows: auto auto;

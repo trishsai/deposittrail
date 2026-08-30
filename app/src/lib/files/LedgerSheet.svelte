@@ -131,6 +131,7 @@
   {#snippet lead()}
     <div class={['filters', more && 'open']}>
       <input
+        autocomplete="off"
         class="field wide"
         type="search"
         aria-label="Search descriptions"
@@ -165,6 +166,7 @@
         </span>
         <span class="range amounts" role="group" aria-label="Amount range">
           <input
+            autocomplete="off"
             inputmode="decimal"
             aria-label="Smallest amount"
             placeholder="Least $"
@@ -173,6 +175,7 @@
           />
           <span>to</span>
           <input
+            autocomplete="off"
             inputmode="decimal"
             aria-label="Largest amount"
             placeholder="Most $"
@@ -412,7 +415,7 @@
   .t {
     text-align: left;
     font-size: var(--t-body);
-    font-weight: 540;
+    font-weight: 560;
     min-height: 44px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -449,7 +452,7 @@
   }
   .amt {
     text-align: right;
-    font-weight: 580;
+    font-weight: 560;
     white-space: nowrap;
   }
   @container (max-width: 1000px) {

@@ -159,7 +159,7 @@
   .who b {
     font-size: 11px;
     line-height: 1.2;
-    font-weight: 620;
+    font-weight: 600;
     letter-spacing: -0.01em;
     margin-top: 5px;
     display: -webkit-box;

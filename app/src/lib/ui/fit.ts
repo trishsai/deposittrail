@@ -18,7 +18,8 @@ export const fitLines = (_text: string) => (node: HTMLElement) => {
       if (lines <= (size > 40 ? 2 : 3) && node.scrollWidth <= node.clientWidth + 1) return;
     }
   };
-  const ro = new ResizeObserver(() => node.clientWidth !== width && fit());
+  // A frame later: changing the type inside the callback would loop the observer.
+  const ro = new ResizeObserver(() => node.clientWidth !== width && requestAnimationFrame(fit));
   ro.observe(node);
   fit();
   void document.fonts.ready.then(fit);

@@ -130,7 +130,7 @@
     display: flex;
     flex-wrap: wrap;
     column-gap: 0.3em;
-    font: 360 0.9375rem/1.2 var(--serif);
+    font: 360 var(--t-lead)/1.2 var(--serif);
     letter-spacing: -0.005em;
   }
   .ti {

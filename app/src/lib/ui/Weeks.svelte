@@ -212,7 +212,7 @@
   }
   .l {
     display: block;
-    font: 360 0.9375rem/1.2 var(--serif);
+    font: 360 var(--t-lead)/1.2 var(--serif);
     white-space: nowrap;
   }
   b {

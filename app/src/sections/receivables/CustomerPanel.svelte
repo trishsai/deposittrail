@@ -75,7 +75,7 @@
 {:else if q.error}<p role="alert">{q.error.message}</p>{/if}
 
 <style>
-  :global(.cust) {
+  :global(.panel.cust) {
     padding: 18px 20px;
     display: grid;
     gap: 9px;
@@ -134,7 +134,7 @@
     flex-wrap: wrap;
     gap: 6px;
   }
-  :global(.fx) {
+  :global(.panel.fx) {
     padding: 18px 20px;
   }
   h3 {

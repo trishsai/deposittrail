@@ -88,15 +88,15 @@
         </table>{:else}<p class="dim">No payments from this customer are matched yet.</p>{/if}
     </section>
     {#snippet side()}
-      <Panel class="s" r={32} fill="var(--well)" edge="none">
+      <Panel class="pad" r={32} fill="var(--well)" edge="none">
         <h2>How they pay</h2>
         <Lateness pattern={d.pattern} />
-        <p class="dim">
+        <p class="dim habit">
           {d.pattern ? d.pattern.description : 'There are fewer than three paid invoices, so no habit is assumed.'}
         </p>
-        {#if d.pattern}<p class="dim">Rests on {plural(d.pattern.sample_size, 'paid invoice')}.</p>{/if}
+        {#if d.pattern}<p class="dim habit">Rests on {plural(d.pattern.sample_size, 'paid invoice')}.</p>{/if}
       </Panel>
-      {#if d.summary.open.minor > 0}<Panel class="s" r={32} fill="var(--well-2)" edge="none">
+      {#if d.summary.open.minor > 0}<Panel class="pad" r={32} fill="var(--well-2)" edge="none">
           <h2>Effect on cash</h2>
           <LateEffect customerId={ref.id} name={d.summary.name} />
         </Panel>{/if}
@@ -110,10 +110,7 @@
   </SheetFrame>{/if}
 
 <style>
-  :global(.sf-side .s) {
-    padding: 18px 22px;
-  }
-  :global(.sf-side .s .dim) {
+  .habit {
     margin-top: 8px;
   }
 </style>

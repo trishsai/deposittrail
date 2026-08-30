@@ -55,7 +55,7 @@
       <Icon name="spark" size={13} w={2} />Tour
     </button>
     {#if open}
-      <div class="list" {@attach edges} role="region" aria-label="Sample tour">
+      <div class="list" role="region" aria-label="Sample tour">
         <header>
           <h2>Things to check</h2>
           <span class="num count">{done} of {stops.length}</span>
@@ -69,7 +69,7 @@
           </button>
         </header>
         <p>The sample bakery has these planted in its records. Settings can bring this list back.</p>
-        <ol>
+        <ol {@attach edges}>
           {#each stops as s (s.id)}
             {const seen = $derived(tour.seen.includes(s.id))}
             <li class={{ seen }}>
@@ -125,8 +125,9 @@
     translate: -62% 0;
     width: min(372px, calc(100vw - 140px));
     max-height: min(520px, calc(100vh - 140px));
-    overflow: auto;
-    padding: 18px 14px 12px;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    padding: 18px 14px 0;
     border-radius: 30px;
     background: var(--sheet);
     box-shadow: var(--sh-sheet);
@@ -160,6 +161,11 @@
     color: var(--ink-3);
     padding: 4px 6px 6px;
   }
+  ol {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 12px;
+  }
   li {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr) auto;
@@ -185,6 +191,7 @@
     display: block;
     font-weight: 560;
     line-height: 1.3;
+    text-wrap: balance;
   }
   small {
     display: block;

@@ -85,7 +85,7 @@
           <p class="dim">Built in, so it cannot be renamed or deleted.</p>
         {:else}
           <form onsubmit={(e) => (e.preventDefault(), void rename())}>
-            <label class="field">Name<input bind:value={name} maxlength="100" /></label>
+            <label class="field">Name<input autocomplete="off" bind:value={name} maxlength="100" /></label>
             <Button size="s" type="submit" disabled={!name.trim() || name.trim() === chosen.name}>Rename</Button>
           </form>
         {/if}

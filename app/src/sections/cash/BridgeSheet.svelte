@@ -151,7 +151,7 @@
   }
   .total .t b,
   .total .a {
-    font-weight: 680;
+    font-weight: 600;
   }
   .dim {
     color: var(--ink-3);

@@ -108,6 +108,7 @@
     <h2>Add something the records do not know about</h2>
     <form onsubmit={add} novalidate>
       <input
+        autocomplete="off"
         class="field"
         aria-label="Name"
         placeholder="Name, e.g. quarterly insurance"
@@ -115,6 +116,7 @@
         bind:value={name}
       />
       <input
+        autocomplete="off"
         class="field num"
         inputmode="decimal"
         aria-label="Amount"
@@ -165,6 +167,7 @@
               {#if a.kind === 'payment_delay'}
                 <label class="days">
                   <input
+                    autocomplete="off"
                     class="field num"
                     type="number"
                     min="-60"
@@ -176,6 +179,7 @@
                 </label>
               {:else if a.amount}
                 <input
+                  autocomplete="off"
                   class="field num"
                   inputmode="decimal"
                   aria-label="{a.label}: amount"

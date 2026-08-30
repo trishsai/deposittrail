@@ -208,7 +208,12 @@
     {#if isTauri}<p class="hint">Or drop them anywhere in this window.</p>
     {:else}
       <form onsubmit={(e) => (e.preventDefault(), byPath())}>
-        <input aria-label="Path of a file on this computer" placeholder="Or a file path" bind:value={path} />
+        <input
+          autocomplete="off"
+          aria-label="Path of a file on this computer"
+          placeholder="Or a file path"
+          bind:value={path}
+        />
         <Button size="s" type="submit" disabled={!path.trim()}>Add</Button>
       </form>
     {/if}
@@ -503,7 +508,7 @@
     gap: 10px;
     padding: 0 12px;
     border-radius: 18px;
-    box-shadow: inset 0 -1px 0 var(--line);
+    background: var(--hair);
     outline-offset: -2px;
   }
   .n {

@@ -174,6 +174,7 @@
           onchange={() => oneMinor && oneOff(oneMinor)}
         />
         <input
+          autocomplete="off"
           class="field"
           aria-label="Name of the one-off"
           placeholder="Name, e.g. oven repair"
@@ -190,6 +191,7 @@
         }}
       >
         <input
+          autocomplete="off"
           class="field num"
           inputmode="decimal"
           aria-label="Amount"
@@ -266,6 +268,7 @@
       }}
     >
       <input
+        autocomplete="off"
         class="field"
         aria-label="Scenario name"
         placeholder="Name this what-if"
@@ -287,7 +290,7 @@
 </Panel>
 
 <style>
-  :global(.whatif) {
+  :global(.panel.whatif) {
     padding: 18px 18px 18px;
     display: grid;
     gap: 11px;

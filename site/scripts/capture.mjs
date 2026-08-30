@@ -179,7 +179,7 @@ for (const theme of ['light', 'dark']) {
   if (theme === 'light') {
     const social = await page.screenshot({ clip: await box(page.locator('.frame')) });
     await sharp(social)
-      .resize({ width: 1200, height: 630, fit: 'contain', background: '#c9c8ca' })
+      .resize({ width: 1200, height: 630, fit: 'contain', background: '#bccacc' })
       .jpeg({ quality: 82, mozjpeg: true })
       .toFile(join(site, 'public/og.jpg'));
   }

@@ -63,7 +63,7 @@
     margin-right: 14px;
   }
   b {
-    font-weight: 540;
+    font-weight: 560;
   }
   span {
     color: var(--ink-3);

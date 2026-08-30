@@ -4,12 +4,12 @@ import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const home = (process.env.SITE_URL || './').replace(/\/?$/, '/');
-const css = `html{color-scheme:light dark;background:#c8c8cc;color:#131314}
+const css = `html{color-scheme:light dark;background:#bccacc;color:#0e1a1c}
 body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:start;gap:16px;padding:24px;font:17px/1.55 system-ui,sans-serif}
 h1{margin:0;font-size:clamp(32px,6vw,56px);letter-spacing:-.036em;line-height:1.04}p{margin:0}
-a{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;background:#414142;color:#fbfbfc;text-decoration:none;font-weight:600}
+a{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;background:#14454f;color:#f6fcfc;text-decoration:none;font-weight:600}
 a:focus-visible{outline:2px solid #2f5fd0;outline-offset:3px}
-@media(prefers-color-scheme:dark){html{background:#18181b;color:#f4f4f6}a{background:#ececef;color:#18181a}}`;
+@media(prefers-color-scheme:dark){html{background:#0a0f1a;color:#eef6fb}a{background:#d3f0fb;color:#0a1a2c}}`;
 const hash = createHash('sha256').update(css).digest('base64');
 await writeFile(
   fileURLToPath(new URL('../dist/404.html', import.meta.url)),

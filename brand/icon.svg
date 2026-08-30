@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="DepositTrail app icon">
 <defs>
-<linearGradient id="t" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fdfdfe"/><stop offset=".55" stop-color="#e6e6eb"/><stop offset="1" stop-color="#cfd0d7"/></linearGradient>
-<radialGradient id="g" cx=".1" cy=".96" r=".75"><stop offset="0" stop-color="#e7eefc"/><stop offset="1" stop-color="#e7eefc" stop-opacity="0"/></radialGradient>
-<radialGradient id="w" cx=".9" cy=".9" r=".6"><stop offset="0" stop-color="#e9dfc8"/><stop offset="1" stop-color="#e9dfc8" stop-opacity="0"/></radialGradient>
-<linearGradient id="d" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#4d4d4f"/><stop offset="1" stop-color="#29292a"/></linearGradient>
-<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#2a2a3a" flood-opacity=".28"/></filter>
-<filter id="s2" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#24242e" flood-opacity=".28"/></filter>
+<linearGradient id="t" x1=".2" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#0c1220"/><stop offset="0.45" stop-color="#0e1a30"/><stop offset="1" stop-color="#16406a"/></linearGradient>
+<radialGradient id="g" cx=".22" cy="1.02" r=".78"><stop offset="0" stop-color="#7bc8e7" stop-opacity="0.95"/><stop offset="0.4" stop-color="#3190c8" stop-opacity="0.6"/><stop offset="1" stop-color="#18456f" stop-opacity="0"/></radialGradient>
+<radialGradient id="w" cx=".95" cy="1" r=".5"><stop offset="0" stop-color="#c4ebfb" stop-opacity="0.45"/><stop offset="1" stop-color="#7bc8e7" stop-opacity="0"/></radialGradient>
+<linearGradient id="d" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe9f6"/></linearGradient>
+<linearGradient id="e" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#bfe8f8"/><stop offset="0.55" stop-color="#7bc8e7"/><stop offset="1" stop-color="#dff4fc"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#96d6f3" stop-opacity="0.3"/><stop offset="0.5" stop-color="#96d6f3" stop-opacity="0.18"/><stop offset="1" stop-color="#dff4fc" stop-opacity="0.75"/></linearGradient>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#050a14" flood-opacity=".42"/></filter>
+<filter id="s2" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#040a16" flood-opacity=".5"/></filter>
 </defs>
-<path id="tile" filter="url(#s)" fill="url(#t)" d="M100 330C100 170 170 100 330 100H694C854 100 924 170 924 330V694C924 854 854 924 694 924H330C170 924 100 854 100 694Z"/>
-<path fill="url(#g)" d="M100 330C100 170 170 100 330 100H694C854 100 924 170 924 330V694C924 854 854 924 694 924H330C170 924 100 854 100 694Z"/>
-<path fill="url(#w)" d="M100 330C100 170 170 100 330 100H694C854 100 924 170 924 330V694C924 854 854 924 694 924H330C170 924 100 854 100 694Z"/>
-<path fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="5" d="M103 330C103 172 172 103 330 103H694C852 103 921 172 921 330V694C921 852 852 921 694 921H330C172 921 103 852 103 694Z"/>
-<g filter="url(#s2)"><g fill="url(#d)" transform="translate(221 220) scale(12.100)"><path d="M8.5 5.5H23C34.6 5.5 43 13.3 43 24c0 2-.3 3.9-.9 5.700C33.200 30 29.800 26.200 26.600 21.500 23.100 16.300 18.600 12.800 6 12.600V8a2.500 2.500 0 0 1 2.500-2.500Z"/><path d="M6 18.900c9.200.1 13.100 2.700 16.400 7.500 3.600 5.200 8.100 9.300 16.900 9.600-3.700 4-9.400 6.500-16.300 6.500H8.500A2.500 2.500 0 0 1 6 40Z"/></g></g>
+<path filter="url(#s)" fill="url(#t)" d="M100 330C100 170 170 100 330 100H694C854 100 924 170 924 330V694C924 854 854 924 694 924H330C170 924 100 854 100 694Z"/><path fill="url(#g)" d="M100 330C100 170 170 100 330 100H694C854 100 924 170 924 330V694C924 854 854 924 694 924H330C170 924 100 854 100 694Z"/><path fill="url(#w)" d="M100 330C100 170 170 100 330 100H694C854 100 924 170 924 330V694C924 854 854 924 694 924H330C170 924 100 854 100 694Z"/>
+<path fill="none" stroke="url(#r)" stroke-width="5" d="M103 330C103 172 172 103 330 103H694C852 103 921 172 921 330V694C921 852 852 921 694 921H330C172 921 103 852 103 694Z"/>
+<g filter="url(#s2)"><g transform="translate(221 220) scale(12.100)"><path fill="url(#d)" d="M8.5 5.5H23C34.6 5.5 43 13.3 43 24c0 2-.3 3.9-.9 5.700C33.200 30 29.800 26.200 26.600 21.500 23.100 16.300 18.600 12.800 6 12.600V8a2.500 2.500 0 0 1 2.500-2.500Z"/><path fill="url(#e)" d="M6 18.900c9.200.1 13.100 2.700 16.400 7.500 3.600 5.200 8.100 9.300 16.900 9.600-3.700 4-9.400 6.500-16.300 6.500H8.500A2.500 2.500 0 0 1 6 40Z"/></g></g>
 </svg>

@@ -13,8 +13,7 @@
   import type { RowSet } from '../../lib/api/types';
   import { amountText, count, day, money, parseAmount, plural, stamp } from '../../lib/format';
   import { catColor } from '../../lib/design/category';
-  import { changeTheme } from '../../lib/design/front';
-  import { theme, type Theme } from '../../lib/design/theme.svelte';
+  import { edges } from '../../lib/design/edges';
   import { openDrill } from '../../lib/evidence/open';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { stage } from '../../lib/stage/geometry.svelte';
@@ -24,9 +23,12 @@
   import { problem, say } from '../../lib/state/toast.svelte';
   import { showTour, tour } from '../../lib/tour/state.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Icon from '../../lib/ui/Icon.svelte';
   import Orb from '../../lib/ui/Orb.svelte';
   import Panel from '../../lib/ui/Panel.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
+  import { HORIZON } from '../cash/scenario.svelte';
+  import ThemeScenes from './ThemeScenes.svelte';
   import { actionWords } from './words';
 
   const business = $derived(app.business!);
@@ -38,6 +40,7 @@
   const categories = query('categories_list', bid);
   const spending = query('spending_get', () => ({ business_id: business.id, period: { kind: 'month' } }));
   const log = query('audit_list', () => ({ business_id: business.id, page: { limit: 200 } }));
+  const outlook = query('cash_outlook', () => ({ business_id: business.id, horizon_days: HORIZON }));
   const info = query('app_info', () => ({}));
   const agent = query('agent_status', () => ({}));
 
@@ -85,6 +88,20 @@
   const backup = $derived(log.data?.rows.find((r) => r.action === 'backup.create') ?? null);
   const finder = $derived(info.data?.platform === 'windows' ? 'Show in File Explorer' : 'Show in Finder');
   const spent = $derived(spending.data?.state === 'ok' ? spending.data.data.categories : []);
+  const unspent = $derived(
+    spending.data
+      ? (categories.data ?? []).filter((c) => c.kind === 'expense' && !spent.some((s) => s.category.ref.id === c.id))
+      : [],
+  );
+  const ahead = $derived(outlook.data?.state === 'ok' ? outlook.data.data : null);
+  const lows = $derived(
+    ahead
+      ? [
+          { label: 'Lowest balance expected', at: ahead.lowest_expected.date, amount: ahead.lowest_expected.expected },
+          { label: 'If estimated money does not arrive', at: ahead.lowest_low.date, amount: ahead.lowest_low.low },
+        ]
+      : [],
+  );
 
   async function saveBusiness(e: SubmitEvent) {
     e.preventDefault();
@@ -212,21 +229,18 @@
               Save cushion
             </Button>
           </div>
+          <dl>
+            {#each lows as l (l.label)}
+              <div>
+                <dt>{l.label}<small>{day(l.at, business.as_of_date ?? undefined)}</small></dt>
+                <dd class={['num', l.amount.minor < 0 && 'neg']}>{money(l.amount)}</dd>
+              </div>
+            {/each}
+          </dl>
         </form>
       {:else if topic === 'look'}
         <h2>Appearance</h2>
-        <p>System follows the setting of this computer.</p>
-        <Segmented
-          label="Theme"
-          size="s"
-          value={theme.choice}
-          options={[
-            { id: 'system', label: 'System' },
-            { id: 'light', label: 'Light' },
-            { id: 'dark', label: 'Dark' },
-          ]}
-          onchange={(v) => changeTheme(v as Theme)}
-        />
+        <ThemeScenes />
       {:else if topic === 'ai'}
         <h2>Local AI</h2>
         <p>
@@ -240,6 +254,14 @@
                   ? `Ready with ${agent.data.selected_model ?? agent.data.models[0]!.name}.`
                   : 'Installed, with no model yet.'}
         </p>
+        <ul class="facts">
+          <li>
+            <Icon name="search" size={16} />Answers questions about a payout, bill or payment, and lists each record it
+            read.
+          </li>
+          <li><Icon name="dispute" size={16} />Runs on this computer through Ollama. Nothing is sent anywhere.</li>
+          <li><Icon name="check" size={16} />Never changes a record. You accept or reject what it finds.</li>
+        </ul>
         <Button size="s" onclick={(e: Event) => open(e, () => import('./AiSheet.svelte'), 'Local AI')}>Set up</Button>
       {:else}
         <h2>Latest changes</h2>
@@ -270,12 +292,17 @@
   <Panel class="side cats" r={36} ring={7} fill="var(--well)" edge="none">
     <h2>Categories</h2>
     <p>Spent this month.</p>
-    <ul>
-      {#each spent.slice(0, 6) as s (s.category.ref.id)}
+    <ul {@attach edges}>
+      {#each spent as s (s.category.ref.id)}
         <li>
           <i style:background={catColor(s.category)}></i>
           <span title={s.category.name}>{s.category.name}</span>
           <b class="num">{money(s.amount)}</b>
+        </li>
+      {/each}
+      {#each unspent as c (c.id)}
+        <li class="none">
+          <i style:background={catColor(c)}></i><span title={c.name}>{c.name}</span><small>None</small>
         </li>
       {/each}
     </ul>
@@ -332,6 +359,7 @@
     text-wrap: balance;
   }
   .say p {
+    text-wrap: balance;
     margin-top: 12px;
     color: var(--ink-2);
     font-size: var(--t-lead);
@@ -409,7 +437,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
   .rec span:not(.mat) {
-    font: 360 0.9375rem/1.2 var(--serif);
+    font: 360 var(--t-lead)/1.2 var(--serif);
   }
   .rec b {
     font-size: var(--t-title);
@@ -466,6 +494,45 @@
   .say p {
     font-size: var(--t-lead);
   }
+  .facts {
+    display: grid;
+    gap: 9px;
+    max-width: 520px;
+    margin: 2px 0 6px;
+    font-size: var(--t-label);
+    line-height: 1.4;
+  }
+  .facts li {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .facts :global(svg) {
+    margin-top: 1px;
+    color: var(--ink-3);
+  }
+  dl {
+    margin: 8px 0 0;
+  }
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 0;
+    box-shadow: inset 0 1px 0 var(--line);
+    font-size: var(--t-label);
+  }
+  dt small {
+    display: block;
+  }
+  dd {
+    margin: 0;
+    font-weight: 600;
+    font-size: var(--t-body);
+  }
+  .neg {
+    color: var(--st-late);
+  }
   .log {
     width: 100%;
     max-width: 480px;
@@ -505,10 +572,15 @@
     min-height: 0;
   }
   .aside :global(.cats) {
-    overflow: auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
   .aside ul {
     width: 100%;
+    max-height: 100%;
+    overflow: auto;
+  }
+  .none {
+    color: var(--ink-3);
   }
   .aside li {
     display: grid;

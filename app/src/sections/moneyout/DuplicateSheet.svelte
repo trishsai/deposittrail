@@ -96,7 +96,7 @@
         </div>{/each}
     </div>
   {/if}
-  <p class="dim">Open a column to approve the one you will pay. Leave the others unapproved and tell the vendor.</p>
+  <p class="dim tip">Open a column to approve the one you will pay. Leave the others unapproved and tell the vendor.</p>
 </SheetFrame>
 
 <style>
@@ -107,9 +107,16 @@
     column-gap: 0;
   }
   .pages {
-    column-gap: 10px;
     margin-top: 16px;
+    padding: 0 15px;
     align-items: start;
+  }
+  .pages > div {
+    margin: 0 5px;
+    min-width: 0;
+  }
+  .tip {
+    margin: 14px 15px 4px;
   }
   .doc {
     justify-self: stretch;

@@ -140,7 +140,7 @@
     left: 16px;
     top: 15px;
     right: 12px;
-    font: 360 1rem/1.2 var(--serif);
+    font: 360 var(--t-lead)/1.2 var(--serif);
     white-space: nowrap;
     overflow: hidden;
   }

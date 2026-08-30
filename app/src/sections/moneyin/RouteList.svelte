@@ -119,6 +119,7 @@
   <div class="tools">
     <label class="tool grow">
       <span class="vh">Search routes</span><input
+        autocomplete="off"
         class="field"
         type="search"
         placeholder="Search routes"

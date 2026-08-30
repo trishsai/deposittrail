@@ -47,5 +47,9 @@ export function query<K extends OpName>(op: K, args: () => Ops[K]['args'] | null
     get loading() {
       return loading;
     },
+    /** There is an answer, good or bad. Panels that share a column wait for each other's, so none is pushed down. */
+    get settled() {
+      return data !== null || error !== null;
+    },
   };
 }

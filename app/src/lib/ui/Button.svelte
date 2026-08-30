@@ -34,7 +34,7 @@
     height: var(--c-m);
     padding: 0 16px;
     border-radius: 99px;
-    font-weight: 540;
+    font-weight: 560;
     display: inline-flex;
     align-items: center;
     justify-content: center;

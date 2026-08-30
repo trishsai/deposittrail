@@ -96,7 +96,7 @@
     place-items: center;
     border-radius: 30% 30% 20% 20% / 16% 16% 12% 12%;
     color: var(--on-mat);
-    font: 360 1.0625rem var(--serif);
+    font: 360 var(--t-title) var(--serif);
     text-align: center;
     box-shadow: var(--sh-card);
     background: linear-gradient(155deg, var(--gold-1), var(--gold-3));

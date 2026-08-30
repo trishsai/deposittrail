@@ -242,7 +242,7 @@
 
 {#snippet aside()}
   {#if d}
-    <Panel class="side tile" r={28} fill="var(--well)" edge="none">
+    <Panel class="pad tile" r={28} fill="var(--well)" edge="none">
       <h2>What happened when</h2>
       <ol class="time">
         {#each d.timeline as t, i (i)}<li class={t.state}>
@@ -251,19 +251,19 @@
       </ol>
     </Panel>
     {#if d.missing_links.length}
-      <Panel class="side tile ask" r={28} fill="var(--well-2)" edge="none">
+      <Panel class="pad tile" r={28} fill="var(--well-2)" edge="none">
         <h2>What is missing</h2>
-        {#each d.missing_links as m (m.stage)}<p>
+        {#each d.missing_links as m (m.stage)}<p class="gap-note">
             {m.message}{m.needs_import ? ` Import ${m.needs_import} to close this gap.` : ''}
           </p>{/each}
       </Panel>
     {/if}
-    <Panel class="side tile" r={28} fill="var(--well)" edge="none"><Investigate context={d.ref} /></Panel>
+    <Panel class="pad tile" r={28} fill="var(--well)" edge="none"><Investigate context={d.ref} /></Panel>
     {#if review}
-      <Panel class="side tile" r={28} fill="var(--well-2)" edge="none"><CaseTools item={review} /></Panel>
+      <Panel class="pad tile" r={28} fill="var(--well-2)" edge="none"><CaseTools item={review} /></Panel>
     {/if}
     {#if d.decisions.length}
-      <Panel class="side tile" r={28} fill="var(--well-2)" edge="none">
+      <Panel class="pad tile" r={28} fill="var(--well-2)" edge="none">
         <h2>Your decisions</h2>
         <ul class="hist">
           {#each d.decisions as x (x.id)}<li>
@@ -354,7 +354,7 @@
     flex: none;
   }
   .t {
-    font: 360 0.9375rem/1.2 var(--serif);
+    font: 360 var(--t-lead)/1.2 var(--serif);
     min-width: 0;
   }
   .t em {
@@ -428,10 +428,11 @@
     color: var(--ink);
     font-size: var(--t-body);
     font-weight: 560;
-    padding: 0;
+    padding-right: 0;
+    white-space: nowrap;
   }
   .total > * {
-    font-weight: 640;
+    font-weight: 600;
     color: var(--ink);
   }
   .lk {
@@ -443,7 +444,7 @@
   tfoot td {
     border: 0;
     color: var(--st-unsure);
-    font-weight: 620;
+    font-weight: 600;
   }
   tfoot .a {
     font-size: var(--t-lead);
@@ -460,9 +461,6 @@
     display: flex;
     gap: 8px;
     align-items: center;
-  }
-  :global(.sf-side .side) {
-    padding: 18px 22px;
   }
   h2 {
     font-size: var(--t-lead);
@@ -510,7 +508,7 @@
     background: none;
     box-shadow: inset 0 0 0 2px var(--st-unsure);
   }
-  :global(.sf-side .ask p) {
+  .gap-note {
     color: var(--ink-2);
     font-size: var(--t-label);
     margin-top: 6px;

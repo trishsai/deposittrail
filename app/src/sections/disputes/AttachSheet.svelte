@@ -113,11 +113,13 @@
       onfile={chosen}
       onpath={(path) => attach(path.split(/[\\/]/).pop()!, { source: { kind: 'path', path } })}
     />
-    <label class="field gap">Note, optional<input bind:value={note} maxlength="200" /></label>
+    <label class="field gap">Note, optional<input autocomplete="off" bind:value={note} maxlength="200" /></label>
   </section>
   <section class="well">
     <h2>From your records</h2>
-    <label class="field">Search<input type="search" bind:value={text} placeholder="Name, amount or file" /></label>
+    <label class="field">
+      Search<input autocomplete="off" type="search" bind:value={text} placeholder="Name, amount or file" />
+    </label>
     {#each hits as h (h.ref.kind + h.ref.id)}
       <div class="line">
         <span>

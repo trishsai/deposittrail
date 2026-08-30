@@ -241,7 +241,7 @@
   }
   .read b {
     color: var(--ink);
-    font-weight: 620;
+    font-weight: 600;
   }
   .neg,
   .read .neg {
@@ -350,6 +350,6 @@
     height: 34px;
     align-items: center;
     border-radius: 12px;
-    box-shadow: inset 0 -1px 0 var(--line);
+    background: var(--hair);
   }
 </style>

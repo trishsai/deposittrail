@@ -48,12 +48,13 @@ Seven sizes, each with one job, in `tokens.css`. Nothing on screen uses a size o
 | `--t-body`, `--t-label` | 13 | everything else |
 | `--t-micro` | 12 | notes, axis words. Nothing is smaller |
 
-Instrument Sans carries the interface. Figures use tabular numerals at 600 weight, about -0.03em. Fraunces at weight 360 appears only on cards that stand on the shelf and on category swatches. Sentence case everywhere, no all-caps labels.
+There are four weights: 450 for text, 560 for controls, 600 for names, titles and figures, and 360 for Fraunces. Instrument Sans carries the interface. Figures use tabular numerals, about -0.03em. Fraunces appears only on cards that stand on the shelf and on category swatches. A month and its day never part at a line end (`together` in `format.ts`). Sentence case everywhere, no all-caps labels.
 
 ## Materials
 
 - **Satin** (light) is a base in three steps with bands of light over it. Three weaves, `gold`, `iris` and `tide`, keep neighbouring cards apart.
 - **Silk** (dark) is one brushed texture, rendered by `design/silk.py` in two exposures. Cards and rows are cut from the bright one, the shelf is the deep one, so they read as one lit cloth.
+- `--hair` is the straight, inset hairline between rows. It is painted as a background, so it never bends round a rounded row, and it goes while the row is under the pointer.
 - `.lbl`, `.well` and `.tile` hold text. Text never sits directly on silk unless it is `--on-mat`.
 
 ## Colour
@@ -122,7 +123,7 @@ Every workspace uses the same skeleton: statement top left, control panel top ri
 | Subscriptions | What renews next and what went up? | Commitment timeline: a horizontal track with standing tokens at each expected charge | Series rows with twelve small bars and one-tap known, needed, cancel, investigate | Monthly committed total | Increases, trials that became paid |
 | Disputes | Is each case ready to send? | The packet: overlapping document sheets, present ones solid, missing ones dashed outlines | Evidence checklist with source or "missing" | Deadline countdown in words | Case list, export packet |
 | Records | What has been imported and can I trust it? | Drop tray with recent files as standing sheets | File rows: accepted, needs review, rejected | Templates | Guided import steps |
-| Settings | | none, low shelf | Grouped fields | Backup | Categories, local AI, data and privacy |
+| Settings | Where are my records? | What is stored, as standing files | One subject at a time. Appearance shows three pictures of the window, one per theme | Backup | Categories, local AI, data and privacy |
 
 Evidence surfaces: a satin lead panel (statement plus the object that was opened), exact arithmetic or fields beneath, a well panel with time on the right, "Look into it" under that, and one row of decisions at the bottom with a single dark action.
 
@@ -133,6 +134,10 @@ Tables: 44 px rows, 13 px labels, tabular figures right aligned, a sticky head t
 ## Small windows
 
 The smallest window is 980 by 640. Below 1090 px of room the stage takes the full width and the right column becomes a second scene under it, in two columns. Below 810 px of height the rail tightens. Nothing is scaled down.
+
+## Loading
+
+Panels that share a column wait for each other's answers (`settled` on a query), so none is pushed down by a later one. A figure that is refreshed keeps its last value until the new one arrives. All styles are in one file that is read at start, so a section never paints before its own rules.
 
 ## Copy
 

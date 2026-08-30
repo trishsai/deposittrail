@@ -74,6 +74,7 @@
     </select>
     <div class="two">
       {#if chosen}<span class="field fixed num">{money(chosen.amount)} bill</span>{:else}<input
+          autocomplete="off"
           class="field num"
           inputmode="decimal"
           aria-label="Amount to pay"
@@ -111,7 +112,7 @@
 </Panel>
 
 <style>
-  :global(.canpay) {
+  :global(.panel.canpay) {
     padding: 18px;
   }
   h2 {

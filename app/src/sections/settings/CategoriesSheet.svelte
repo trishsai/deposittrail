@@ -82,6 +82,7 @@
           <i style:background={catColor(c)}></i>
         </button>
         <input
+          autocomplete="off"
           aria-label="Name of {c.name}"
           value={c.name}
           maxlength="60"

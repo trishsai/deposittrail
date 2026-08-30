@@ -170,9 +170,12 @@
   <div class={['cols', page && 'split']}>
     <div class="well">
       <form id="rates" onsubmit={save}>
-        <label class="field wide">Name for these rates<input bind:value={form.label} maxlength="80" /></label>
+        <label class="field wide">
+          Name for these rates<input autocomplete="off" bind:value={form.label} maxlength="80" />
+        </label>
         <label class="field">
           Percent of each sale<input
+            autocomplete="off"
             bind:value={form.percent}
             inputmode="decimal"
             placeholder="2.75"
@@ -181,6 +184,7 @@
         </label>
         <label class="field">
           Fixed fee per sale<input
+            autocomplete="off"
             bind:value={form.fixed}
             inputmode="decimal"
             placeholder="0.10"
@@ -189,6 +193,7 @@
         </label>
         <label class="field">
           Monthly fee<input
+            autocomplete="off"
             bind:value={form.monthly}
             inputmode="decimal"
             placeholder="10.00"
@@ -227,7 +232,7 @@
                   }}
                 >
                   <label class="field">
-                    <span class="vh">Correct value for {f.label}</span><input bind:value={fix} />
+                    <span class="vh">Correct value for {f.label}</span><input autocomplete="off" bind:value={fix} />
                   </label>
                   <Button size="s" tone="dark" type="submit">Save</Button>
                   <Button size="s" onclick={() => (fixing = null)}>Cancel</Button>

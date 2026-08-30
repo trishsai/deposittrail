@@ -401,7 +401,7 @@
     outline: none;
   }
   kbd {
-    font: 540 var(--t-micro) var(--sans);
+    font: 560 var(--t-micro) var(--sans);
     color: var(--on-graphite-2);
   }
   .list {
@@ -459,7 +459,7 @@
     color: var(--ink-3);
   }
   .a {
-    font-weight: 580;
+    font-weight: 560;
     min-width: 82px;
     text-align: right;
   }

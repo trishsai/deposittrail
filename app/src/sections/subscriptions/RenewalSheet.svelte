@@ -64,7 +64,7 @@
     <label class="field">
       Renews on<DateField min={asOf} aria-invalid={!!past || (!!error && !date)} bind:value={date} />
     </label>
-    <label class="field">Note, optional<input bind:value={note} maxlength="200" /></label>
+    <label class="field">Note, optional<input autocomplete="off" bind:value={note} maxlength="200" /></label>
     {#if error}<p class="problem" role="alert">{error}</p>{/if}
   </form>
   {#snippet footer()}
