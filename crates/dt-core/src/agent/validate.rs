@@ -1,5 +1,5 @@
 //! Reject anything a model says that the data does not support, and anything it may not
-//! propose. Owner: package F.
+//! propose.
 //!
 //! Model text is checked sentence by sentence. Every amount, date, rate and identifier in a
 //! sentence must appear in a tool result; otherwise the whole sentence is dropped. Amounts,

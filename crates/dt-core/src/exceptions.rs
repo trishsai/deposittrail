@@ -18,8 +18,6 @@
 //! due`, not below 0) + size (`400 × cash impact / cash available`, at most 400). Urgent:
 //! affects cash within 2 days, or takes cash below the buffer within 7. Soon: due within 14
 //! days. Otherwise watch.
-//!
-//! Owner: package C.
 
 mod checks;
 mod ops;
@@ -32,11 +30,11 @@ use serde_json::{Value, json};
 
 use crate::api::types::{ExceptionKind, RecordRef, Severity};
 use crate::business;
-use crate::dates::{days_between, iso, now_utc, parse_iso};
+use crate::dates::{counted, days_between, iso, now_utc, parse_iso};
 use crate::error::{ApiError, ApiResult};
 use crate::money::Money;
 
-pub use ops::{dismiss, get, list, note, reopen, resolve, snooze};
+pub use ops::{dismiss, get, list, note, open_count, reopen, resolve, snooze};
 
 /// One condition that needs the owner's attention.
 pub struct Raise {
@@ -156,7 +154,39 @@ impl Scale {
     }
 }
 
-/// The score in words, from the stored inputs.
+/// Why it ranks where it does, such as "Urgent: 27 days late, and about 9% of available cash".
+pub(crate) fn why(
+    severity: Severity,
+    days_until_due: Option<i64>,
+    impact: Option<i64>,
+    cash: Option<i64>,
+) -> String {
+    let level = match severity {
+        Severity::Urgent => "Urgent",
+        Severity::Soon => "Soon",
+        Severity::Watch => "To watch",
+    };
+    let timing = match days_until_due {
+        Some(d) if d < 0 => format!("{} late", counted(-d, "day", "days")),
+        Some(0) => "due today".into(),
+        Some(d) => format!("due in {}", counted(d, "day", "days")),
+        None => "no date attached".into(),
+    };
+    let impact = impact.unwrap_or(0).saturating_abs();
+    let share = cash.filter(|c| *c > 0 && impact > 0).map(|cash| {
+        match (i128::from(impact) * 100 + i128::from(cash) / 2) / i128::from(cash) {
+            0 => "less than 1% of available cash".to_string(),
+            p if p > 100 => "more than all available cash".to_string(),
+            p => format!("about {p}% of available cash"),
+        }
+    });
+    match share {
+        Some(share) => format!("{level}: {timing}, and {share}"),
+        None => format!("{level}: {timing}"),
+    }
+}
+
+/// The score's arithmetic, from the stored inputs.
 fn explain(severity: Severity, score: i64, inputs: &Value, currency: &str) -> String {
     let n = |key: &str| inputs[key].as_i64();
     let level = match severity {
@@ -165,9 +195,9 @@ fn explain(severity: Severity, score: i64, inputs: &Value, currency: &str) -> St
         Severity::Watch => "watch",
     };
     let timing = match n("days_until_due") {
-        Some(d) if d < 0 => format!("{} days overdue", -d),
+        Some(d) if d < 0 => format!("{} overdue", counted(-d, "day", "days")),
         Some(0) => "due today".into(),
-        Some(d) => format!("due in {d} days"),
+        Some(d) => format!("due in {}", counted(d, "day", "days")),
         None => "no due date".into(),
     };
     let size = match n("cash_available_minor") {

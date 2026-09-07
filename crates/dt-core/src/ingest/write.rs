@@ -1,5 +1,5 @@
 //! Records from parsed rows: natural keys (so overlapping exports never count twice), the
-//! inserts for each source kind, and the links between files. Owner: package A.
+//! inserts for each source kind, and the links between files.
 
 use std::collections::{HashMap, HashSet};
 
@@ -1821,8 +1821,19 @@ pub struct BillLine<'a> {
     pub total: i64,
 }
 
-fn line_kind(kind: Option<&str>, description: &str) -> &'static str {
+pub(crate) fn line_kind(kind: Option<&str>, description: &str) -> &'static str {
     let explicit = kind.map(|k| k.to_lowercase().replace(' ', "_"));
+    // A tax return or a fee is never a product, even when the export calls the line an item.
+    if explicit.as_deref().is_none_or(|k| k == "item") {
+        let lower = description.to_lowercase();
+        let has = |w: &str| lower.split(|c: char| !c.is_alphabetic()).any(|x| x == w);
+        if has("tax") && (has("sales") || has("return") || has("prepayment") || has("payment")) {
+            return "tax";
+        }
+        if has("fee") || has("fees") {
+            return "other";
+        }
+    }
     let text = explicit.unwrap_or_else(|| description.to_lowercase());
     if text.contains("fuel") {
         "fuel_surcharge"

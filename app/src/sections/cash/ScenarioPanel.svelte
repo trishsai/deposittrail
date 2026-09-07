@@ -82,6 +82,21 @@
       problem(e);
     }
   }
+  async function drop(s: Scenario) {
+    try {
+      await call('cash_scenario_delete', { business_id, id: s.id });
+      if (what.id === s.id) what.id = null;
+      changed();
+      say(`Deleted ${s.name}.`, {
+        undo: async () => {
+          await call('cash_scenario_save', { business_id, name: s.name, adjustments: s.adjustments }).catch(problem);
+          changed();
+        },
+      });
+    } catch (e) {
+      problem(e);
+    }
+  }
   function load(s: Scenario) {
     what.id = s.id;
     what.name = s.name;
@@ -282,9 +297,12 @@
   {/if}
   {#if saved.data?.length}
     <div class="chips" role="group" aria-label="Saved what-ifs">
-      {#each saved.data as s (s.id)}<button class={['chip press', what.id === s.id && 'on']} onclick={() => load(s)}>
-          {s.name}
-        </button>{/each}
+      {#each saved.data as s (s.id)}<span class={['chip', what.id === s.id && 'on']}>
+          <button class="press" aria-pressed={what.id === s.id} onclick={() => load(s)}>{s.name}</button>
+          <button class="press rmc" aria-label="Delete {s.name}" onclick={() => drop(s)}>
+            <Icon name="x" size={12} w={2} />
+          </button>
+        </span>{/each}
     </div>
   {/if}
 </Panel>
@@ -369,7 +387,8 @@
     gap: 6px;
   }
   .chip {
-    padding: 4px 12px;
+    display: flex;
+    align-items: center;
     border-radius: 99px;
     background: var(--pearl);
     color: var(--on-pearl);
@@ -378,5 +397,20 @@
   .chip.on {
     background: var(--graphite);
     color: var(--on-graphite);
+  }
+  .chip button {
+    min-height: 26px;
+    padding: 0 2px 0 12px;
+    border-radius: 99px;
+  }
+  .chip .rmc {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    padding: 0;
+    opacity: 0.6;
+  }
+  .chip .rmc:is(:hover, :focus-visible) {
+    opacity: 1;
   }
 </style>

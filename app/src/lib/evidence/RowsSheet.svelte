@@ -1,10 +1,12 @@
 <script lang="ts">
   // The exact rows behind a figure. The total printed here equals the figure that was opened.
   import { ApiError, follow } from '../api/client';
-  import type { Drill, EvidenceRow, RowPage } from '../api/types';
+  import type { Drill, EvidenceRow, RowPage, RowSet } from '../api/types';
   import { day, money, plural, words } from '../format';
   import { app } from '../state/app.svelte';
   import { catColor } from '../design/category';
+  import { fileStem, saveRows } from '../files/export';
+  import Button from '../ui/Button.svelte';
   import SheetFrame from '../ui/SheetFrame.svelte';
   import State from '../ui/State.svelte';
   import Sources from './Sources.svelte';
@@ -48,6 +50,14 @@
   // Up to eight rows make a medium sheet as tall as its rows; a longer list takes the large one.
   const short = $derived(!!page && page.total_count <= 8);
 
+  const set = $derived(drill.op === 'rows_query' ? (drill.args as { query?: RowSet }).query : undefined);
+  let saving = $state(false);
+  async function save(query: RowSet) {
+    saving = true;
+    await saveRows(fileStem(page?.title ?? label), query);
+    saving = false;
+  }
+
   // Only the rows in view are in the page, so a hundred thousand of them scroll like ten.
   const from = $derived(Math.max(0, Math.floor(top / ROW) - 6)),
     to = $derived(Math.min(rows.length, Math.ceil((top + view) / ROW) + 6));
@@ -63,6 +73,7 @@
   ready={!!page || !!error}
   title={page?.title ?? label}
   figure={page?.total ? money(page.total) : ''}
+  footer={set && rows.length ? keep : undefined}
   sub={page ? `${plural(page.total_count, 'record')}. ${words(page.definition ?? '')}` : ''}
 >
   {#if error}<p class="note" role="alert">{error}</p>
@@ -101,6 +112,10 @@
     </div>
   </div>
 </SheetFrame>
+
+{#snippet keep()}
+  {#if set}<Button size="s" busy={saving} onclick={() => save(set)}>Save as CSV</Button>{/if}
+{/snippet}
 
 <style>
   /* In line with the title above it. */

@@ -1,4 +1,4 @@
-//! Chargeback casebook. Owner: package D.
+//! Chargeback casebook.
 
 use super::{EvidenceRow, ImportSource, IsoDate, Money, RecordRef, SourceRef};
 

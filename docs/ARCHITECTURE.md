@@ -22,7 +22,8 @@ app/ (Svelte 5, only formats)        crates/dt-cli (headless)
 - Long work is a job (`jobs.rs`): start returns `job_id`, `job_get` polls.
 - `business::as_of` is the only source of "today". Analysis takes `as_of` as a parameter.
 - Data directory: `deposittrail.sqlite`, `files/` (imported originals), `pages/` (PDF
-  rasters), `exports/`. Owner-only permissions on macOS. Only `pages/` and `exports/` are
+  rasters), `exports/`, `safety/` (copies made before a restore), `sample/` (generated sample
+  files). Owner-only permissions on macOS. Only `pages/` and `exports/` are
   ever served to the interface.
 
 ## How figures stay traceable
@@ -33,49 +34,35 @@ with `shared::source_refs`. The module that computes a figure also returns its r
 
 Missing data is `Avail::not_available` with what to import, never zero.
 
-## Calls between packages
-
-| Call | Caller | Implementer |
-|---|---|---|
-| `pipeline::after_import(ctx, business)` | A (commit, undo), B | runs the four below |
-| `categories::apply_rules(conn, business)` | pipeline | D |
-| `recurring::detect(conn, business)` | pipeline | D |
-| `matching::run(conn, business)` | pipeline | C |
-| `exceptions::regenerate(conn, business)` | pipeline | C |
-| `matching::forget_records(conn, business, refs)` | A (undo, before deleting) | C |
-| `ingest::import_file(ctx, business, path, kind, options)` | B, `dt-cli` | A |
-| `{matching,fees,categories,receivables,payables,recurring}::rows(conn, req)` | `transactions::rows_query` (E) | C, D |
-
-`after_import` skips steps that are not implemented, so packages can land in any order.
-
-## Module ownership
+## Where things are
 
 Paths are under `crates/dt-core/src/` unless they start with `crates/` or `app/`.
 
-| Package | Files it owns |
+| Part | Files |
 |---|---|
-| A: ingestion, PDF, OCR, templates | `ingest/{mod,detect,csv,mapping,normalize,pdf,ocr,profiles}.rs`, `api/types/imports.rs`, `crates/dt-core/tests/ingest*.rs` |
-| B: sample business | `crates/dt-sample/**`, `sample.rs`, `crates/dt-core/tests/sample*.rs` |
-| C: matching, exceptions, rules, money-in | `matching.rs`, `exceptions.rs`, `rules.rs`, `api/types/money_in.rs`, `crates/dt-core/tests/matching*.rs` |
-| D: fees, receivables, payables, recurring, chargebacks, categories | `fees.rs`, `receivables.rs`, `payables.rs`, `recurring.rs`, `chargebacks.rs`, `categories.rs`, `api/types/{fees,receivables,payables,recurring,chargebacks,categories}.rs`, `crates/dt-core/tests/{fees,receivables,payables,recurring,chargebacks,categories}*.rs` |
-| E: cash, dashboard, brief, bridge, transactions and search | `cash/*.rs`, `dashboard.rs`, `brief.rs`, `transactions.rs`, `api/types/{cash,dashboard,transactions}.rs`, `crates/dt-core/tests/{cash,dashboard,transactions}*.rs` |
-| F: agent, portability, settings, security | `agent/*.rs`, `portability/*.rs`, `audit.rs`, `settings.rs`, `api/types/agent.rs`, `app/src-tauri/**`, `crates/dt-core/tests/{agent,portability}*.rs` |
-| Interface | `app/src/**` except `app/src/lib/api/`, `app/public`, `app/index.html` |
-| Shared (architect) | `lib.rs`, `error.rs`, `money.rs`, `dates.rs`, `db.rs`, `migrations.rs`, `jobs.rs`, `context.rs`, `shared.rs`, `pipeline.rs`, `business.rs`, `api/{mod.rs,ops/,types/{mod,common,business}.rs}`, `app/src/lib/api/client.ts`, `crates/dt-core/tests/{contract,foundation}.rs`, `crates/dt-bridge`, `crates/dt-cli` |
+| Import, PDF, text recognition, templates | `ingest/` |
+| Sample business | `crates/dt-sample/`, `sample.rs` |
+| Matching, rules, exceptions | `matching.rs` and `matching/`, `rules.rs`, `exceptions.rs` and `exceptions/` |
+| Fees, receivables, payables, recurring charges, disputes, categories | `fees.rs`, `receivables.rs`, `payables.rs`, `recurring.rs`, `chargebacks.rs`, `categories.rs` |
+| Cash, home screen, brief, transactions and search | `cash/`, `dashboard.rs`, `brief.rs`, `transactions.rs` |
+| Investigator | `agent/` |
+| Backup, export, deletion | `portability/` |
+| Wire types and the operation list | `api/types/`, `api/ops/mod.rs` |
+| Interface | `app/src/` (`sections/` by screen, `lib/` shared) |
+| Desktop shell | `app/src-tauri/` |
+| Tools | `crates/dt-bridge` (development only), `crates/dt-cli` |
 
-### Rules for working in parallel
+After an import or its undo, `pipeline::after_import` applies category rules, detects recurring
+charges, matches and rebuilds the exception queue. Each step is safe to run again. Undo first
+calls `matching::forget_records` for the records it is about to delete.
 
-- Shared files take small additive edits only.
-- Schema changes are a new file in `migrations/` (next number) plus one line in
-  `migrations.rs`. Say so before taking a number. Never edit 0001 or 0002 once data exists
-  that you want to keep.
-- After changing types run `UPDATE_TYPES=1 cargo test -p dt-core --test contract` and commit
-  `types.ts` with your types file. The generator reads everyone's types, so if another package
-  has uncommitted type changes, the next regeneration settles it.
-- All packages share the `dt-core` crate: do not leave it failing to compile.
-- Add dependencies with `cargo add -p <crate>`; `csv`, `encoding_rs`, `strsim`, `ureq`,
-  `argon2`, `chacha20poly1305`, `zip` and `getrandom` are already pinned in the workspace
-  (`name.workspace = true`).
+## Changing things
+
+- A schema change is a new file in `crates/dt-core/migrations/` (next number) plus one line in
+  `migrations.rs`. Never edit a migration that has shipped.
+- A new operation is one line in `api/ops/mod.rs` and a row in [API.md](API.md).
+- After changing wire types run `UPDATE_TYPES=1 cargo test -p dt-core --test contract` and
+  commit `app/src/lib/api/types.ts`.
 
 ## Things that are easy to get wrong
 
@@ -92,7 +79,6 @@ Paths are under `crates/dt-core/src/` unless they start with `crates/` or `app/`
 
 ## Security
 
-Account numbers are stored as last four digits and card numbers are redacted on import
-(package A). The content security policy allows no remote origin; the only permissions are the
+Account numbers are stored as last four digits and card numbers are redacted on import. The content security policy allows no remote origin; the only permissions are the
 app's own four commands and basic window controls. The live database is not encrypted by the
-app: it relies on FileVault or BitLocker. Backups are passphrase-encrypted (package F).
+app: it relies on FileVault or BitLocker. Backups are passphrase-encrypted.

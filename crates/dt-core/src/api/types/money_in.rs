@@ -1,10 +1,10 @@
-//! Money-in routes, matching decisions, rules and exceptions. Owner: package C.
+//! Money-in routes, matching decisions, rules and exceptions.
 
 use serde_json::Value;
 
 use super::{
-    CategoryTag, Decision, Drill, EvidenceRow, Figure, IsoDate, Money, PageReq, PeriodSelector,
-    RecordRef, Severity, SourceRef, StageState, TimelineEvent,
+    CategoryTag, Decision, DepositStatus, Drill, EvidenceRow, Figure, IsoDate, Money, PageReq,
+    PeriodSelector, RecordRef, Severity, SourceRef, StageState, TimelineEvent,
 };
 
 dto! {
@@ -26,7 +26,9 @@ dto! {
 
     pub struct RouteLink { pub state: StageState, pub difference: Money, pub explanation: String }
 
-    /// Four stages (sale, processor, payout, bank) joined by three links.
+    /// The stages that exist for this money, in order; `links[i]` joins `stages[i]` to the
+    /// next. Card money has four (sale, processor, payout, bank), an invoice paid by
+    /// transfer two (sale, bank), cash or interest only the bank.
     pub struct Route {
         pub r#ref: RecordRef,
         pub title: String,
@@ -59,6 +61,10 @@ dto! {
     pub struct StateCount { pub state: StageState, pub count: i64 }
 
     pub struct RouteList {
+        /// The deposit figures for the requested period, as Home and the brief state them.
+        /// Route states use the same definitions: a suggested deposit is `uncertain`, an
+        /// unexplained one `missing`, a confirmed one `matched` or `partial`.
+        pub deposit_status: DepositStatus,
         pub rows: Vec<RouteSummary>,
         pub counts: Vec<StateCount>,
         pub total_count: i64,
@@ -150,6 +156,34 @@ dto! {
 
     #[ts(optional_fields = nullable)]
     pub struct MemberInput { pub r#ref: RecordRef, pub role: MemberRole, pub amount: Option<Money> }
+
+    /// With `anchor` and `members`, previews linking by hand; otherwise previews approving
+    /// `match_group_id`. Nothing is saved.
+    #[ts(optional_fields = nullable)]
+    pub struct MatchPreviewReq {
+        pub business_id: i64,
+        pub match_group_id: Option<i64>,
+        pub anchor: Option<RecordRef>,
+        pub members: Option<Vec<MemberInput>>,
+        pub note: Option<String>,
+    }
+
+    pub struct RulePreview {
+        pub name: String,
+        pub description: String,
+        /// Bank lines with no confirmed match that the rule would read.
+        pub affected_count: i64,
+        /// Up to fifty of them, newest first.
+        pub affected: Vec<EvidenceRow>,
+    }
+
+    pub struct MatchPreview {
+        /// What would be left unaccounted for between the bank line and the records.
+        pub difference: Money,
+        /// The rule "remember this" would save; `null` when there is none.
+        pub rule: Option<RulePreview>,
+        pub no_rule_reason: Option<String>,
+    }
 
     #[ts(optional_fields = nullable)]
     pub struct MatchCorrectReq {
@@ -274,7 +308,10 @@ dto! {
     pub struct ExceptionDetail {
         pub summary: ExceptionSummary,
         pub explanation: String,
+        /// Why it ranks here, in words.
         pub score_explanation: String,
+        /// The arithmetic behind the score.
+        pub score_detail: String,
         pub subject: RecordRef,
         pub figures: Vec<Figure>,
         pub evidence: Vec<EvidenceRow>,

@@ -169,7 +169,7 @@
           <div class={['rt hov', on && 'on']}>
             <MiniRoute stages={r.route.stages} links={r.route.links} />
             <span class="name">
-              <b>{direct(r) ? r.processor_label : routeTitle(r.route)}</b>
+              <b title={routeTitle(r.route)}>{direct(r) ? r.processor_label : routeTitle(r.route)}</b>
               <small>{day(r.route.date, asOf)}, {direct(r) ? 'customer payment' : r.processor_label}</small>
             </span>
             <span class="st">
@@ -252,11 +252,9 @@
   .name b {
     font-weight: 560;
     font-size: var(--t-label);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
+    white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
   }
   small {
     font-size: var(--t-micro);

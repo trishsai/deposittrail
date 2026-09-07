@@ -1,6 +1,4 @@
 //! Exporting a business's data.
-//!
-//! Owner: package F.
 
 use std::fs::File;
 use std::io::{BufWriter, Write};

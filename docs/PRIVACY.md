@@ -20,8 +20,10 @@ Setting `DEPOSITTRAIL_DATA_DIR` to a full path uses that folder instead.
 | `pages/`              | Page images drawn from PDFs.                                 |
 | `exports/`            | Exports and backups saved without choosing another place.    |
 | `safety/`             | Copies of your data made just before a restore.              |
+| `sample/`             | The made-up files of the sample business, if you loaded it.  |
 
-The window's size and position are kept in a small separate settings file.
+The window's size and position are kept in a small separate settings file, and the system web
+view keeps its own cache elsewhere in your user folder.
 
 ## The local model
 
@@ -48,4 +50,7 @@ Deleting a business asks you to type its exact name. It removes the business's r
 imported files and its activity log, and empties `pages/`, `exports/` and `safety/`, including
 exports and safety copies of other businesses. It then rewrites the database so the deleted
 text does not remain in it. Removing the whole data folder removes everything the app keeps.
-See [SECURITY.md](../SECURITY.md) for what deletion cannot reach.
+It leaves `sample/`, which holds only the made-up sample files.
+
+Uninstalling the app leaves the data folder, unless you tick "Delete the application data" in
+the Windows uninstaller. See [SECURITY.md](../SECURITY.md) for what deletion cannot reach.

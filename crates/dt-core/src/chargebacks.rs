@@ -1,7 +1,5 @@
 //! Chargeback casebook. A deadline is shown only when the imported records state one, and
 //! nothing here predicts or promises the outcome of a dispute.
-//!
-//! Owner: package D.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -18,7 +16,7 @@ use crate::api::types::{
     PacketExportReq, RecordRef, RefKind, SourceRef,
 };
 use crate::context::Ctx;
-use crate::dates::{days_between, iso};
+use crate::dates::{days_between, iso, short_iso};
 use crate::db::restrict_permissions;
 use crate::error::{ApiError, ApiResult};
 use crate::shared::source_refs;
@@ -265,7 +263,7 @@ fn items(conn: &Connection, biz: &Biz, case: &Case) -> ApiResult<Vec<Item>> {
     };
     let mut out = vec![Item::record(
         EvidenceKind::ProcessorNotice,
-        format!("{} dispute record {}", case.processor_name, case.external_id),
+        format!("{} dispute record", case.processor_name),
         RecordRef { kind: RefKind::Chargeback, id: case.id },
         Some(case.source_row_id),
     )];
@@ -275,13 +273,16 @@ fn items(conn: &Connection, biz: &Biz, case: &Case) -> ApiResult<Vec<Item>> {
         let total = biz.show(s.total);
         out.push(Item::record(
             EvidenceKind::Order,
-            format!("Sale {} on {}", s.order_ref.as_deref().unwrap_or(&s.external_id), s.date),
+            match &s.order_ref {
+                Some(order) => format!("Sale {order} on {}", short_iso(&s.date, biz.as_of)),
+                None => format!("Sale of {total} on {}", short_iso(&s.date, biz.as_of)),
+            },
             record,
             Some(s.source_row_id),
         ));
         out.push(Item::record(
             EvidenceKind::Receipt,
-            format!("Processor's sale record: {total} on {}", s.date),
+            format!("Processor's sale record: {total} on {}", short_iso(&s.date, biz.as_of)),
             record,
             Some(s.source_row_id),
         ));
@@ -339,6 +340,8 @@ fn items(conn: &Connection, biz: &Biz, case: &Case) -> ApiResult<Vec<Item>> {
             })
         })?
         .collect::<Result<_, _>>()?;
+    // A file the owner attached is listed once, as their attachment.
+    out.retain(|i| i.file.is_none() || !attached.iter().any(|a| a.file == i.file));
     out.extend(attached);
     Ok(out)
 }
@@ -929,7 +932,11 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
         out.push(Finding {
             kind: "dispute_deadline",
             fingerprint: format!("dispute_deadline:{}", case.id),
-            title: format!("{} dispute evidence due {due}", case.processor_name),
+            title: format!(
+                "{} dispute evidence due {}",
+                case.processor_name,
+                short_iso(&due, biz.as_of)
+            ),
             summary: format!(
                 "{} disputed. {} of {} expected items are on file.",
                 biz.show(case.amount),

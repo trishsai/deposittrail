@@ -49,6 +49,18 @@
       busy = false;
     }
   }
+  async function notCopy() {
+    busy = true;
+    try {
+      await call('bill_unmark_duplicate', { business_id, bill_id: ref.id });
+      changed();
+      say('This bill counts again.');
+    } catch (e) {
+      problem(e);
+    } finally {
+      busy = false;
+    }
+  }
   async function assign(category_id: number, create_rule: boolean, before: number | null) {
     try {
       const r = await call('category_assign', { business_id, refs: [ref], category_id, create_rule });
@@ -205,12 +217,17 @@
       {#if group}<Button onclick={(e) => openLayer(e.currentTarget, DuplicateSheet, { group }, 'Compare copies')}>
           Compare copies
         </Button>{/if}
-      {#if d.purchase_order}<Button
+      {#if d.purchase_order && !s.duplicate_of}<Button
           onclick={(e) => openLayer(e.currentTarget, ThreeWaySheet, { billId: ref.id }, 'Order, delivery and bill')}
         >
           Order and delivery
         </Button>{/if}
-      {#if s.status === 'approved'}<Button {busy} onclick={() => decide(false)}>Withdraw approval</Button>
+      {#if s.duplicate_of}{const kept = $derived(s.duplicate_of)}
+        <Button {busy} onclick={notCopy}>This is not a copy</Button>
+        <Button tone="dark" onclick={(e) => openRef(e.currentTarget, kept, 'The bill you kept')}>
+          Open the one you kept
+        </Button>
+      {:else if s.status === 'approved'}<Button {busy} onclick={() => decide(false)}>Withdraw approval</Button>
       {:else if unpaid(s) && s.status !== 'disputed'}<Button tone="dark" {busy} onclick={() => decide(true)}>
           Approve for payment
         </Button>{/if}

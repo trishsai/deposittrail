@@ -104,12 +104,14 @@ SQLite, STRICT tables, WAL, foreign keys on. The source of truth is
 | `approval_decisions` | action, subject_kind, subject_id, state, proposed_by, investigation_id, args_json, before_json, after_json, note, created_at, decided_at, undone_at, undoes_id |
 | `match_status_marks` (0030) | record_kind, record_id, original_status: the status an invoice or bill had before a confirmed match changed it |
 | `bill_duplicate_marks` (0070) | bill_id (unique), duplicate_of, note, marked_at: the owner's word that one bill is a copy of another |
+| `row_corrections` (0081) | source_row_id, action, cells_json, previous_outcome, previous_reason_code, previous_reason, previous_hash, previous_raw_json, actor, created_at, undone_at: the owner's decision about a rejected or held row. The row's own text is never replaced |
+| `v_deposit_status` (0080, view) | id, account_id, posted_on, amount_minor, currency, description_raw, source_row_id, state (confirmed, suggested or unexplained), explained_by, difference_minor: the one definition of a deposit's state |
 
 ### Planning and fees
 
 | Table | Columns (besides `id`, `business_id`) |
 |---|---|
-| `forecast_assumptions` | scenario_id, kind, label, amount_minor, rate_ppm, cadence, anchor_date, end_date, customer_id, vendor_id, category_id, certainty, provenance, basis, source_row_id, enabled |
+| `forecast_assumptions` | scenario_id, kind, label, amount_minor, rate_ppm, cadence, anchor_date, end_date, customer_id, vendor_id, category_id, certainty, provenance, basis, source_row_id, enabled, delay_days (0050) |
 | `forecast_scenarios` | name, adjustments_json, created_at, updated_at |
 | `processor_contracts` | processor_id, label, effective_from, effective_to, source_file_id, created_at |
 | `processor_expected_rates` | contract_id, fee_kind, rate_ppm, fixed_minor, monthly_minor, channel, notes |
@@ -126,12 +128,29 @@ SQLite, STRICT tables, WAL, foreign keys on. The source of truth is
 
 ## Later migrations
 
-- `0030_match_status_marks`: the table above.
-- `0050_cash_search`: `forecast_assumptions.delay_days`, indexes for the home screen and lists,
-  and full-text tables `fts_bank_transactions`, `fts_invoices`, `fts_bills`, `fts_vendors`,
-  `fts_customers` and `fts_files`, kept current by triggers, with secure delete on.
-- `0070_integration`: `bill_duplicate_marks`, an index on `sales (business_id, order_ref)` and
-  two partial indexes on `source_rows` for the linking step after an import.
+The tables above include what these add.
+
+| Migration | What it adds |
+|---|---|
+| `0030_match_status_marks` | `match_status_marks`. |
+| `0050_cash_search` | `forecast_assumptions.delay_days`, indexes for the home screen and lists, and the full-text tables below, kept current by triggers, with secure delete on. |
+| `0070_integration` | `bill_duplicate_marks`, an index on `sales (business_id, order_ref)` and two partial indexes on `source_rows` for the linking step after an import. |
+| `0080_deposit_status` | The view `v_deposit_status`, the one definition of whether a deposit is confirmed, suggested or unexplained. |
+| `0081_row_corrections` | `row_corrections`. |
+
+## Search and bookkeeping tables
+
+Each search table is an FTS5 index with one `text` column; its row id is the record's id.
+
+| Table | Columns |
+|---|---|
+| `fts_bank_transactions` | text: description, counterparty, reference |
+| `fts_invoices` | text: number, customer name, notes |
+| `fts_bills` | text: number, normalised number, vendor name |
+| `fts_vendors` | text: name |
+| `fts_customers` | text: name, email |
+| `fts_files` | text: file name |
+| `schema_migrations` | version, name, checksum, applied_at |
 
 ## Views for the AI investigator
 

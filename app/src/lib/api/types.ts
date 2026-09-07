@@ -159,7 +159,11 @@ export type CanPayAnswer = "yes" | "tight" | "no" | "unknown";
 
 export type CanPayReq = { business_id: number, bill_id?: number | null, vendor_id?: number | null, amount?: Money | null, date: string, };
 
-export type CashAvailable = { ref: RecordRef | null, amount: Money, as_of: string, accounts: Array<AccountBalance>, drill: Drill, sparkline: Array<SparkPoint>, 
+export type CashAvailable = { 
+/**
+ * Which accounts `amount` adds up, such as "Checking and savings".
+ */
+accounts_label: string, ref: RecordRef | null, amount: Money, as_of: string, accounts: Array<AccountBalance>, drill: Drill, sparkline: Array<SparkPoint>, 
 /**
  * Accounts left out because no balance is known for them.
  */
@@ -245,7 +249,11 @@ export type Citation = { ref: RecordRef, label: string, sources: Array<SourceRef
 
 export type Classification = "unreviewed" | "known" | "needed" | "canceled" | "investigate";
 
-export type CollisionWeek = { week_start: string, week_end: string, obligations: Money, expected_in: Money, lowest_balance: Money | null, summary: string, drill: Drill, };
+export type CollisionWeek = { 
+/**
+ * `expected_in` less `obligations`; what `drill` opens onto.
+ */
+net: Money, week_start: string, week_end: string, obligations: Money, expected_in: Money, lowest_balance: Money | null, summary: string, drill: Drill, };
 
 export type ColumnAlternative = { column: string, confidence_ppm: number, };
 
@@ -282,8 +290,17 @@ export type CustomersListReq = { business_id: number, search?: string | null, pa
 export type Dashboard = { business_id: number, as_of: string, currency: string, headline: Headline, freshness: Freshness, cash_available: Avail<CashAvailable>, coming_in: Avail<ComingIn>, due_soon: Avail<DueSoon>, unexplained: Avail<Unexplained>, effective_fee: Avail<EffectiveFee>, explained_gauge: Avail<ExplainedGauge>, money_route: Avail<MoneyRoute>, cash_movement: Avail<CashMovement>, money_out_by_category: Avail<Array<CategorySpend>>, 
 /**
  * Ranked by effect on near-term cash, highest first.
+ * The first few open items; `open_exceptions_count` is how many there are in all.
  */
-priority_items: Array<PriorityItem>, collision_week: CollisionWeek | null, };
+priority_items: Array<PriorityItem>, 
+/**
+ * Open items in the queue; equals `exceptions_list.total_count`.
+ */
+open_exceptions_count: number, 
+/**
+ * Every imported deposit by state. `null` until a bank statement is imported.
+ */
+deposit_status: DepositStatus | null, collision_week: CollisionWeek | null, };
 
 export type DashboardReq = { business_id: number, 
 /**
@@ -296,6 +313,16 @@ period?: PeriodSelector | null,
 route_ref?: RecordRef | null, };
 
 export type DataPresence = { bank: boolean, sales: boolean, processor: boolean, invoices: boolean, bills: boolean, inventory: boolean, };
+
+export type DataSize = { database_bytes: number, 
+/**
+ * Copies of imported and attached files.
+ */
+files_bytes: number, files_count: number, 
+/**
+ * Backups this app wrote that are still where it wrote them.
+ */
+backups_bytes: number, backups_count: number, total_bytes: number, };
 
 export type DateOrder = "mdy" | "dmy" | "ymd";
 
@@ -312,6 +339,16 @@ export type DeleteBusinessReq = { business_id: number,
  * Must equal the business name exactly.
  */
 confirm_name: string, };
+
+export type DepositState = "confirmed" | "suggested" | "unexplained";
+
+export type DepositStatus = { 
+/**
+ * `null` means every imported deposit up to the as-of date.
+ */
+period: Period | null, total_count: number, total: Money, confirmed: DepositTally, suggested: DepositTally, unexplained: DepositTally, explained_by_kind: Array<KindTally>, definition: string, };
+
+export type DepositTally = { count: number, amount: Money, drill: Drill, };
 
 export type Direction = "in" | "out";
 
@@ -359,7 +396,15 @@ sources: Array<SourceRef>, basis: string | null, figures: Array<Figure>, };
 
 export type EvidenceSlot = { kind: EvidenceKind, label: string, required: boolean, present: boolean, items: Array<EvidenceItem>, };
 
-export type ExceptionDetail = { summary: ExceptionSummary, explanation: string, score_explanation: string, subject: RecordRef, figures: Array<Figure>, evidence: Array<EvidenceRow>, actions: Array<SuggestedAction>, history: Array<ExceptionEvent>, };
+export type ExceptionDetail = { summary: ExceptionSummary, explanation: string, 
+/**
+ * Why it ranks here, in words.
+ */
+score_explanation: string, 
+/**
+ * The arithmetic behind the score.
+ */
+score_detail: string, subject: RecordRef, figures: Array<Figure>, evidence: Array<EvidenceRow>, actions: Array<SuggestedAction>, history: Array<ExceptionEvent>, };
 
 export type ExceptionEvent = { at: string, action: string, note: string | null, };
 
@@ -375,7 +420,11 @@ export type ExceptionsListReq = { business_id: number, status?: ExceptionStatus 
 
 export type ExpectedRate = { fee_kind: FeeKind, rate_ppm?: number | null, fixed?: Money | null, monthly?: Money | null, channel?: string | null, notes?: string | null, };
 
-export type ExplainedGauge = { value_ppm: number, explained: Money, total: Money, period: Period, definition: string, open_count: number, previous_ppm: number | null, 
+export type ExplainedGauge = { 
+/**
+ * `total` less `explained`; what `drill` opens onto.
+ */
+open: Money, value_ppm: number, explained: Money, total: Money, period: Period, definition: string, open_count: number, previous_ppm: number | null, 
 /**
  * The unresolved items.
  */
@@ -395,6 +444,18 @@ export type FeeComponent = { kind: FeeKind, label: string, amount: Money, share_
 
 export type FeeExportReq = { business_id: number, processor_id?: number | null, period?: PeriodSelector | null, format: ExportFormat, dest_path?: string | null, };
 
+export type FeeHistoryMonth = { month: Period, 
+/**
+ * Today falls in this month, so it is not finished.
+ */
+is_current: boolean, fees: Money, volume: Money, rate_ppm: number | null, drill: Drill, kinds: Array<FeeKindAmount>, };
+
+export type FeeHistoryReq = { business_id: number, processor_id?: number | null, 
+/**
+ * How many calendar months back from today, 1 to 36; 12 by default.
+ */
+months?: number | null, };
+
 export type FeeIncrease = { processor: ProcessorInfo, name: string, kind: FeeKind, previous: Money, current: Money, change_ppm: number, 
 /**
  * Why this counts as unusual.
@@ -402,6 +463,8 @@ export type FeeIncrease = { processor: ProcessorInfo, name: string, kind: FeeKin
 rule: string, drill: Drill, };
 
 export type FeeKind = "transaction_percent" | "transaction_fixed" | "transaction" | "monthly" | "dispute" | "adjustment" | "instant_payout" | "refund_fee_returned" | "other";
+
+export type FeeKindAmount = { kind: FeeKind, label: string, amount: Money, drill: Drill, };
 
 export type FeeLineItemsReq = { business_id: number, processor_id?: number | null, period?: PeriodSelector | null, fee_kind?: FeeKind | null, name?: string | null, page?: PageReq | null, };
 
@@ -445,7 +508,11 @@ export type ImportBatch = { batch_id: number, file_id: number, file_name: string
 
 export type ImportCounts = { total: number, accepted: number, rejected: number, needs_review: number, duplicate: number, skipped: number, };
 
-export type ImportDetail = { batch: ImportBatch, rows: Array<ImportRow>, total_count: number, next_cursor: string | null, };
+export type ImportDetail = { batch: ImportBatch, 
+/**
+ * The file's column names, in order. A short row lacks the last ones.
+ */
+columns: Array<string>, rows: Array<ImportRow>, total_count: number, next_cursor: string | null, };
 
 export type ImportGetReq = { business_id: number, batch_id: number, outcome?: RowOutcome | null, search?: string | null, page?: PageReq | null, 
 /**
@@ -479,7 +546,15 @@ export type ImportRow = { source: SourceRef,
 /**
  * Original cell text, in column order.
  */
-raw: Array<FieldValue>, outcome: RowOutcome, reasons: Array<RowReason>, record: RecordRef | null, };
+raw: Array<FieldValue>, outcome: RowOutcome, reasons: Array<RowReason>, record: RecordRef | null, 
+/**
+ * The owner's decision about this row, if one is in force. `raw` stays the file's own.
+ */
+correction: RowCorrection | null, };
+
+export type ImportRowDetail = { batch: ImportBatch, row: ImportRow, };
+
+export type ImportRowReq = { business_id: number, source_row_id: number, };
 
 export type ImportSource = { "kind": "path", path: string, } | { "kind": "bytes", name: string, data_base64: string, };
 
@@ -541,6 +616,12 @@ export type JobRef = { job_id: number, };
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "canceled" | "interrupted";
 
+export type KindTally = { 
+/**
+ * `cash_deposit`, `interest` or `loan_advance`.
+ */
+kind: string, label: string, count: number, amount: Money, };
+
 export type LatePaymentReq = { business_id: number, invoice_id?: number | null, customer_id?: number | null, delay_days: number, };
 
 export type LineDifference = { kind: string, text: string, amount: Money | null, };
@@ -566,6 +647,18 @@ export type MatchDecideReq = { business_id: number, match_group_id: number, note
 learn?: boolean | null, };
 
 export type MatchMember = { ref: RecordRef, role: MemberRole, amount: Money, label: string, date: string | null, sources: Array<SourceRef>, };
+
+export type MatchPreview = { 
+/**
+ * What would be left unaccounted for between the bank line and the records.
+ */
+difference: Money, 
+/**
+ * The rule "remember this" would save; `null` when there is none.
+ */
+rule: RulePreview | null, no_rule_reason: string | null, };
+
+export type MatchPreviewReq = { business_id: number, match_group_id?: number | null, anchor?: RecordRef | null, members?: Array<MemberInput> | null, note?: string | null, };
 
 export type MatchReason = { code: string, text: string, weight_ppm: number, };
 
@@ -639,7 +732,11 @@ export type OffersCompareReq = { business_id: number, processor_id?: number | nu
 
 export type Ok = { ok: boolean, };
 
-export type Outlook = { as_of: string, opening: Money, horizon_days: number, days: Array<OutlookDay>, lowest_expected: OutlookDay, lowest_low: OutlookDay, assumptions: Array<Assumption>, disclaimer: string, 
+export type Outlook = { 
+/**
+ * Which accounts `opening` adds up, such as "Checking".
+ */
+accounts_label: string, as_of: string, opening: Money, horizon_days: number, days: Array<OutlookDay>, lowest_expected: OutlookDay, lowest_low: OutlookDay, assumptions: Array<Assumption>, disclaimer: string, 
 /**
  * Which accounts `opening` counts, when some are left out.
  */
@@ -715,15 +812,45 @@ export type PeriodSelector = { kind: PeriodKind, anchor?: string | null, start?:
 
 export type PreviewRow = { row_number: number, raw: Array<string>, normalized: Array<FieldValue>, outcome: RowOutcome, reasons: Array<RowReason>, };
 
-export type PriceChange = { vendor: RecordRef, vendor_name: string, product: RecordRef | null, description: string, base_unit: string, previous_unit_micro: number, current_unit_micro: number, change_ppm: number, previous_pack_micro: number | null, current_pack_micro: number | null, 
+export type PriceChange = { 
+/**
+ * What the bills behind the change add up to; what `drill` opens onto.
+ */
+bills_total: Money, vendor: RecordRef, vendor_name: string, product: RecordRef | null, description: string, base_unit: string, previous_unit_micro: number, current_unit_micro: number, change_ppm: number, previous_pack_micro: number | null, current_pack_micro: number | null, 
 /**
  * Total or case price looked the same while the pack shrank.
  */
-hidden_by_pack_change: boolean, first_bill: RecordRef, latest_bill: RecordRef, monthly_impact: Money | null, 
+hidden_by_pack_change: boolean, 
 /**
- * How the two unit prices and the change were worked out.
+ * The last bill at the old price, and the first at the new one.
+ */
+before: PricePoint, after: PricePoint, 
+/**
+ * The last bill at the old price; `latest_bill` is always later.
+ */
+first_bill: RecordRef, latest_bill: RecordRef, monthly_impact: Money | null, 
+/**
+ * The two prices and the change in a sentence an owner can read.
  */
 calculation: string, drill: Drill, };
+
+export type PricePoint = { bill: RecordRef, date: string, 
+/**
+ * Price of one ordered unit (a bag, a case).
+ */
+price: Money, 
+/**
+ * What was ordered: "bag", "case"; `null` when the bill does not say.
+ */
+order_unit: string | null, 
+/**
+ * Base units in one ordered unit, in millionths.
+ */
+pack_micro: number | null, base_unit: string, 
+/**
+ * Price per base unit, in millionths of a major unit.
+ */
+unit_price_micro: number, };
 
 export type PriorBill = { ref: RecordRef, number: string | null, issued_on: string, amount: Money, 
 /**
@@ -743,7 +870,15 @@ ref: RecordRef, kind: ExceptionKind, title: string, subtitle: string,
 /**
  * At most two.
  */
-figures: Array<Figure>, amount: Money | null, due_date: string | null, severity: Severity, reason: string, score: number, score_explanation: string, category: CategoryTag | null, action_label: string, section: Section, };
+figures: Array<Figure>, amount: Money | null, due_date: string | null, severity: Severity, reason: string, score: number, 
+/**
+ * Why it ranks here, in words.
+ */
+score_explanation: string, 
+/**
+ * The arithmetic behind the score.
+ */
+score_detail: string, category: CategoryTag | null, action_label: string, section: Section, };
 
 export type ProcessorFeeSummary = { processor: ProcessorInfo, fees: Money, volume: Money, rate_ppm: number | null, previous_rate_ppm: number | null, drill: Drill, };
 
@@ -779,11 +914,25 @@ export type RecurringDetail = { summary: RecurringSummary, occurrences: Array<Ev
 
 export type RecurringFlag = "price_increase" | "trial_to_paid" | "name_variants" | "charged_after_cancel";
 
-export type RecurringList = { rows: Array<RecurringSummary>, monthly_total: Money, monthly_drill: Drill, };
+export type RecurringKind = "subscription" | "obligation";
+
+export type RecurringList = { rows: Array<RecurringSummary>, 
+/**
+ * Active subscriptions and services per month. Obligations are totalled apart.
+ */
+monthly_total: Money, monthly_drill: Drill, 
+/**
+ * Active payroll, rent, taxes, loan and supplier payments per month.
+ */
+obligations_total: Money, obligations_drill: Drill, };
 
 export type RecurringListReq = { business_id: number, classification?: Classification | null, increased_only?: boolean | null, };
 
-export type RecurringSummary = { ref: RecordRef, name: string, category: CategoryTag | null, cadence: Cadence, typical: Money, last: Money, previous: Money | null, change_ppm: number | null, last_seen_on: string, next_expected_on: string | null, monthly_equivalent: Money, classification: Classification, flags: Array<RecurringFlag>, confidence_ppm: number, 
+export type RecurringSummary = { 
+/**
+ * Every charge of this series added up; what `drill` opens onto.
+ */
+charged_total: Money, ref: RecordRef, name: string, category: CategoryTag | null, kind: RecurringKind, cadence: Cadence, typical: Money, last: Money, previous: Money | null, change_ppm: number | null, last_seen_on: string, next_expected_on: string | null, monthly_equivalent: Money, classification: Classification, flags: Array<RecurringFlag>, confidence_ppm: number, 
 /**
  * Recent charge amounts, oldest first.
  */
@@ -840,7 +989,13 @@ export type RouteGetReq = { business_id: number, ref: RecordRef, };
 
 export type RouteLink = { state: StageState, difference: Money, explanation: string, };
 
-export type RouteList = { rows: Array<RouteSummary>, counts: Array<StateCount>, total_count: number, next_cursor: string | null, };
+export type RouteList = { 
+/**
+ * The deposit figures for the requested period, as Home and the brief state them.
+ * Route states use the same definitions: a suggested deposit is `uncertain`, an
+ * unexplained one `missing`, a confirmed one `matched` or `partial`.
+ */
+deposit_status: DepositStatus, rows: Array<RouteSummary>, counts: Array<StateCount>, total_count: number, next_cursor: string | null, };
 
 export type RouteStage = { stage: StageKind, title: string, 
 /**
@@ -852,27 +1007,81 @@ export type RouteSummary = { route: Route, processor_label: string, difference: 
 
 export type RoutesListReq = { business_id: number, state?: StageState | null, processor_id?: number | null, period?: PeriodSelector | null, search?: string | null, page?: PageReq | null, };
 
+export type RowAction = "accept" | "skip" | "fix";
+
+export type RowCorrection = { id: number, action: RowAction, 
+/**
+ * The corrected value of each column that was changed.
+ */
+values: Array<FieldValue>, actor: string, at: string, };
+
 export type RowOutcome = "accepted" | "rejected" | "needs_review" | "duplicate" | "skipped";
 
 export type RowPage = { title: string, definition: string | null, rows: Array<EvidenceRow>, total_count: number, 
 /**
  * Sum over all rows of the set, not only this page; equals the figure drilled from.
  */
-total: Money | null, next_cursor: string | null, };
+total: Money | null, next_cursor: string | null, 
+/**
+ * Set by `unmatched_list` for bank deposits: the same figures Home and the brief state.
+ */
+deposit_status: DepositStatus | null, };
 
 export type RowReason = { code: string, message: string, field: string | null, };
 
-export type RowSet = { "set": "cash_available" } | { "set": "coming_in" } | { "set": "due_soon", window_days: number, } | { "set": "unexplained", period: PeriodSelector | null, } | { "set": "explained", period: PeriodSelector, } | { "set": "fees", processor_id: number | null, period: PeriodSelector, fee_name: string | null, fee_kind: FeeKind | null, } | { "set": "card_volume", processor_id: number | null, period: PeriodSelector, } | { "set": "cash_movement", start: string, end: string, direction: Direction | null, } | { "set": "category", category_id: number | null, period: PeriodSelector, } | { "set": "spending", period: PeriodSelector, } | { "set": "bank_transactions", filter: TxnFilter, } | { "set": "sales", period: PeriodSelector, } | { "set": "refunds", period: PeriodSelector, } | { "set": "payout", payout_id: number, } | { "set": "receivables_bucket", bucket: string, } | { "set": "customer_invoices", customer_id: number, } | { "set": "vendor_bills", vendor_id: number | null, open_only: boolean, } | { "set": "recurring", series_id: number | null, } | { "set": "week", week_start: string, } | { "set": "bridge_step", key: string, period: PeriodSelector, } | { "set": "records", refs: Array<RecordRef>, };
+export type RowResolution = { source_row_id: number, 
+/**
+ * False when the row could not take that decision; `reasons` says why and nothing
+ * changed.
+ */
+applied: boolean, outcome: RowOutcome, reasons: Array<RowReason>, record: RecordRef | null, correction_id: number | null, };
+
+export type RowResolveReq = { business_id: number, 
+/**
+ * Rows to decide on; `fix` takes exactly one.
+ */
+source_row_ids: Array<number>, action: RowAction, 
+/**
+ * For `fix`: column name and corrected text, for the columns that change. A column
+ * the row lacks is named as the file's header names it.
+ */
+values?: Array<FieldValue> | null, };
+
+export type RowResolveResult = { rows: Array<RowResolution>, applied: number, refused: number, };
+
+export type RowSet = { "set": "cash_available" } | { "set": "coming_in" } | { "set": "due_soon", window_days: number, } | { "set": "unexplained", period: PeriodSelector | null, } | { "set": "explained", period: PeriodSelector, } | { "set": "deposits", state: DepositState, period: PeriodSelector | null, } | { "set": "open_deposits", period: PeriodSelector | null, } | { "set": "fees", processor_id: number | null, period: PeriodSelector, fee_name: string | null, fee_kind: FeeKind | null, } | { "set": "card_volume", processor_id: number | null, period: PeriodSelector, } | { "set": "cash_movement", start: string, end: string, direction: Direction | null, } | { "set": "category", category_id: number | null, period: PeriodSelector, } | { "set": "spending", period: PeriodSelector, } | { "set": "bank_transactions", filter: TxnFilter, } | { "set": "sales", period: PeriodSelector, } | { "set": "refunds", period: PeriodSelector, } | { "set": "payout", payout_id: number, } | { "set": "receivables_bucket", bucket: string, } | { "set": "customer_invoices", customer_id: number, } | { "set": "vendor_bills", vendor_id: number | null, open_only: boolean, } | { "set": "recurring", series_id: number | null, kind: RecurringKind | null, } | { "set": "week", week_start: string, } | { "set": "bridge_step", key: string, period: PeriodSelector, } | { "set": "records", refs: Array<RecordRef>, } | { "set": "route_invoices", anchor: RecordRef, } | { "set": "charges", vendor_id: number, name: string, } | { "set": "bills", ids: Array<number>, };
 
 export type RowSort = { key: SortKey, dir: SortDir, };
+
+export type RowUndoReq = { business_id: number, correction_ids: Array<number>, };
+
+export type RowUndoResult = { undone: number, removed_records: number, };
+
+export type RowsExportReq = { business_id: number, query: RowSet, sort?: RowSort | null, search?: string | null, 
+/**
+ * Absolute path; defaults to the exports folder.
+ */
+dest_path?: string | null, };
 
 export type RowsQueryReq = { business_id: number, query: RowSet, sort?: RowSort | null, search?: string | null, page?: PageReq | null, };
 
 export type RuleField = "counterparty" | "description";
 
+export type RulePreview = { name: string, description: string, 
+/**
+ * Bank lines with no confirmed match that the rule would read.
+ */
+affected_count: number, 
+/**
+ * Up to fifty of them, newest first.
+ */
+affected: Array<EvidenceRow>, };
+
 export type Scenario = { id: number, name: string, adjustments: Array<Adjustment>, updated_at: string, };
 
 export type ScenarioApplyReq = { business_id: number, horizon_days: number, adjustments: Array<Adjustment>, };
+
+export type ScenarioDeleted = { scenario: Scenario, };
 
 export type ScenarioDriver = { label: string, effect: Money, assumption: string, };
 
@@ -936,7 +1145,11 @@ export type SuggestedQuestion = { question: string, context: RecordRef | null, }
 
 export type SuggestedQuestionsReq = { business_id: number, context?: RecordRef | null, };
 
-export type Surcharge = { vendor: RecordRef, vendor_name: string, name: string, amount: Money, first_seen: string, is_new: boolean, change_ppm: number | null, drill: Drill, };
+export type Surcharge = { 
+/**
+ * Every time it was charged, added up; what `drill` opens onto.
+ */
+charged_total: Money, vendor: RecordRef, vendor_name: string, name: string, amount: Money, first_seen: string, is_new: boolean, change_ppm: number | null, drill: Drill, };
 
 export type TemplateInput = { id?: number | null, name: string, source_kind: SourceKind, header_signature?: string | null, mapping: Array<ColumnAssignment>, options: ParseOptions, };
 
@@ -972,7 +1185,21 @@ export type UnmatchedReq = { business_id: number, side: UnmatchedSide, page?: Pa
 
 export type UnmatchedSide = "bank_deposits" | "payouts" | "invoices" | "payments" | "bills";
 
-export type WeekDetail = { summary: WeekSummary, opening_balance: Money | null, lowest_balance: Money | null, items: Array<CashItem>, };
+export type WeekDay = { date: string, 
+/**
+ * Everything expected in and due out, confirmed or estimated.
+ */
+inflows: Money, outflows: Money, 
+/**
+ * The part of each that is only an estimate.
+ */
+estimated_inflows: Money, estimated_outflows: Money, };
+
+export type WeekDetail = { 
+/**
+ * All seven days, Monday first.
+ */
+days: Array<WeekDay>, summary: WeekSummary, opening_balance: Money | null, lowest_balance: Money | null, items: Array<CashItem>, };
 
 export type WeekGetReq = { business_id: number, week_start: string, scenario_id?: number | null, };
 
@@ -984,6 +1211,7 @@ outflows_exceed_expected: boolean, };
 
 export interface Ops {
   app_info: { args: Empty; result: AppInfo };
+  data_size: { args: Empty; result: DataSize };
   business_list: { args: Empty; result: Array<Business> };
   business_create: { args: BusinessCreateReq; result: Business };
   business_update: { args: BusinessUpdateReq; result: Business };
@@ -1006,7 +1234,10 @@ export interface Ops {
   import_commit: { args: ImportPlanReq; result: JobRef };
   import_list: { args: BusinessIdReq; result: Array<ImportBatch> };
   import_get: { args: ImportGetReq; result: ImportDetail };
+  import_row_get: { args: ImportRowReq; result: ImportRowDetail };
   import_undo: { args: ImportUndoReq; result: ImportUndoResult };
+  import_rows_resolve: { args: RowResolveReq; result: RowResolveResult };
+  import_rows_undo: { args: RowUndoReq; result: RowUndoResult };
   template_list: { args: BusinessIdReq; result: Array<ImportTemplate> };
   template_save: { args: TemplateSaveReq; result: ImportTemplate };
   template_delete: { args: IdReq; result: Ok };
@@ -1017,6 +1248,7 @@ export interface Ops {
   brief_get: { args: BriefReq; result: Brief };
   routes_list: { args: RoutesListReq; result: RouteList };
   route_get: { args: RouteGetReq; result: RouteDetail };
+  match_preview: { args: MatchPreviewReq; result: MatchPreview };
   match_approve: { args: MatchDecideReq; result: DecisionResult };
   match_reject: { args: MatchDecideReq; result: DecisionResult };
   match_correct: { args: MatchCorrectReq; result: DecisionResult };
@@ -1035,6 +1267,7 @@ export interface Ops {
   exception_reopen: { args: IdReq; result: ExceptionSummary };
   fees_overview: { args: FeesReq; result: Avail<FeesOverview> };
   fees_components: { args: FeesReq; result: Array<FeeComponent> };
+  fees_history: { args: FeeHistoryReq; result: Array<FeeHistoryMonth> };
   fees_line_items: { args: FeeLineItemsReq; result: RowPage };
   fees_new_names: { args: FeesReq; result: Array<NewFeeName> };
   fees_unusual_increases: { args: FeesReq; result: Array<FeeIncrease> };
@@ -1056,6 +1289,7 @@ export interface Ops {
   cash_scenario_apply: { args: ScenarioApplyReq; result: Avail<ScenarioResult> };
   cash_scenario_save: { args: ScenarioSaveReq; result: Scenario };
   cash_scenarios_list: { args: BusinessIdReq; result: Array<Scenario> };
+  cash_scenario_delete: { args: IdReq; result: ScenarioDeleted };
   cash_ask_can_pay: { args: CanPayReq; result: CanPay };
   cash_bridge: { args: BridgeReq; result: Avail<Bridge> };
   receivables_overview: { args: BusinessIdReq; result: Avail<ReceivablesOverview> };
@@ -1102,6 +1336,7 @@ export interface Ops {
   category_rule_delete: { args: IdReq; result: Ok };
   transactions_list: { args: TransactionsListReq; result: RowPage };
   rows_query: { args: RowsQueryReq; result: RowPage };
+  rows_export: { args: RowsExportReq; result: ExportResult };
   search: { args: SearchReq; result: SearchResults };
   agent_status: { args: Empty; result: AgentStatus };
   investigation_start: { args: InvestigationStartReq; result: InvestigationStarted };

@@ -105,11 +105,17 @@ fn every_figure_matches_hand_work_and_its_rows() {
     assert_eq!(due["count"], 4);
     assert_eq!(shop.check_drill(&due["drill"], 715_000), 4);
 
-    // 200.00 and 10.00 unmatched, 5.00 difference, 2,100.00 missing.
+    // 200.00, 10.00 and 70.00 unexplained and a 5.00 difference. The payout that has not
+    // arrived is not money in the bank; the queue and the headline carry it.
     let un = data(&d, "unexplained");
-    assert_eq!(money(&un["amount"]), 231_500);
+    assert_eq!(money(&un["amount"]), 28_500);
     assert_eq!(un["count"], 4);
-    assert_eq!(shop.check_drill(&un["drill"], 231_500), 4);
+    assert_eq!(shop.check_drill(&un["drill"], 28_500), 4);
+    // 40,000 + 29,500 confirmed; nothing suggested.
+    let status = &d["deposit_status"];
+    assert_eq!(money(&status["confirmed"]["amount"]), 69_500);
+    assert_eq!(money(&status["total"]), 98_000);
+    assert_eq!(status["suggested"]["count"], 0);
 
     // December deposits 900.00; 400.00 and 295.00 explained.
     let gauge = data(&d, "explained_gauge");
@@ -191,9 +197,9 @@ fn collision_week_and_priority_items() {
     assert_eq!(titles, ["Payout missing", "Small"]);
     assert_eq!(items[0]["action_label"], "Trace the payout");
     // 3000 for urgent, 475 for one day away, the remaining 250 for size.
-    assert!(items[0]["score_explanation"].as_str().unwrap().starts_with("3000 because"));
-    assert!(items[0]["score_explanation"].as_str().unwrap().contains("475"));
-    assert!(items[0]["score_explanation"].as_str().unwrap().contains("250"));
+    assert!(items[0]["score_detail"].as_str().unwrap().starts_with("3000 because"));
+    assert!(items[0]["score_detail"].as_str().unwrap().contains("475"));
+    assert!(items[0]["score_detail"].as_str().unwrap().contains("250"));
 
     // With the bill, software and overdue amounts the low case stays above 6,000.00 until
     // payroll on 31 December, which is the only payment that week.

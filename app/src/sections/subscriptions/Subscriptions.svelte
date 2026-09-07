@@ -269,18 +269,31 @@
         <h2>Every<br />month</h2>
         <button
           class="total num"
-          onclick={(e) => openDrill(surface(e, '.panel'), list.data!.monthly_drill, 'Repeating charges')}
+          onclick={(e) => openDrill(surface(e, '.panel'), list.data!.monthly_drill, 'Subscriptions')}
         >
           {money(list.data.monthly_total, { whole: true })}
         </button>
-        <p>{plural(rows.length, 'repeating charge')}, payroll and rent included where found.</p>
+        <p>
+          {plural(
+            count((r) => r.kind === 'subscription'),
+            'subscription',
+          )}.
+          {#if list.data.obligations_total.minor}Payroll, rent, taxes, loans and suppliers add
+            <button
+              class="more num"
+              onclick={(e) =>
+                openDrill(surface(e, '.panel'), list.data!.obligations_drill, 'Payroll, rent and other obligations')}
+            >
+              {money(list.data.obligations_total, { whole: true })}
+            </button>{/if}
+        </p>
       </Panel>
       <div class="kn">
         <Orb
           size={50}
           tone="dark"
-          label="Open the monthly total"
-          onclick={(e: MouseEvent) => openDrill(surface(e, '.nest'), list.data!.monthly_drill, 'Repeating charges')}
+          label="Open the subscriptions behind this total"
+          onclick={(e: MouseEvent) => openDrill(surface(e, '.nest'), list.data!.monthly_drill, 'Subscriptions')}
         />
       </div>
     </div>

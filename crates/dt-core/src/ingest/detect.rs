@@ -1,4 +1,4 @@
-//! What kind of file is this? Owner: package A.
+//! What kind of file is this?
 
 use crate::api::types::SourceKind;
 use crate::ingest::profiles::{CSV_KINDS, norm_header, signature};

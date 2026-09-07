@@ -1,9 +1,11 @@
 //! Deterministic investigations: pick a line of inquiry, gather evidence with the same
 //! read-only tools the model has, weigh explanations and say what is missing. This is the
-//! default and the fallback for every model failure. Owner: package F.
+//! default and the fallback for every model failure.
 //!
 //! Every number written here goes through `Case::money`, `date`, `count` and friends, which
 //! also record it as grounded, so model text can later be checked against it.
+
+mod records;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -13,10 +15,11 @@ use serde_json::{Value, json};
 use super::tools;
 use super::validate::Grounding;
 use crate::api::types::{
-    Alternative, Confidence, InvestigationStartReq, ProposedAction, RecordRef, RefKind, StepKind,
+    Alternative, BusinessIdReq, Confidence, InvestigationStartReq, ProposedAction, RecordRef,
+    RefKind, StepKind,
 };
 use crate::context::Ctx;
-use crate::dates::{add_days, days_between, iso, week_start};
+use crate::dates::{add_days, days_between, iso, parse_iso, week_start};
 use crate::error::{ApiError, ApiResult};
 use crate::money::{Money, ratio_ppm};
 
@@ -31,6 +34,8 @@ pub enum Intent {
     ChargebackDocs,
     SubscriptionsUp,
     PayoutMissing,
+    /// Questions that are only about the record the owner has open.
+    OnRecord,
     Overview,
 }
 
@@ -46,6 +51,7 @@ impl Intent {
             Self::ChargebackDocs => "What a dispute still needs",
             Self::SubscriptionsUp => "Which subscriptions cost more",
             Self::PayoutMissing => "Which payouts have not arrived",
+            Self::OnRecord => "Looking at this record",
             Self::Overview => "What needs attention first",
         }
     }
@@ -183,7 +189,10 @@ impl Case<'_> {
         }
         let out = tools::call(self.ctx, self.business_id, tool, &args, usize::MAX)?;
         let summary = match (&out["row_count"], &out["rows"]) {
-            (Value::Number(n), _) => format!("{n} rows from {}", text(&out, "view")),
+            (Value::Number(n), _) => {
+                let n = n.as_i64().unwrap_or(0);
+                crate::dates::counted(n, "row", "rows")
+            }
             _ => "Read".to_string(),
         };
         self.draft.grounding.absorb("", &out);
@@ -480,6 +489,10 @@ pub fn investigate(
     };
     case.draft.grounding.date(as_of);
 
+    // "What happened here" is about the review item itself.
+    let item = case
+        .context_id(RefKind::Exception)
+        .filter(|_| plan(&request.question, None) == Intent::Overview);
     // A review item stands for the record it is about.
     if let Some(id) = case.context_id(RefKind::Exception) {
         let rows = case.rows(
@@ -494,7 +507,12 @@ pub fn investigate(
         }
     }
 
-    let intent = plan(&request.question, case.context.map(|c| c.kind));
+    let asks_paid = request.question.to_lowercase().contains("paid");
+    let intent = match case.context {
+        _ if item.is_some() => Intent::OnRecord,
+        Some(r) if r.kind == RefKind::VendorBill && asks_paid => Intent::OnRecord,
+        context => plan(&request.question, context.map(|c| c.kind)),
+    };
     case.draft.intent = intent;
     let today = case.date(as_of);
     case.draft.steps.insert(
@@ -526,17 +544,10 @@ pub fn investigate(
         _ => {}
     }
 
-    match intent {
-        Intent::DepositShortfall => sales_trail(&mut case, true)?,
-        Intent::WhereIsMoney => sales_trail(&mut case, false)?,
-        Intent::WhichInvoices => which_invoices(&mut case)?,
-        Intent::FeeChange => fee_change(&mut case)?,
-        Intent::BillsAhead => bills_ahead(&mut case)?,
-        Intent::SupplierPrices => supplier_prices(&mut case)?,
-        Intent::ChargebackDocs => chargeback_docs(&mut case)?,
-        Intent::SubscriptionsUp => subscriptions_up(&mut case)?,
-        Intent::PayoutMissing => payouts_missing(&mut case)?,
-        Intent::Overview => overview(&mut case)?,
+    if let Some(id) = item {
+        records::review_item(&mut case, id)?;
+    } else {
+        follow(&mut case, intent)?;
     }
 
     let summary = format!(
@@ -553,6 +564,76 @@ pub fn investigate(
         result_summary: None,
     });
     Ok(case.draft)
+}
+
+/// What a trail of sales is narrowed to.
+#[derive(Debug, Clone, Copy)]
+enum Focus {
+    Days,
+    Sale(i64),
+    Payout(i64),
+}
+
+/// Run one line of inquiry, about the open record alone when there is one.
+fn follow(case: &mut Case<'_>, intent: Intent) -> ApiResult<()> {
+    let record = case.context;
+    let kind = record.map(|r| r.kind);
+    let id = record.map_or(0, |r| r.id);
+    match (intent, kind) {
+        (Intent::WhichInvoices, Some(RefKind::Invoice | RefKind::Customer)) => {
+            records::invoice_transfers(
+                case,
+                record.unwrap_or(RecordRef { kind: RefKind::Invoice, id }),
+            )
+        }
+        (Intent::WhichInvoices, Some(RefKind::BankTransaction)) => {
+            if open_deposit(case, id)? {
+                which_invoices(case)
+            } else {
+                records::deposit(case, id)
+            }
+        }
+        (Intent::DepositShortfall | Intent::WhereIsMoney, Some(RefKind::BankTransaction)) => {
+            match records::payout_of(case, id)? {
+                Some(payout) => sales_trail(case, false, Focus::Payout(payout)),
+                None => records::deposit(case, id),
+            }
+        }
+        (Intent::DepositShortfall | Intent::WhereIsMoney, Some(RefKind::Payout)) => {
+            sales_trail(case, false, Focus::Payout(id))
+        }
+        (Intent::DepositShortfall | Intent::WhereIsMoney, Some(RefKind::Sale)) => {
+            sales_trail(case, false, Focus::Sale(id))
+        }
+        (Intent::OnRecord, _) => records::bill(case, id),
+        (Intent::SubscriptionsUp, Some(RefKind::RecurringSeries)) => records::series(case, id),
+        (Intent::DepositShortfall, _) => sales_trail(case, true, Focus::Days),
+        (Intent::WhereIsMoney, _) => sales_trail(case, false, Focus::Days),
+        (Intent::WhichInvoices, _) => which_invoices(case),
+        (Intent::FeeChange, _) => fee_change(case),
+        (Intent::BillsAhead, _) => bills_ahead(case),
+        (Intent::SupplierPrices, _) => supplier_prices(case),
+        (Intent::ChargebackDocs, _) => chargeback_docs(case),
+        (Intent::SubscriptionsUp, _) => subscriptions_up(case),
+        (Intent::PayoutMissing, _) => payouts_missing(case),
+        (Intent::Overview, _) => overview(case),
+    }
+}
+
+/// A recent deposit that could still be paying an invoice.
+fn open_deposit(case: &Case<'_>, id: i64) -> ApiResult<bool> {
+    let since = iso(add_days(case.as_of, -120)?);
+    if records::payout_of(case, id)?.is_some() {
+        return Ok(false);
+    }
+    case.ctx.db.read(|c| {
+        Ok(c.query_row(
+            "SELECT EXISTS (SELECT 1 FROM v_deposit_status
+                 WHERE business_id = ?1 AND id = ?2 AND state != 'confirmed' AND posted_on >= ?3)",
+            rusqlite::params![case.business_id, id, since],
+            |r| r.get(0),
+        )?)
+    })
 }
 
 // --- Payouts and deposits ----------------------------------------------------------------
@@ -582,12 +663,16 @@ impl Payout {
         format!("{} payout", text(&self.row, "processor_name"))
     }
 
-    fn cite(&self) -> Cite {
+    fn cite(&self, today: Date) -> Cite {
         Cite {
             kind: RefKind::Payout,
             id: int(&self.row, "id"),
             source_row_id: opt(&self.row, "source_row_id"),
-            label: format!("{} {}", self.name(), text(&self.row, "external_id")),
+            label: format!(
+                "{}, {}",
+                self.name(),
+                crate::dates::short_iso(text(&self.row, "arrival_on"), today)
+            ),
         }
     }
 }
@@ -684,10 +769,10 @@ fn payout_finding(case: &mut Case<'_>, p: &Payout, lead: &str) {
     let money = case.money(amount);
     let name = p.name();
     let sent =
-        day(&p.row, "created_on").map(|d| format!(", sent {}", case.date(d))).unwrap_or_default();
+        day(&p.row, "created_on").map(|d| format!(", sent {},", case.date(d))).unwrap_or_default();
     let due = day(&p.row, "arrival_on").map(|d| case.date(d));
     let due = due.unwrap_or_else(|| "an unknown date".into());
-    let mut cites = vec![p.cite()];
+    let mut cites = vec![p.cite(case.as_of)];
     let (state, confidence) = match (p.landing, &p.deposit) {
         (Landing::Deposited | Landing::Probably, Some(d)) => {
             cites.push(deposit_cite(d));
@@ -892,19 +977,29 @@ fn trail_dates(case: &mut Case<'_>, shortfall: bool) -> ApiResult<(Date, Date)> 
     Ok(if shortfall { (yesterday, yesterday) } else { (add_days(case.as_of, -7)?, yesterday) })
 }
 
-fn sales_trail(case: &mut Case<'_>, shortfall: bool) -> ApiResult<()> {
-    let (start, end) = trail_dates(case, shortfall)?;
-    let when = if start == end {
-        format!("on {}", case.date(start))
-    } else {
-        format!("from {} to {}", case.date(start), case.date(end))
+fn sales_trail(case: &mut Case<'_>, shortfall: bool, focus: Focus) -> ApiResult<()> {
+    let (mut start, end) = trail_dates(case, shortfall)?;
+    let (filters, when) = match focus {
+        Focus::Days => (
+            vec![f("sold_date", "gte", json!(iso(start))), f("sold_date", "lte", json!(iso(end)))],
+            if start == end {
+                format!("on {}", case.date(start))
+            } else {
+                format!("from {} to {}", case.date(start), case.date(end))
+            },
+        ),
+        Focus::Sale(id) => (vec![f("id", "eq", json!(id))], "in this sale".to_string()),
+        Focus::Payout(id) => {
+            let payout =
+                case.rows("Read this payout", "v_payouts", vec![f("id", "eq", json!(id))], None)?;
+            let external = payout.first().map_or("", |p| text(p, "external_id")).to_string();
+            (vec![f("payout_external_id", "eq", json!(external))], "in this payout".to_string())
+        }
     };
-    let mut sales = case.rows(
-        "Read sales",
-        "v_sales",
-        vec![f("sold_date", "gte", json!(iso(start))), f("sold_date", "lte", json!(iso(end)))],
-        Some("sold_date"),
-    )?;
+    let mut sales = case.rows("Read sales", "v_sales", filters, Some("sold_date"))?;
+    if !matches!(focus, Focus::Days) {
+        start = sales.iter().filter_map(|s| day(s, "sold_date")).min().unwrap_or(start);
+    }
     sales.retain(|s| {
         !["void", "voided", "canceled", "cancelled", "failed"].contains(&text(s, "status"))
     });
@@ -918,21 +1013,36 @@ fn sales_trail(case: &mut Case<'_>, shortfall: bool) -> ApiResult<()> {
             "Import the sales export that covers those dates and ask again.".into();
         return Ok(());
     }
-    let cite_sale = |s: &Value| Cite {
-        kind: RefKind::Sale,
-        id: int(s, "id"),
-        source_row_id: opt(s, "source_row_id"),
-        label: format!("Sale {}", text(s, "external_id")),
+    // Named by what and when, not by the processor's identifier.
+    let (currency, today) = (case.draft.currency.clone(), case.as_of);
+    let cite_sale = |s: &Value| {
+        let total = Money::new(int(s, "total_minor"), currency.clone());
+        let on = day(s, "sold_date");
+        Cite {
+            kind: RefKind::Sale,
+            id: int(s, "id"),
+            source_row_id: opt(s, "source_row_id"),
+            label: match on {
+                Some(d) => format!("Sale of {total} on {}", crate::dates::short(d, today)),
+                None => format!("Sale of {total}"),
+            },
+        }
     };
     let sum = |list: &[&Value], key: &str| list.iter().map(|s| int(s, key)).sum::<i64>();
     let all: Vec<&Value> = sales.iter().collect();
     let total = sum(&all, "total_minor");
     let n = case.count(all.len(), "sale", "sales");
+    let verb = if all.len() == 1 { "totals" } else { "total" };
     let (total_text, tax, tips) =
         (case.money(total), sum(&all, "tax_minor"), sum(&all, "tip_minor"));
     let (tax, tips) = (case.money(tax), case.money(tips));
+    let subject = if matches!(focus, Focus::Sale(_)) {
+        "This sale".to_string()
+    } else {
+        format!("{n} {when}")
+    };
     case.find(
-        format!("{n} {when} total {total_text}, including {tax} tax and {tips} tips."),
+        format!("{subject} {verb} {total_text}, including {tax} tax and {tips} tips."),
         Some(total),
         Confidence::High,
         all.iter().take(8).map(|s| cite_sale(s)).collect(),
@@ -1043,7 +1153,7 @@ fn sales_trail(case: &mut Case<'_>, shortfall: bool) -> ApiResult<()> {
                 format!("Of that {} payout, {share_text} comes from these sales; the other {other} is from other days or adjustments.", text(&p.row, "processor_name")),
                 Some(*share),
                 Confidence::High,
-                vec![p.cite()],
+                vec![p.cite(case.as_of)],
             );
         }
         let parts: i64 = components
@@ -1467,8 +1577,37 @@ fn fee_change(case: &mut Case<'_>) -> ApiResult<()> {
         (start, jiff::civil::date(before.year(), (before.month() - 1) / 3 * 3 + 1, 1))
     };
     let previous_end = add_days(start, -1)?;
-    let history =
+    let mut history =
         case.rows("Read every processor fee", "v_processor_fees", vec![], Some("charged_on"))?;
+    let only = match case.context {
+        Some(r) if r.kind == RefKind::Processor => case
+            .ctx
+            .db
+            .read(|c| {
+                Ok(c.query_row(
+                    "SELECT name FROM processors WHERE id = ?1 AND business_id = ?2",
+                    rusqlite::params![r.id, case.business_id],
+                    |row| row.get::<_, String>(0),
+                )?)
+            })
+            .ok(),
+        Some(r) if r.kind == RefKind::ProcessorFee => case
+            .ctx
+            .db
+            .read(|c| {
+                Ok(c.query_row(
+                    "SELECT p.name FROM processor_fees f JOIN processors p ON p.id = f.processor_id
+                 WHERE f.id = ?1 AND f.business_id = ?2",
+                    rusqlite::params![r.id, case.business_id],
+                    |row| row.get::<_, String>(0),
+                )?)
+            })
+            .ok(),
+        _ => None,
+    };
+    if let Some(only) = &only {
+        history.retain(|row| text(row, "processor_name") == only);
+    }
     if history.is_empty() {
         case.missing("Processor exports or statements that list fees");
         case.draft.headline = "No processor fees have been imported.".into();
@@ -1486,6 +1625,9 @@ fn fee_change(case: &mut Case<'_>) -> ApiResult<()> {
     let lines = |side: &str| -> BTreeMap<(String, String), i64> {
         let mut out = BTreeMap::new();
         for r in compared[side]["fees"].as_array().into_iter().flatten() {
+            if only.as_deref().is_some_and(|o| o != text(r, "processor_name")) {
+                continue;
+            }
             *out.entry((text(r, "processor_name").to_string(), text(r, "name").to_string()))
                 .or_default() += int(r, "amount_minor");
         }
@@ -1860,19 +2002,7 @@ fn bills_ahead(case: &mut Case<'_>) -> ApiResult<()> {
 
 // --- Supplier prices ---------------------------------------------------------------------
 
-/// A surcharge line: bill date, amount, the line and its bill.
-type Surcharge = (Date, i64, Value, Value);
-
-struct Price {
-    on: Date,
-    unit_micro: i64,
-    case_minor: i64,
-    pack_micro: i64,
-    quantity_micro: i64,
-    line: Value,
-    bill: Value,
-}
-
+/// The same comparisons the Bills screen shows, so the two can never disagree.
 fn supplier_prices(case: &mut Case<'_>) -> ApiResult<()> {
     let bills = case.rows(
         "Read vendor bills",
@@ -1888,147 +2018,110 @@ fn supplier_prices(case: &mut Case<'_>) -> ApiResult<()> {
         case.draft.next_step = "Import a bill list with line items, or the bill PDFs.".into();
         return Ok(());
     }
-    let units: HashMap<i64, String> = case
-        .rows("Read product units", "v_product_costs", vec![], None)?
-        .iter()
-        .map(|r| (int(r, "product_id"), tools::clean(text(r, "base_unit"), 12)))
-        .collect();
-    let by_id: HashMap<i64, &Value> = bills.iter().map(|b| (int(b, "id"), b)).collect();
-    let scale = 10_i128.pow(6 - crate::money::exponent(&case.draft.currency));
-    let mut series: BTreeMap<(i64, String), Vec<Price>> = BTreeMap::new();
-    let mut extras: BTreeMap<(i64, String), Vec<Surcharge>> = BTreeMap::new();
-    for line in lines {
-        let Some(bill) = by_id.get(&int(&line, "bill_id")) else { continue };
-        let Some(on) = day(bill, "issued_on") else { continue };
-        let vendor = int(bill, "vendor_id");
-        match text(&line, "kind") {
-            "item" => {
-                let quantity = opt(&line, "quantity_micro").unwrap_or(0);
-                let pack = opt(&line, "pack_size_micro").unwrap_or(1_000_000);
-                let base = i128::from(quantity) * i128::from(pack) / 1_000_000;
-                if base <= 0 || quantity <= 0 {
-                    continue;
-                }
-                let total = i128::from(int(&line, "total_minor"));
-                let unit = (total * scale * 1_000_000 + base / 2) / base;
-                let per_case = total * 1_000_000 / i128::from(quantity);
-                let key = opt(&line, "product_id")
-                    .map(|p| format!("#{p}"))
-                    .unwrap_or_else(|| name_words(text(&line, "description")).join(" "));
-                series.entry((vendor, key)).or_default().push(Price {
-                    on,
-                    unit_micro: i64::try_from(unit).unwrap_or(i64::MAX),
-                    case_minor: i64::try_from(per_case).unwrap_or(i64::MAX),
-                    pack_micro: pack,
-                    quantity_micro: quantity,
-                    bill: (*bill).clone(),
-                    line,
-                });
-            }
-            "fuel_surcharge" | "surcharge" | "delivery" => {
-                let key = name_words(text(&line, "description")).join(" ");
-                extras.entry((vendor, key)).or_default().push((
-                    on,
-                    int(&line, "total_minor"),
-                    line,
-                    (*bill).clone(),
-                ));
-            }
-            _ => {}
+    let only = match case.context {
+        Some(r) if r.kind == RefKind::Vendor => Some(r.id),
+        Some(r) if r.kind == RefKind::VendorBill => {
+            bills.iter().find(|b| int(b, "id") == r.id).map(|b| int(b, "vendor_id"))
         }
-    }
-
-    let cite = |line: &Value, bill: &Value| Cite {
-        kind: RefKind::VendorBill,
-        id: int(bill, "id"),
-        source_row_id: opt(line, "source_row_id"),
-        label: format!("{} {}", text(bill, "vendor_name"), text(bill, "number")),
+        _ => None,
     };
-    let mut rises: Vec<(i64, usize, &Vec<Price>)> = Vec::new();
-    for prices in series.values_mut() {
-        prices.sort_by_key(|p| p.on);
-    }
-    for prices in series.values() {
-        let Some(last) = prices.last() else { continue };
-        // The most recent bill with a different price; then compare the two.
-        let Some(at) = prices
+    let business = BusinessIdReq { business_id: case.business_id };
+    let changes = crate::payables::price_changes(case.ctx, business)?;
+    let business = BusinessIdReq { business_id: case.business_id };
+    let surcharges = crate::payables::surcharges(case.ctx, business)?;
+
+    let cite = |bill: i64, words: &str| -> Cite {
+        let row = bills.iter().find(|b| int(b, "id") == bill);
+        let line = lines
             .iter()
-            .rposition(|p| (p.unit_micro - last.unit_micro).abs() > p.unit_micro / 200)
-        else {
-            continue;
-        };
-        let change =
-            ratio_ppm(last.unit_micro - prices[at].unit_micro, prices[at].unit_micro).unwrap_or(0);
-        if change > 0 && days_between(last.on, case.as_of) <= 120 {
-            rises.push((change, at, prices));
+            .find(|l| int(l, "bill_id") == bill && text(l, "description") == words)
+            .or_else(|| lines.iter().find(|l| int(l, "bill_id") == bill));
+        Cite {
+            kind: RefKind::VendorBill,
+            id: bill,
+            source_row_id: line.and_then(|l| opt(l, "source_row_id")),
+            label: row.map_or_else(String::new, |b| {
+                format!("{} {}", text(b, "vendor_name"), text(b, "number"))
+            }),
         }
-    }
-    rises.sort_by_key(|r| -r.0);
+    };
+
+    let recent = add_days(case.as_of, -120)?;
+    let fresh = |date: &str| parse_iso(date).is_ok_and(|d| d >= recent);
+    let mut rises: Vec<_> = changes
+        .iter()
+        .filter(|c| c.change_ppm > 0 && fresh(&c.after.date))
+        .filter(|c| only.is_none_or(|v| c.vendor.id == v))
+        .collect();
+    rises.sort_by_key(|c| -c.change_ppm);
     let mut headline = Vec::new();
-    for (change, at, prices) in rises.iter().take(4) {
-        let (old, Some(last)) = (&prices[*at], prices.last()) else { continue };
-        let new = &prices[*at + 1];
-        let name = tools::clean(text(&new.line, "description"), 60);
-        let vendor = tools::clean(text(&new.bill, "vendor_name"), 60);
-        let unit =
-            units.get(&int(&new.line, "product_id")).cloned().unwrap_or_else(|| "unit".into());
+    for change in rises.iter().take(4) {
+        let name = tools::clean(&change.description, 60);
+        let vendor = tools::clean(&change.vendor_name, 60);
+        let unit = tools::clean(&change.base_unit, 12);
         let (a, b, pct) = (
-            case.unit_price(old.unit_micro),
-            case.unit_price(last.unit_micro),
-            case.percent(*change),
+            case.unit_price(change.previous_unit_micro),
+            case.unit_price(change.current_unit_micro),
+            case.percent(change.change_ppm),
         );
-        let since = case.date(new.on);
+        let since = case.date(parse_iso(&change.after.date)?);
         let mut statement = format!(
             "{name} from {vendor} went from {a} to {b} per {unit}, up {pct}, starting with the bill of {since}."
         );
-        if old.pack_micro != new.pack_micro
-            && new.pack_micro < old.pack_micro
-            && new.case_minor <= old.case_minor
+        if change.hidden_by_pack_change
+            && let (Some(old), Some(new)) = (change.previous_pack_micro, change.current_pack_micro)
         {
-            let (price, pa, pb) = (
-                case.money(new.case_minor),
-                case.quantity(old.pack_micro),
-                case.quantity(new.pack_micro),
-            );
+            let price = case.money(change.after.price.minor);
+            let (pa, pb) = (case.quantity(old), case.quantity(new));
             statement.push_str(&format!(" The price per pack stayed at {price} while the pack shrank from {pa} to {pb} {unit}."));
         }
-        // What the line cost, less what the same quantity cost at the old unit price.
-        let base = i128::from(new.quantity_micro) * i128::from(new.pack_micro) / 1_000_000;
-        let at_old = (i128::from(old.unit_micro) * base / 1_000_000 + scale / 2) / scale;
-        let extra = i64::try_from(i128::from(int(&new.line, "total_minor")) - at_old).unwrap_or(0);
-        if extra > 0 {
-            let m = case.money(extra);
-            statement.push_str(&format!(" On an order the size of that bill this adds {m}."));
+        if let Some(extra) = change.monthly_impact.as_ref().filter(|m| m.minor > 0) {
+            let m = case.money(extra.minor);
+            statement
+                .push_str(&format!(" At your recent order size that is about {m} more a month."));
         }
         case.find(
             statement,
-            Some(extra),
+            change.monthly_impact.as_ref().map(|m| m.minor),
             Confidence::High,
-            vec![cite(&old.line, &old.bill), cite(&new.line, &new.bill)],
+            vec![
+                cite(change.before.bill.id, &change.description),
+                cite(change.after.bill.id, &change.description),
+            ],
         );
         headline.push(format!("{name} up {pct}"));
     }
 
-    let recent = add_days(case.as_of, -120)?;
-    for ((vendor, _), mut seen) in extras {
-        seen.sort_by_key(|s| s.0);
-        let Some((first, amount, line, bill)) = seen.first() else { continue };
-        let billed_before = bills.iter().any(|b| {
-            int(b, "vendor_id") == vendor && day(b, "issued_on").is_some_and(|d| d < *first)
-        });
-        if *first >= recent && billed_before {
-            let name = tools::clean(text(line, "description"), 60);
-            let vendor_name = tools::clean(text(bill, "vendor_name"), 60);
-            let (m, on) = (case.money(*amount), case.date(*first));
-            case.find(format!("{vendor_name} began charging \"{name}\" of {m} on {on}; earlier bills did not have it."), Some(*amount), Confidence::High, vec![cite(line, bill)]);
-            headline.push(format!("{vendor_name} added \"{name}\""));
+    for extra in surcharges.iter().filter(|x| x.is_new && fresh(&x.first_seen)) {
+        if only.is_some_and(|v| extra.vendor.id != v) {
+            continue;
         }
+        let Some(bill) = bills.iter().find(|b| {
+            int(b, "vendor_id") == extra.vendor.id && text(b, "issued_on") == extra.first_seen
+        }) else {
+            continue;
+        };
+        let name = tools::clean(&extra.name, 60);
+        let vendor = tools::clean(&extra.vendor_name, 60);
+        let (m, on) = (case.money(extra.amount.minor), case.date(parse_iso(&extra.first_seen)?));
+        case.find(
+            format!(
+                "{vendor} began charging \"{name}\" of {m} on {on}; earlier bills did not have it."
+            ),
+            Some(extra.amount.minor),
+            Confidence::High,
+            vec![cite(int(bill, "id"), &extra.name)],
+        );
+        headline.push(format!("{vendor} added \"{name}\""));
     }
 
+    let whose = only
+        .and_then(|v| bills.iter().find(|b| int(b, "vendor_id") == v))
+        .map(|b| tools::clean(text(b, "vendor_name"), 60));
     if headline.is_empty() {
+        let of = whose.map_or_else(|| "No supplier price".into(), |v| format!("No price from {v}"));
         case.draft.headline =
-            "No supplier price per unit has risen on the bills imported in the last 120 days."
-                .into();
+            format!("{of} per unit has risen on the bills imported in the last 120 days.");
         case.draft.next_step = "No action is needed.".into();
         case.unsure(
             "Only products billed at least twice with a quantity and pack size can be compared.",
@@ -2078,7 +2171,10 @@ fn chargeback_docs(case: &mut Case<'_>) -> ApiResult<()> {
             kind: RefKind::Chargeback,
             id,
             source_row_id: opt(c, "source_row_id"),
-            label: format!("Dispute {}", text(c, "external_id")),
+            label: format!(
+                "Dispute of {}",
+                Money::new(int(c, "amount_minor"), case.draft.currency.clone())
+            ),
         };
         let amount = int(c, "amount_minor");
         let m = case.money(amount);
@@ -2218,8 +2314,23 @@ fn subscriptions_up(case: &mut Case<'_>) -> ApiResult<()> {
         Some("posted_on"),
     )?;
     let series = case.rows("Read detected recurring charges", "v_recurring", vec![], None)?;
+    let owed: Vec<i64> = case.ctx.db.read(|c| {
+        let rows = c
+            .prepare(
+                "SELECT id FROM categories WHERE key IN ('payroll','rent','taxes','inventory')",
+            )?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(rows)
+    })?;
     let mut merchants: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
     for t in &out {
+        // Payroll, rent, taxes and loans are not subscriptions.
+        if opt(t, "category_id").is_some_and(|c| owed.contains(&c))
+            || crate::recurring::is_obligation(None, [text(t, "description_raw")])
+        {
+            continue;
+        }
         let key = merchant_key(text(t, "description_raw"));
         if !key.is_empty() {
             merchants.entry(key).or_default().push(t);
@@ -2256,7 +2367,9 @@ fn subscriptions_up(case: &mut Case<'_>) -> ApiResult<()> {
     }
     let mut names = Vec::new();
     for (increase, key, old, new, _) in rises.iter().take(5) {
-        let name = title_case(key);
+        let known = series.iter().find(|s| merchant_key(text(s, "display_name")) == *key);
+        let name =
+            known.map_or_else(|| title_case(key), |s| tools::clean(text(s, "display_name"), 60));
         let (a, b) = (-int(old, "amount_minor"), -int(new, "amount_minor"));
         let (at, bt) = (case.money(a), case.money(b));
         let on = day(new, "posted_on").map(|d| case.date(d)).unwrap_or_default();
@@ -2278,7 +2391,7 @@ fn subscriptions_up(case: &mut Case<'_>) -> ApiResult<()> {
             ));
         }
         if case.draft.proposed.is_none()
-            && let Some(s) = series.iter().find(|s| merchant_key(text(s, "display_name")) == *key)
+            && let Some(s) = known
         {
             case.propose(
                 "Mark for review",

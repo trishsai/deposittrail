@@ -1,4 +1,4 @@
--- Package W: indexes for the lookups that made loading and refreshing slow, and the owner's
+-- Indexes for the lookups that made loading and refreshing slow, and the owner's
 -- decision that one bill is a copy of another.
 
 CREATE TABLE bill_duplicate_marks (

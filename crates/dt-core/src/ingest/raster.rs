@@ -1,5 +1,5 @@
 //! PDF page to PNG through the operating system, so no PDF renderer is bundled:
-//! CoreGraphics on macOS, Windows.Data.Pdf on Windows. Owner: package A.
+//! CoreGraphics on macOS, Windows.Data.Pdf on Windows.
 
 use std::path::Path;
 

@@ -1,5 +1,4 @@
 //! Staging (redacted copy), encoding, delimiter and header detection, bounded-memory reading.
-//! Owner: package A.
 
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -353,6 +352,32 @@ fn replace_all(line: &mut Vec<u8>, needle: &[u8], with: &[u8]) {
     }
 }
 
+/// Follows quoting line by line, to name the line where an unclosed quote begins.
+#[derive(Default)]
+struct Quotes {
+    lines: u64,
+    open_since: Option<u64>,
+}
+
+impl Quotes {
+    fn read(&mut self, line: &[u8]) {
+        self.lines += 1;
+        // A quote opens a value only where a value starts.
+        let mut at_start = true;
+        let mut bytes = line.strip_prefix(b"\xef\xbb\xbf").unwrap_or(line).iter().peekable();
+        while let Some(&b) = bytes.next() {
+            if self.open_since.is_some() {
+                if b == b'"' && bytes.next_if(|&&n| n == b'"').is_none() {
+                    self.open_since = None;
+                }
+            } else if b == b'"' && at_start {
+                self.open_since = Some(self.lines);
+            }
+            at_start = matches!(b, b',' | b';' | b'\t' | b'|' | b'\r');
+        }
+    }
+}
+
 /// Write the redacted copy that is parsed and kept. The hash is of the original file.
 pub fn stage_text(source: Input<'_>, target: &Path) -> ApiResult<Staged> {
     let (sha256, size_bytes) = hash_input(source)?;
@@ -379,6 +404,7 @@ pub fn stage_text(source: Input<'_>, target: &Path) -> ApiResult<Staged> {
     crate::db::restrict_permissions(target)?;
     let mut output = BufWriter::new(file);
     let mut line = Vec::new();
+    let mut quotes = Quotes::default();
     loop {
         line.clear();
         let n = input.by_ref().take(MAX_LINE as u64).read_until(b'\n', &mut line)?;
@@ -394,9 +420,16 @@ pub fn stage_text(source: Input<'_>, target: &Path) -> ApiResult<Staged> {
             replace_all(&mut line, value.as_bytes(), mask_account(value).as_bytes());
         }
         redact_cards(&mut line);
+        quotes.read(&line);
         output.write_all(&line)?;
     }
     output.flush()?;
+    if let Some(line) = quotes.open_since {
+        return Err(ApiError::invalid(format!(
+            "Line {line} opens a quoted value that never closes, so the rows after it cannot \
+             be told apart. Add the closing quotation mark and choose the file again."
+        )));
+    }
     Ok(Staged { sha256, size_bytes, encoding: encoding.into() })
 }
 

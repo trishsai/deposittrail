@@ -125,10 +125,18 @@ fn s08_smaller_bag_at_the_same_price_is_a_price_rise_and_the_surcharge_is_new() 
     assert_eq!(change["change_ppm"], 136_363);
     assert_eq!(change["hidden_by_pack_change"], true);
     assert_eq!(change["base_unit"], "lb");
-    assert_eq!(change["first_bill"]["id"], new);
+    assert_eq!(change["first_bill"]["id"], old);
+    assert_eq!(change["latest_bill"]["id"], november);
     let calculation = change["calculation"].as_str().unwrap();
-    assert!(calculation.contains("0.5700") && calculation.contains("0.6477"), "{calculation}");
-    assert!(calculation.contains("13.64%"), "{calculation}");
+    assert_eq!(
+        calculation,
+        "$28.50 for a 50 lb bag is $0.57 per lb. The same price for 44 lb is $0.6477 per lb, \
+         13.6% more."
+    );
+    assert_eq!(change["before"]["price"]["minor"], 2_850);
+    assert_eq!(change["before"]["pack_micro"], 50_000_000);
+    assert_eq!(change["after"]["unit_price_micro"], 647_727);
+    assert!(change["before"]["date"].as_str() < change["after"]["date"].as_str());
 
     let charges = shop.call("surcharges", json!({}));
     assert_eq!(cents(&charges[0]["amount"]), 1_800);

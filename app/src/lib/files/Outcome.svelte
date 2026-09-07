@@ -3,11 +3,11 @@
   import type { RowOutcome } from '../api/types';
   import Icon from '../ui/Icon.svelte';
   import { outcomes } from './labels';
-  let { outcome }: { outcome: RowOutcome } = $props();
+  let { outcome, label }: { outcome: RowOutcome; label?: string } = $props();
   const look = $derived(outcomes[outcome]);
 </script>
 
-<span class="o {look.tone}"><Icon name={look.icon} size={13} w={2.2} />{look.label}</span>
+<span class="o {look.tone}"><Icon name={look.icon} size={13} w={2.2} />{label ?? look.label}</span>
 
 <style>
   .o {

@@ -10,8 +10,6 @@
 //!
 //! For other packages (dashboard, brief): [`unexplained`], [`explained`] and [`routes`] give the
 //! figures and routes this module owns, so they are computed in one place.
-//!
-//! Owner: package C.
 
 pub(crate) mod decide;
 mod engine;
@@ -19,12 +17,15 @@ mod figures;
 mod journal;
 mod model;
 mod route;
+pub(crate) use route::invoice_rows;
+pub mod status;
 mod store;
 mod text;
 
 pub use figures::evidence as figures_evidence;
 pub use figures::{Explained, Unexplained, explained, rows, unexplained};
 pub use route::{home as home_routes, route_get, routes, routes_list};
+pub use status::status as deposit_status;
 pub use text::{add_business_days, business_days_after, is_business_day, normalize, payer_text};
 
 use std::collections::{BTreeMap, HashSet};
@@ -32,8 +33,8 @@ use std::collections::{BTreeMap, HashSet};
 use rusqlite::{Connection, params};
 
 use crate::api::types::{
-    DecisionResult, DecisionUndoReq, ExceptionKind, MatchCorrectReq, MatchDecideReq, MatchSplitReq,
-    RecordRef, RefKind, RowPage, UnmatchedReq,
+    DecisionResult, DecisionUndoReq, ExceptionKind, MatchCorrectReq, MatchDecideReq, MatchPreview,
+    MatchPreviewReq, MatchSplitReq, RecordRef, RefKind, RowPage, UnmatchedReq,
 };
 use crate::context::Ctx;
 use crate::error::ApiResult;
@@ -47,6 +48,11 @@ pub fn approve(ctx: &Ctx, req: MatchDecideReq) -> ApiResult<DecisionResult> {
 /// Op `match_reject`. Owner rejects a proposal; it is not proposed again.
 pub fn reject(ctx: &Ctx, req: MatchDecideReq) -> ApiResult<DecisionResult> {
     decide::reject(ctx, req)
+}
+
+/// Op `match_preview`. What a decision would do, without doing it.
+pub fn preview(ctx: &Ctx, req: MatchPreviewReq) -> ApiResult<MatchPreview> {
+    decide::preview(ctx, req)
 }
 
 /// Op `match_correct`. Replace the members of a match with the owner's choice.
@@ -107,7 +113,8 @@ pub fn run(conn: &Connection, business_id: i64) -> ApiResult<usize> {
                 summary: format!(
                     "There are too many possible combinations to rank for \"{}\" on {}. \
                      Choose the records yourself.",
-                    t.description, t.date
+                    t.description,
+                    crate::ingest::normalize::dated(&t.date.to_string())
                 ),
                 subject: RecordRef { kind: RefKind::BankTransaction, id: t.id },
                 cash_impact_minor: Some(t.amount.saturating_abs()),

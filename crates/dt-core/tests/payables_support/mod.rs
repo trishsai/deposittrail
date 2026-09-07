@@ -1,4 +1,4 @@
-//! Minimal hand-written records for package D's tests, standing in for imports.
+//! Minimal hand-written records for tests, standing in for imports.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
 use dt_core::Ctx;

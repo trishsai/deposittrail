@@ -36,7 +36,7 @@ export const outcomes: Record<RowOutcome, { label: string; tone: string; icon: s
   needs_review: { label: 'Needs review', tone: 'unsure', icon: 'gap' },
   rejected: { label: 'Rejected', tone: 'late', icon: 'x' },
   duplicate: { label: 'Duplicate', tone: 'wait', icon: 'repeat' },
-  skipped: { label: 'Skipped', tone: 'wait', icon: 'back' },
+  skipped: { label: 'Left out', tone: 'wait', icon: 'back' },
 };
 export const countOrder = ['accepted', 'needs_review', 'rejected', 'duplicate'] as const;
 export const countOf = (c: ImportCounts, o: RowOutcome) => c[o];

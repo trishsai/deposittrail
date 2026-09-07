@@ -2,8 +2,6 @@
 //!
 //! Paid means a bank payment was observed (a confirmed bill payment); approving a bill pays
 //! nothing. A probable duplicate is reported, never removed.
-//!
-//! Owner: package D.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -15,11 +13,11 @@ use crate::api::types::{
     Avail, BillDecideReq, BillDecision, BillDetail, BillDuplicateReq, BillFlag, BillLine, BillList,
     BillStatus, BillSummary, BillsListReq, BusinessIdReq, CreditRow, Decision, DecisionState,
     Drill, DuplicateGroup, DuplicateKind, IdReq, LineDifference, PdfFieldsReq, PriceChange,
-    PriorBill, ProductImpact, ProductImpactReq, RecordRef, RefKind, ReorderRow, RowPage, RowSet,
-    RowsQueryReq, Surcharge, ThreeWay, ThreeWayLine, ThreeWayReq,
+    PricePoint, PriorBill, ProductImpact, ProductImpactReq, RecordRef, RefKind, ReorderRow,
+    RowPage, RowSet, RowsQueryReq, Surcharge, ThreeWay, ThreeWayLine, ThreeWayReq,
 };
 use crate::context::Ctx;
-use crate::dates::{add_days, days_between, iso};
+use crate::dates::{add_days, days_between, iso, short, short_iso, spoken_iso};
 use crate::error::{ApiError, ApiResult};
 use crate::money::exponent;
 use crate::shared::{decode_cursor, encode_cursor, page_limit, source_refs};
@@ -338,9 +336,10 @@ fn same_bill(biz: &Biz, a: &Bill, b: &Bill) -> Option<(i64, String)> {
                 (
                     if similar.is_some() { 800_000 } else { 650_000 },
                     format!(
-                        "Same vendor and amount {}, dated {days} day(s) apart, {lines}; one has \
-                         no readable invoice number.",
-                        biz.show(a.amount)
+                        "Same vendor and amount {}, dated {} apart, {lines}; one has no readable \
+                         invoice number.",
+                        biz.show(a.amount),
+                        crate::dates::counted(days, "day", "days")
                     ),
                 )
             })
@@ -640,8 +639,11 @@ struct Price {
     base_unit: String,
     unit_micro: i64,
     order_price_micro: i64,
+    order_unit: Option<String>,
     pack: Option<i64>,
     base_quantity: i64,
+    /// One of something, alone on its bill: it may be the bill's total rather than a price.
+    lump: bool,
 }
 
 /// (vendor, item key, base unit) to its prices, oldest first. Duplicate copies are skipped.
@@ -651,7 +653,12 @@ fn price_history<'a>(
 ) -> BTreeMap<(i64, String, String), (&'a str, Vec<Price>)> {
     let mut out: BTreeMap<(i64, String, String), (&str, Vec<Price>)> = BTreeMap::new();
     for b in book.distinct() {
-        for l in b.lines.iter().filter(|l| l.kind == "item" && l.total > 0) {
+        let goods = |l: &&Line| {
+            l.kind == "item"
+                && l.total > 0
+                && crate::ingest::write::line_kind(None, &l.description) == "item"
+        };
+        for l in b.lines.iter().filter(goods) {
             let (Some(unit_micro), Some(order_price_micro), Some(base_quantity)) = (
                 l.effective_unit_micro(&biz.currency),
                 l.order_price_micro(&biz.currency),
@@ -670,13 +677,21 @@ fn price_history<'a>(
                     base_unit: l.base_unit(),
                     unit_micro,
                     order_price_micro,
+                    order_unit: l.unit.clone(),
                     pack: l.pack,
                     base_quantity,
+                    lump: b.lines.len() == 1 && l.qty == Some(1_000_000),
                 });
         }
     }
     for (_, list) in out.values_mut() {
         list.sort_by_key(|p| (p.on, p.bill));
+        // Something normally bought several at a time: a lone "1" cannot be told apart from
+        // a total, so it is not compared.
+        let several = |p: &Price| !p.lump && p.base_quantity > p.pack.unwrap_or(1_000_000);
+        if list.iter().any(several) {
+            list.retain(|p| !p.lump);
+        }
     }
     out
 }
@@ -689,9 +704,66 @@ fn unit_text(micro: i64) -> String {
     format!("{sign}{}.{:04}", a / 10_000, a % 10_000)
 }
 
-fn bill_refs(ids: impl IntoIterator<Item = i64>) -> Vec<RecordRef> {
-    let ids: BTreeSet<i64> = ids.into_iter().collect();
-    ids.into_iter().map(|id| RecordRef { kind: RefKind::VendorBill, id }).collect()
+/// A price in millionths of a major unit, rounded to the currency's smallest unit.
+fn minor_of(biz: &Biz, micro: i64) -> i64 {
+    let scale = 10_i128.pow(exponent(&biz.currency));
+    support::div_round(i128::from(micro) * scale, MICRO).unwrap_or(0)
+}
+
+/// A unit price as money with two to four decimals: "$0.57", "$0.6477".
+fn price_text(biz: &Biz, micro: i64) -> String {
+    let ten_thousandths = support::div_round(i128::from(micro), 100).unwrap_or(0);
+    if ten_thousandths % 100 == 0 {
+        return biz.money(ten_thousandths / 100).to_string();
+    }
+    let a = ten_thousandths.unsigned_abs();
+    let digits = format!("{:04}", a % 10_000);
+    let whole = biz.money(i64::try_from(a / 10_000 * 100).unwrap_or(0)).to_string();
+    let whole = whole.trim_end_matches(".00");
+    format!("{whole}.{}", digits.trim_end_matches('0'))
+}
+
+/// "$28.50 for a 50 lb bag is $0.57 per lb. The same price for 44 lb is $0.6477 per lb, 13.6%
+/// more."
+fn price_sentence(biz: &Biz, before: &Price, after: &Price, change_ppm: i64) -> String {
+    let count = |v: i64| {
+        let text = format!("{}.{:06}", v / 1_000_000, (v % 1_000_000).abs());
+        text.trim_end_matches('0').trim_end_matches('.').to_string()
+    };
+    let order = |p: &Price| p.order_unit.clone().unwrap_or_else(|| "item".into()).to_lowercase();
+    let cost = |p: &Price| biz.money(minor_of(biz, p.order_price_micro));
+    let per = |p: &Price| format!("{} per {}", price_text(biz, p.unit_micro), p.base_unit);
+    let what = |p: &Price| match p.pack {
+        Some(v) if order(p) != p.base_unit => {
+            format!("{} for a {} {} {}", cost(p), count(v), p.base_unit, order(p))
+        }
+        _ => format!("{} per {}", cost(p), order(p)),
+    };
+    let tenths = support::div_round(i128::from(change_ppm.unsigned_abs()), 1_000).unwrap_or(0);
+    let more = if change_ppm < 0 { "less" } else { "more" };
+    let percent = format!("{}.{}% {more}", tenths / 10, tenths % 10);
+    match (before.pack, after.pack) {
+        (Some(a), Some(b)) if a != b && before.order_price_micro == after.order_price_micro => {
+            format!(
+                "{} is {}. The same price for {} {} is {}, {percent}.",
+                what(before),
+                per(before),
+                count(b),
+                after.base_unit,
+                per(after)
+            )
+        }
+        _ if what(before).ends_with(&format!("per {}", before.base_unit)) => {
+            format!("It was {}. It is now {}, {percent}.", per(before), per(after))
+        }
+        _ => format!(
+            "{} is {}. {} is {}, {percent}.",
+            what(before),
+            per(before),
+            what(after),
+            per(after)
+        ),
+    }
 }
 
 /// Money per month at the billed quantities of the last 90 days.
@@ -728,31 +800,16 @@ fn price_changes_in(biz: &Biz, book: &Book) -> Vec<PriceChange> {
         let hidden = diff > 0
             && matches!((previous.pack, current.pack), (Some(a), Some(b)) if b < a)
             && current.order_price_micro <= previous.order_price_micro;
-        let pack = |p: &Price| {
-            p.pack.map_or_else(String::new, |v| {
-                format!(
-                    " for {} {}",
-                    support::div_round(i128::from(v), MICRO).unwrap_or(0),
-                    p.base_unit
-                )
-            })
+        let calculation = price_sentence(biz, previous, first_new, change_ppm);
+        let point = |p: &Price| PricePoint {
+            bill: RecordRef { kind: RefKind::VendorBill, id: p.bill },
+            date: iso(p.on),
+            price: biz.money(minor_of(biz, p.order_price_micro)),
+            order_unit: p.order_unit.clone(),
+            pack_micro: p.pack,
+            base_unit: p.base_unit.clone(),
+            unit_price_micro: p.unit_micro,
         };
-        let calculation = format!(
-            "{}{} = {} per {u} on {}; {}{} = {} per {u} from {}. Change: ({} − {}) ÷ {} = {}.",
-            unit_text(previous.order_price_micro),
-            pack(previous),
-            unit_text(previous.unit_micro),
-            previous.on,
-            unit_text(current.order_price_micro),
-            pack(current),
-            unit_text(current.unit_micro),
-            first_new.on,
-            unit_text(current.unit_micro),
-            unit_text(previous.unit_micro),
-            unit_text(previous.unit_micro),
-            support::pct(change_ppm),
-            u = current.base_unit,
-        );
         out.push(PriceChange {
             vendor: RecordRef { kind: RefKind::Vendor, id: vendor },
             vendor_name: vendor_name.to_string(),
@@ -765,18 +822,58 @@ fn price_changes_in(biz: &Biz, book: &Book) -> Vec<PriceChange> {
             previous_pack_micro: previous.pack,
             current_pack_micro: current.pack,
             hidden_by_pack_change: hidden,
-            first_bill: RecordRef { kind: RefKind::VendorBill, id: first_new.bill },
+            before: point(previous),
+            after: point(first_new),
+            first_bill: RecordRef { kind: RefKind::VendorBill, id: previous.bill },
             latest_bill: RecordRef { kind: RefKind::VendorBill, id: current.bill },
             monthly_impact: monthly_impact(biz, &history, diff).1.map(|m| biz.money(m)),
             calculation,
+            bills_total: biz.money(
+                history[before..]
+                    .iter()
+                    .filter_map(|p| book.bill(p.bill).ok())
+                    .map(|b| b.amount)
+                    .sum(),
+            ),
             drill: Drill::rows(
                 biz.id,
-                RowSet::Records { refs: bill_refs(history[before..].iter().map(|p| p.bill)) },
+                RowSet::Bills { ids: history[before..].iter().map(|p| p.bill).collect() },
             ),
         });
     }
     out.sort_by_key(|c| std::cmp::Reverse(c.change_ppm));
     out
+}
+
+/// One vendor's extra charge, bill by bill.
+fn charge_rows(
+    conn: &Connection,
+    biz: &Biz,
+    req: &RowsQueryReq,
+    vendor: i64,
+    name: &str,
+) -> ApiResult<RowPage> {
+    let book = Book::load(conn, biz)?;
+    let wanted = support::normalise(name);
+    let mut lines = Vec::new();
+    for b in book.distinct().filter(|b| b.vendor == vendor) {
+        for l in b.lines.iter().filter(|l| {
+            l.is_charge() && l.total > 0 && support::normalise(&l.description) == wanted
+        }) {
+            let mut line = crate::transactions::Line::new(
+                RefKind::VendorBill,
+                b.id,
+                l.description.clone(),
+                -l.total,
+            );
+            line.date = Some(iso(b.issued));
+            line.counterparty = Some(b.vendor_name.clone());
+            line.source_row_id = Some(l.source_row_id);
+            lines.push(line);
+        }
+    }
+    let shown = crate::cash::Biz::load(conn, biz.id)?;
+    crate::transactions::page_lines(conn, &shown, name, None, lines, req)
 }
 
 fn surcharges_in(biz: &Biz, book: &Book) -> Vec<Surcharge> {
@@ -804,6 +901,7 @@ fn surcharges_in(biz: &Biz, book: &Book) -> Vec<Surcharge> {
             continue;
         }
         out.push(Surcharge {
+            charged_total: biz.money(list.iter().map(|(_, l)| l.total).sum()),
             vendor: RecordRef { kind: RefKind::Vendor, id: vendor },
             vendor_name: first.0.vendor_name.clone(),
             name: latest.1.description.clone(),
@@ -813,7 +911,7 @@ fn surcharges_in(biz: &Biz, book: &Book) -> Vec<Surcharge> {
             change_ppm,
             drill: Drill::rows(
                 biz.id,
-                RowSet::Records { refs: bill_refs(list.iter().map(|(b, _)| b.id)) },
+                RowSet::Charges { vendor_id: vendor, name: latest.1.description.clone() },
             ),
         });
     }
@@ -1608,19 +1706,19 @@ fn duplicate_groups<'a>(conn: &Connection, biz: &Biz, book: &'a Book) -> ApiResu
             .map(|b| bill_row(b, b.amount))
             .chain(payments.iter().map(|p| payment_row(p)))
             .collect();
-        let dates: Vec<String> = payments.iter().map(|p| iso(p.on)).collect();
+        let dates: Vec<String> = payments.iter().map(|p| short(p.on, biz.as_of)).collect();
         out.push(Found {
             group: DuplicateGroup {
                 kind: DuplicateKind::DoublePayment,
                 confidence_ppm: 900_000,
                 reasons: vec![format!(
-                    "{} payments of {} to {} ({}) against {} bill(s) for that amount: {} more \
-                     than billed.",
+                    "{} payments of {} to {} ({}) against {} for that amount: {} more than \
+                     billed.",
                     payments.len(),
                     biz.show(first.amount),
                     first.vendor_name,
                     dates.join(", "),
-                    bills.len(),
+                    crate::dates::counted(bills.len() as i64, "bill", "bills"),
                     biz.show(exposure)
                 )],
                 members: support::evidence(conn, biz, &rows)?,
@@ -1712,6 +1810,21 @@ pub fn three_way(ctx: &Ctx, req: ThreeWayReq) -> ApiResult<Avail<ThreeWay>> {
             },
         })
     })
+}
+
+/// A bill read from a document carries no category; give it the one the vendor's other
+/// bills most often have.
+pub fn inherit_categories(conn: &Connection, business_id: i64) -> ApiResult<usize> {
+    Ok(conn.execute(
+        "UPDATE vendor_bills SET category_id = (
+             SELECT o.category_id FROM vendor_bills o
+             WHERE o.vendor_id = vendor_bills.vendor_id AND o.category_id IS NOT NULL
+             GROUP BY o.category_id ORDER BY count(*) DESC, o.category_id LIMIT 1)
+         WHERE business_id = ?1 AND category_id IS NULL
+           AND EXISTS (SELECT 1 FROM vendor_bills o
+                WHERE o.vendor_id = vendor_bills.vendor_id AND o.category_id IS NOT NULL)",
+        [business_id],
+    )?)
 }
 
 /// Op `price_changes`. Unit price changes per base unit, including pack-size changes.
@@ -1816,9 +1929,7 @@ pub fn reorder_view(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Avail<Vec<Reorde
                        FROM inventory_snapshots x WHERE x.product_id = s.product_id)
                  ORDER BY p.name, p.id",
             )?
-            .query_map([biz.id], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
-            })?
+            .query_map([biz.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
             .collect::<Result<_, _>>()?;
         // One row per product, adding up counts taken at several locations.
         let mut by_product: Vec<(i64, String, i64, String, Option<String>)> = Vec::new();
@@ -1859,13 +1970,21 @@ pub fn reorder_view(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Avail<Vec<Reorde
             });
             let basis = match weekly {
                 Some(_) => format!(
-                    "Stock counted on {counted_on}. Weekly use is units sold from {from} to \
-                     {today} divided by 8. The suggestion restores {TARGET_WEEKS} weeks of cover{}.",
-                    if price.is_some() { ", priced at the latest bill" } else { "; no bill gives a price" }
+                    "Stock counted on {}. Weekly use is units sold from {} to {} divided by 8. \
+                     The suggestion restores {TARGET_WEEKS} weeks of cover{}.",
+                    spoken_iso(&counted_on.to_string(), biz.as_of),
+                    short_iso(&from.to_string(), biz.as_of),
+                    short_iso(&today.to_string(), biz.as_of),
+                    if price.is_some() {
+                        ", priced at the latest bill"
+                    } else {
+                        "; no bill gives a price"
+                    }
                 ),
                 None => format!(
-                    "Stock counted on {counted_on}. No sales of this item are imported for the \
-                     last 8 weeks, so no usage is estimated."
+                    "Stock counted on {}. No sales of this item are imported for the last 8 \
+                     weeks, so no usage is estimated.",
+                    spoken_iso(&counted_on.to_string(), biz.as_of)
                 ),
             };
             out.push(ReorderRow {
@@ -1888,6 +2007,18 @@ pub fn reorder_view(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Avail<Vec<Reorde
 /// Rows for the VendorBills row sets, called by `transactions::rows_query`.
 pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
     let biz = Biz::load(conn, req.business_id)?;
+    if let RowSet::Charges { vendor_id, name } = &req.query {
+        return charge_rows(conn, &biz, req, *vendor_id, name);
+    }
+    if let RowSet::Bills { ids } = &req.query {
+        let book = Book::load(conn, &biz)?;
+        let rows = ids
+            .iter()
+            .map(|id| book.bill(*id).map(|b| bill_row(b, b.amount)))
+            .collect::<ApiResult<Vec<_>>>()?;
+        let definition = "Each bill at what it was billed for.";
+        return support::page(conn, &biz, req, "Bills behind this price", definition, rows);
+    }
     let RowSet::VendorBills { vendor_id, open_only } = &req.query else {
         return Err(ApiError::invalid("that row set does not belong to vendor bills"));
     };
@@ -1955,7 +2086,8 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
         if !since {
             continue;
         }
-        let number = c.number.clone().unwrap_or_else(|| format!("dated {}", c.issued));
+        let number =
+            c.number.clone().unwrap_or_else(|| format!("dated {}", short(c.issued, biz.as_of)));
         out.push(Finding {
             kind: "credit_missing",
             fingerprint: format!("credit_missing:{}", c.id),
@@ -1963,7 +2095,7 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
             summary: format!(
                 "{} credit dated {} has not appeared on a later bill, payment or refund.",
                 biz.show(c.amount - c.applied),
-                c.issued
+                short(c.issued, biz.as_of)
             ),
             subject_kind: RefKind::VendorCredit,
             subject_id: c.id,

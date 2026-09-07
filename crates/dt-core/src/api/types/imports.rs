@@ -1,4 +1,4 @@
-//! Import and PDF review. Owner: package A.
+//! Import and PDF review.
 
 use super::{DateOrder, IsoDate, Money, NumberStyle, PageReq, RecordRef, Region, SourceRef};
 
@@ -170,14 +170,62 @@ dto! {
         pub outcome: RowOutcome,
         pub reasons: Vec<RowReason>,
         pub record: Option<RecordRef>,
+        /// The owner's decision about this row, if one is in force. `raw` stays the file's own.
+        pub correction: Option<RowCorrection>,
     }
+
+    #[derive(Copy, PartialEq, Eq)]
+    pub enum RowAction { Accept, Skip, Fix }
+
+    pub struct RowCorrection {
+        pub id: i64,
+        pub action: RowAction,
+        /// The corrected value of each column that was changed.
+        pub values: Vec<FieldValue>,
+        pub actor: String,
+        pub at: String,
+    }
+
+    #[ts(optional_fields = nullable)]
+    pub struct RowResolveReq {
+        pub business_id: i64,
+        /// Rows to decide on; `fix` takes exactly one.
+        pub source_row_ids: Vec<i64>,
+        pub action: RowAction,
+        /// For `fix`: column name and corrected text, for the columns that change. A column
+        /// the row lacks is named as the file's header names it.
+        pub values: Option<Vec<FieldValue>>,
+    }
+
+    pub struct RowResolution {
+        pub source_row_id: i64,
+        /// False when the row could not take that decision; `reasons` says why and nothing
+        /// changed.
+        pub applied: bool,
+        pub outcome: RowOutcome,
+        pub reasons: Vec<RowReason>,
+        pub record: Option<RecordRef>,
+        pub correction_id: Option<i64>,
+    }
+
+    pub struct RowResolveResult { pub rows: Vec<RowResolution>, pub applied: i64, pub refused: i64 }
+
+    pub struct RowUndoReq { pub business_id: i64, pub correction_ids: Vec<i64> }
+
+    pub struct RowUndoResult { pub undone: i64, pub removed_records: i64 }
 
     pub struct ImportDetail {
         pub batch: ImportBatch,
+        /// The file's column names, in order. A short row lacks the last ones.
+        pub columns: Vec<String>,
         pub rows: Vec<ImportRow>,
         pub total_count: i64,
         pub next_cursor: Option<String>,
     }
+
+    pub struct ImportRowReq { pub business_id: i64, pub source_row_id: i64 }
+
+    pub struct ImportRowDetail { pub batch: ImportBatch, pub row: ImportRow }
 
     pub struct ImportUndoReq { pub business_id: i64, pub batch_id: i64 }
 

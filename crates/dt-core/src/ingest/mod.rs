@@ -1,8 +1,6 @@
 //! Import pipeline: stage, detect, map, preview, save with full source traceability, undo.
 //! Preview runs the same code as commit inside a transaction that is rolled back, so what the
 //! owner sees is what will happen.
-//!
-//! Owner: package A.
 
 use std::path::{Path, PathBuf};
 
@@ -14,15 +12,16 @@ use serde_json::{Value, json};
 use crate::api::types::{
     BatchStatus, BusinessIdReq, ColumnAssignment, DuplicateFile, FieldValue, IdReq, ImportBatch,
     ImportCounts, ImportDetail, ImportGetReq, ImportInspectReq, ImportPlanReq, ImportPreview,
-    ImportRow, ImportSource, ImportSummary, ImportTemplate, ImportUndoReq, ImportUndoResult,
-    ImportWarning, Inspection, JobRef, Ok, ParseOptions, PreviewRow, RecordRef, RefKind,
-    RowOutcome, RowReason, SourceKind, TemplateSaveReq,
+    ImportRow, ImportRowDetail, ImportRowReq, ImportSource, ImportSummary, ImportTemplate,
+    ImportUndoReq, ImportUndoResult, ImportWarning, Inspection, JobRef, Ok, ParseOptions,
+    PreviewRow, RecordRef, RefKind, RowOutcome, RowReason, SourceKind, SourceRef, TemplateSaveReq,
 };
 use crate::audit::{self, NewAudit};
 use crate::context::Ctx;
 use crate::dates::{DateOrder, now_utc, time_zone};
 use crate::error::{ApiError, ApiResult};
 
+pub mod correct;
 pub mod csv;
 pub mod detect;
 pub mod mapping;
@@ -108,6 +107,15 @@ fn stage(ctx: &Ctx, business: i64, source: &ImportSource) -> ApiResult<Staged> {
         ));
     }
     let is_pdf = head.starts_with(b"%PDF");
+    if !is_pdf && name.to_ascii_lowercase().ends_with(".pdf") {
+        let inside = if std::str::from_utf8(&head).is_ok_and(|t| !t.contains('\0')) {
+            "is a plain text file. If it is a spreadsheet export, rename it to end in .csv"
+        } else {
+            "does not start the way a PDF does, so it may be damaged or another kind of file. \
+             Download it again"
+        };
+        return Err(ApiError::invalid(format!("{name} is named like a PDF but {inside}.")));
+    }
     let (sha256, _) = csv::hash_input(input)?;
     let (data, meta) = staged_paths(ctx, business, &sha256)?;
     let encoding = if is_pdf {
@@ -430,7 +438,7 @@ pub(crate) fn claim_file(conn: &Connection, business: i64, sha: &str) -> ApiResu
     if let Some(copy) = committed_copy(conn, business, sha)? {
         return Err(ApiError::Conflict(format!(
             "This file was already imported on {} as \"{}\". Undo that import first if you want to import it again.",
-            copy.imported_at.get(..10).unwrap_or(""),
+            normalize::dated(copy.imported_at.get(..10).unwrap_or("")),
             copy.file_name
         )));
     }
@@ -612,8 +620,24 @@ fn begin(
     })
 }
 
+/// A stored row being written again on the owner's say-so.
+struct Stored {
+    id: i64,
+    /// Write it even though it looks like one already imported.
+    force: bool,
+}
+
 /// Decide what one row is, store it and, if accepted, its records.
 fn process(conn: &Connection, s: &mut Session, row: &RawRow) -> ApiResult<PreviewRow> {
+    apply(conn, s, row, None)
+}
+
+fn apply(
+    conn: &Connection,
+    s: &mut Session,
+    row: &RawRow,
+    stored: Option<&Stored>,
+) -> ApiResult<PreviewRow> {
     let mut parsed: Parsed = s.normalizer.parse(row);
     let writer = Writer {
         conn,
@@ -636,7 +660,29 @@ fn process(conn: &Connection, s: &mut Session, row: &RawRow) -> ApiResult<Previe
     if parsed.outcome == RowOutcome::Accepted {
         let key = write::natural_key(writer.kind, s.target, &parsed);
         let balance = parsed.money("balance");
-        match s.dedupe.check(conn, s.business, s.batch, row.row_number, &key, balance)? {
+        let mut seen = s.dedupe.check(conn, s.business, s.batch, row.row_number, &key, balance)?;
+        // A corrected row is also compared with the rows of its own file.
+        if let (Some(stored), Seen::New(h)) = (stored, &seen) {
+            let twin: Option<i64> = conn
+                .query_row(
+                    "SELECT row_number FROM source_rows WHERE business_id = ?1 AND row_hash = ?2
+                       AND outcome = 'accepted' AND id <> ?3 LIMIT 1",
+                    params![s.business, h, stored.id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(row) = twin {
+                seen = Seen::Duplicate { hash: h.clone(), batch: s.batch, row };
+            }
+        }
+        if let (
+            Some(Stored { id, force: true }),
+            Seen::Duplicate { hash, .. } | Seen::Conflict { hash, .. },
+        ) = (stored, &seen)
+        {
+            seen = Seen::New(csv::sha256_hex(format!("{hash}\u{1f}accepted\u{1f}{id}").as_bytes()));
+        }
+        match seen {
             Seen::New(h) => hash = h,
             Seen::Duplicate { hash: h, batch, row: earlier } => {
                 hash = h;
@@ -663,12 +709,23 @@ fn process(conn: &Connection, s: &mut Session, row: &RawRow) -> ApiResult<Previe
         }
         content = key.content;
     }
-    conn.prepare_cached(
-        "INSERT INTO source_rows (business_id, source_file_id, import_batch_id, row_number, raw_json, row_hash, outcome)
-         VALUES (?1, ?2, ?3, ?4, '{}', ?5, 'skipped')",
-    )?
-    .execute(params![s.business, s.file, s.batch, row.row_number, hash])?;
-    let source_row = conn.last_insert_rowid();
+    let source_row = match stored {
+        Some(stored) => {
+            conn.execute(
+                "UPDATE source_rows SET row_hash = ?2 WHERE id = ?1",
+                params![stored.id, hash],
+            )?;
+            stored.id
+        }
+        None => {
+            conn.prepare_cached(
+                "INSERT INTO source_rows (business_id, source_file_id, import_batch_id, row_number, raw_json, row_hash, outcome)
+                 VALUES (?1, ?2, ?3, ?4, '{}', ?5, 'skipped')",
+            )?
+            .execute(params![s.business, s.file, s.batch, row.row_number, hash])?;
+            conn.last_insert_rowid()
+        }
+    };
     let mut extra = serde_json::Map::new();
     let mut record: Option<RecordRef> = None;
     if parsed.outcome == RowOutcome::Accepted {
@@ -725,7 +782,7 @@ fn process(conn: &Connection, s: &mut Session, row: &RawRow) -> ApiResult<Previe
     Result::Ok(PreviewRow {
         row_number: row.row_number,
         raw: row.cells.clone(),
-        normalized: parsed.normalized(&s.normalizer.currency),
+        normalized: s.normalizer.shown(&parsed),
         outcome: parsed.outcome,
         reasons: parsed.reasons,
     })
@@ -1300,9 +1357,7 @@ pub fn list(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Vec<ImportBatch>> {
 pub fn get(ctx: &Ctx, req: ImportGetReq) -> ApiResult<ImportDetail> {
     ctx.db.read(|c| {
         let info = batch(c, req.business_id, req.batch_id)?;
-        let columns: Vec<String> = c
-            .query_row("SELECT coalesce(json_extract(mapping_json, '$.columns'), '[]') FROM import_batches WHERE id = ?1", [req.batch_id], |r| r.get::<_, String>(0))
-            .map(|s| serde_json::from_str(&s).unwrap_or_default())?;
+        let columns = columns_of(c, req.batch_id)?;
         let outcome = req.outcome.map(outcome_name);
         let search = req.search.as_deref().map(str::trim).filter(|s| !s.is_empty());
         let filter = "import_batch_id = ?1 AND (?2 IS NULL OR outcome = ?2)
@@ -1324,28 +1379,81 @@ pub fn get(ctx: &Ctx, req: ImportGetReq) -> ApiResult<ImportDetail> {
         let mut sources = crate::shared::source_refs(c, &ids)?;
         let mut rows = Vec::with_capacity(ids.len());
         for (id, raw, outcome, code, reason) in found.into_iter().take(limit) {
-            let raw: Value = serde_json::from_str(&raw)?;
-            let cells = raw["cells"].as_array().cloned().unwrap_or_default();
             let Some(source) = sources.remove(&id) else { continue };
-            rows.push(ImportRow {
-                source,
-                raw: cells
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| FieldValue {
-                        field: columns.get(i).cloned().unwrap_or_else(|| format!("Column {}", i + 1)),
-                        value: v.as_str().unwrap_or_default().to_string(),
-                    })
-                    .collect(),
-                outcome: outcome_from(&outcome),
-                reasons: reason
-                    .map(|message| vec![RowReason { code: code.unwrap_or_default(), message, field: None }])
-                    .unwrap_or_default(),
-                record: serde_json::from_value(raw["rec"].clone()).ok(),
-            });
+            rows.push(import_row(c, &columns, source, &raw, &outcome, code, reason)?);
         }
         let next_cursor = (more).then(|| ids.last().map(crate::shared::encode_cursor)).flatten();
-        Result::Ok(ImportDetail { batch: info, rows, total_count, next_cursor })
+        Result::Ok(ImportDetail { batch: info, columns, rows, total_count, next_cursor })
+    })
+}
+
+fn columns_of(conn: &Connection, batch: i64) -> ApiResult<Vec<String>> {
+    let json: String = conn.query_row(
+        "SELECT coalesce(json_extract(mapping_json, '$.columns'), '[\"Field\",\"Value\"]')
+         FROM import_batches WHERE id = ?1",
+        [batch],
+        |r| r.get(0),
+    )?;
+    Result::Ok(serde_json::from_str(&json).unwrap_or_default())
+}
+
+fn import_row(
+    conn: &Connection,
+    columns: &[String],
+    source: SourceRef,
+    raw: &str,
+    outcome: &str,
+    code: Option<String>,
+    reason: Option<String>,
+) -> ApiResult<ImportRow> {
+    let raw: Value = serde_json::from_str(raw)?;
+    let cells = raw["cells"].as_array().cloned().unwrap_or_default();
+    Result::Ok(ImportRow {
+        correction: correct::of_row(conn, source.source_row_id, columns)?,
+        source,
+        raw: cells
+            .iter()
+            .enumerate()
+            .map(|(i, v)| FieldValue {
+                field: columns.get(i).cloned().unwrap_or_else(|| format!("Column {}", i + 1)),
+                value: v.as_str().unwrap_or_default().to_string(),
+            })
+            .collect(),
+        outcome: outcome_from(outcome),
+        reasons: reason
+            .map(|message| vec![RowReason { code: code.unwrap_or_default(), message, field: None }])
+            .unwrap_or_default(),
+        record: serde_json::from_value(raw["rec"].clone()).ok(),
+    })
+}
+
+/// Op `import_row_get`. The file and the row behind any source row.
+pub fn row_get(ctx: &Ctx, req: ImportRowReq) -> ApiResult<ImportRowDetail> {
+    ctx.db.read(|c| {
+        #[allow(clippy::type_complexity)]
+        let (batch_id, raw, outcome, code, reason): (
+            i64,
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+        ) = c
+            .query_row(
+                "SELECT import_batch_id, raw_json, outcome, reason_code, reason FROM source_rows
+                 WHERE id = ?1 AND business_id = ?2",
+                [req.source_row_id, req.business_id],
+                |r| Result::Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .optional()?
+            .ok_or_else(|| ApiError::not_found("that row"))?;
+        let columns = columns_of(c, batch_id)?;
+        let source = crate::shared::source_refs(c, &[req.source_row_id])?
+            .remove(&req.source_row_id)
+            .ok_or_else(|| ApiError::not_found("that row"))?;
+        Result::Ok(ImportRowDetail {
+            batch: batch(c, req.business_id, batch_id)?,
+            row: import_row(c, &columns, source, &raw, &outcome, code, reason)?,
+        })
     })
 }
 
@@ -1391,6 +1499,11 @@ fn blockers(conn: &Connection, business: i64, batch: i64) -> ApiResult<Option<St
         )));
     }
     let rows = "(SELECT id FROM source_rows WHERE import_batch_id = ?1)";
+    owner_blockers(conn, rows, batch)
+}
+
+/// Why records made from these rows cannot be removed: the owner has worked on them.
+fn owner_blockers(conn: &Connection, rows: &str, key: i64) -> ApiResult<Option<String>> {
     for (table, kind) in CREATED {
         let Some(kind) = kind else { continue };
         let kind = serde_json::to_value(kind)?.as_str().unwrap_or_default().to_string();
@@ -1402,7 +1515,7 @@ fn blockers(conn: &Connection, business: i64, batch: i64) -> ApiResult<Option<St
                     OR EXISTS (SELECT 1 FROM approval_decisions d WHERE d.business_id = t.business_id AND d.subject_kind = ?2
                             AND d.subject_id = t.id AND d.state = 'approved'))"
             ))?
-            .exists(params![batch, kind])?;
+            .exists(params![key, kind])?;
         if approved {
             return Result::Ok(Some("You approved a match or action that uses records from this file. Undo that decision first.".into()));
         }
@@ -1440,7 +1553,7 @@ fn blockers(conn: &Connection, business: i64, batch: i64) -> ApiResult<Option<St
         ),
     ];
     for (sql, message) in owner_work {
-        if conn.prepare(&sql)?.exists([batch])? {
+        if conn.prepare(&sql)?.exists([key])? {
             return Result::Ok(Some(message.into()));
         }
     }
@@ -1458,61 +1571,8 @@ fn remove_batch(conn: &Connection, business: i64, id: i64) -> ApiResult<i64> {
         return Err(ApiError::Conflict(reason));
     }
     let rows = "(SELECT id FROM source_rows WHERE import_batch_id = ?1)";
-    let mut refs = Vec::new();
-    let mut removed = 0_i64;
-    for (table, kind) in CREATED {
-        let ids: Vec<i64> = conn
-            .prepare(&format!("SELECT id FROM {table} WHERE source_row_id IN {rows}"))?
-            .query_map([id], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
-        removed += ids.len() as i64;
-        if let Some(kind) = kind {
-            refs.extend(ids.into_iter().map(|id| RecordRef { kind: *kind, id }));
-        }
-    }
-    match crate::matching::forget_records(conn, business, &refs) {
-        Result::Ok(_) | Err(ApiError::NotImplemented(_)) => {}
-        Err(e) => return Err(e),
-    }
-    // Amounts this batch added to a deposit or order that another file created.
-    for (key, sql) in [
-        ("payout_add", "UPDATE payouts SET amount_minor = amount_minor - ?2 WHERE id = ?1"),
-        ("po_add", "UPDATE purchase_orders SET total_minor = total_minor - ?2 WHERE id = ?1"),
-    ] {
-        let adds: Vec<(i64, i64)> = conn
-            .prepare(&format!(
-                "SELECT json_extract(raw_json, '$.{key}'), json_extract(raw_json, '$.amount') FROM source_rows
-                 WHERE import_batch_id = ?1 AND json_extract(raw_json, '$.{key}') IS NOT NULL"
-            ))?
-            .query_map([id], |r| Result::Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        for (target, amount) in adds {
-            conn.execute(sql, params![target, amount])?;
-        }
-    }
-    let invoices: Vec<i64> = conn
-        .prepare(&format!(
-            "SELECT a.invoice_id FROM invoice_allocations a JOIN customer_payments p ON p.id = a.payment_id WHERE p.source_row_id IN {rows}"
-        ))?
-        .query_map([id], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    // Products this file introduced, unless another file's lines now use them.
-    removed += conn.execute(
-        &format!(
-            "DELETE FROM products WHERE source_row_id IN {rows}
-               AND NOT EXISTS (SELECT 1 FROM vendor_bill_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
-               AND NOT EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
-               AND NOT EXISTS (SELECT 1 FROM receiving_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
-               AND NOT EXISTS (SELECT 1 FROM sale_items l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
-               AND NOT EXISTS (SELECT 1 FROM inventory_snapshots l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})"
-        ),
-        [id],
-    )? as i64;
-    conn.execute(&format!("DELETE FROM pdf_fields WHERE source_row_id IN {rows}"), [id])?;
+    let removed = remove_records(conn, business, rows, id)?;
     conn.execute("DELETE FROM source_rows WHERE import_batch_id = ?1", [id])?;
-    for invoice in invoices {
-        write::refresh_invoice_status(conn, invoice)?;
-    }
     conn.execute(
         "UPDATE import_batches SET status = 'undone', undone_at = ?2 WHERE id = ?1",
         params![id, now_utc()],
@@ -1527,6 +1587,72 @@ fn remove_batch(conn: &Connection, business: i64, id: i64) -> ApiResult<i64> {
             detail: json!({ "removed": removed }),
         },
     )?;
+    Result::Ok(removed)
+}
+
+/// Delete everything made from the rows that `rows` (a subquery over `?1 = key`) selects.
+/// The rows themselves stay.
+fn remove_records(conn: &Connection, business: i64, rows: &str, key: i64) -> ApiResult<i64> {
+    let mut refs = Vec::new();
+    let mut removed = 0_i64;
+    for (table, kind) in CREATED {
+        let ids: Vec<i64> = conn
+            .prepare(&format!("SELECT id FROM {table} WHERE source_row_id IN {rows}"))?
+            .query_map([key], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        removed += ids.len() as i64;
+        if let Some(kind) = kind {
+            refs.extend(ids.into_iter().map(|id| RecordRef { kind: *kind, id }));
+        }
+    }
+    match crate::matching::forget_records(conn, business, &refs) {
+        Result::Ok(_) | Err(ApiError::NotImplemented(_)) => {}
+        Err(e) => return Err(e),
+    }
+    // Amounts these rows added to a deposit or order that another file created.
+    for (name, sql) in [
+        ("payout_add", "UPDATE payouts SET amount_minor = amount_minor - ?2 WHERE id = ?1"),
+        ("po_add", "UPDATE purchase_orders SET total_minor = total_minor - ?2 WHERE id = ?1"),
+    ] {
+        let adds: Vec<(i64, i64)> = conn
+            .prepare(&format!(
+                "SELECT json_extract(raw_json, '$.{name}'), json_extract(raw_json, '$.amount') FROM source_rows
+                 WHERE id IN {rows} AND json_extract(raw_json, '$.{name}') IS NOT NULL"
+            ))?
+            .query_map([key], |r| Result::Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for (target, amount) in adds {
+            conn.execute(sql, params![target, amount])?;
+        }
+    }
+    let invoices: Vec<i64> = conn
+        .prepare(&format!(
+            "SELECT a.invoice_id FROM invoice_allocations a JOIN customer_payments p ON p.id = a.payment_id WHERE p.source_row_id IN {rows}"
+        ))?
+        .query_map([key], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    // Products these rows introduced, unless other rows' lines now use them.
+    removed += conn.execute(
+        &format!(
+            "DELETE FROM products WHERE source_row_id IN {rows}
+               AND NOT EXISTS (SELECT 1 FROM vendor_bill_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
+               AND NOT EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
+               AND NOT EXISTS (SELECT 1 FROM receiving_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
+               AND NOT EXISTS (SELECT 1 FROM sale_items l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
+               AND NOT EXISTS (SELECT 1 FROM inventory_snapshots l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})"
+        ),
+        [key],
+    )? as i64;
+    // Lines before their headers: the reverse of the order they were created in. Payout parts
+    // are not records of their own, so they are not counted.
+    conn.execute(&format!("DELETE FROM payout_components WHERE source_row_id IN {rows}"), [key])?;
+    for (table, _) in CREATED.iter().rev() {
+        conn.execute(&format!("DELETE FROM {table} WHERE source_row_id IN {rows}"), [key])?;
+    }
+    conn.execute(&format!("DELETE FROM pdf_fields WHERE source_row_id IN {rows}"), [key])?;
+    for invoice in invoices {
+        write::refresh_invoice_status(conn, invoice)?;
+    }
     Result::Ok(removed)
 }
 

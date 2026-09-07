@@ -811,8 +811,13 @@ fn bills(seed: u32) -> Vec<Bill> {
         lines,
         Vec::new(),
     );
-    let lines =
-        vec![flour(45, d(12, 14)), line("SUGAR", "Cane sugar", 18, "bag", 50, 5_600), fuel()];
+    let lines = vec![
+        flour(44, d(12, 14)),
+        line("SUGAR", "Cane sugar", 11, "bag", 50, 3_450),
+        line("WW-FLOUR", "Whole wheat flour", 10, "bag", 50, 3_160),
+        line("RYE", "Dark rye flour", 11, "bag", 50, 3_100),
+        fuel(),
+    ];
     push(
         "Cascade Flour Co.",
         "CF-20988".into(),
@@ -866,9 +871,9 @@ fn bills(seed: u32) -> Vec<Bill> {
         vec![d(11, 24), d(12, 1)],
     );
     let lines = vec![
-        line("BUTTER", "European butter", 7, "case", 36, 12_600),
-        line("MILK", "Whole milk", 15, "case", 4, 1_780),
-        line("EGGS", "Cage free eggs", 4, "case", 180, 6_725),
+        line("BUTTER", "European butter", 5, "case", 36, 12_600),
+        line("MILK", "Whole milk", 11, "case", 4, 1_780),
+        line("EGGS", "Cage free eggs", 14, "case", 180, 4_230),
     ];
     push(
         "Northbank Dairy",

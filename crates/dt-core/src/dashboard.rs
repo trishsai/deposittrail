@@ -3,10 +3,8 @@
 //!
 //! Effective fee rate, spending by category and money routes come from the modules that own
 //! them.
-//!
-//! Owner: package E.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use jiff::ToSpan;
 use jiff::civil::Date;
@@ -14,7 +12,7 @@ use rusqlite::{Connection, params};
 
 use crate::api::types::{
     AccountBalance, Avail, CashAvailable, CashBucket, CashItemKind, CashMovement, CategorySpend,
-    CollisionWeek, ComingIn, Dashboard, DashboardReq, Drill, DueSoon, ExceptionKind,
+    CollisionWeek, ComingIn, Dashboard, DashboardReq, DepositState, Drill, DueSoon, ExceptionKind,
     ExplainedGauge, Figure, FigureValue, Freshness, Headline, MoneyRoute, Period, PeriodKind,
     PeriodSelector, PriorityItem, RecordRef, RefKind, RouteGetReq, RowPage, RowSet, RowsQueryReq,
     Section, Severity, SparkPoint, SpendingReq, StageState, Tone, Unexplained,
@@ -23,17 +21,17 @@ use crate::cash::balances::{self, CashPosition};
 use crate::cash::calendar::{self, Projection};
 use crate::cash::items::{self, Inputs};
 use crate::cash::{
-    Biz, CASH_ACCOUNTS, CONFIRMED, INTERNAL_TRANSFER, add_business_days, business_days_between,
-    category_tag, forecast,
+    Biz, CASH_ACCOUNTS, INTERNAL_TRANSFER, add_business_days, business_days_between, category_tag,
+    forecast,
 };
 use crate::context::Ctx;
 use crate::dates::{add_days, days_between, iso, parse_iso, week_start};
 use crate::error::{ApiError, ApiResult};
+use crate::matching::status;
 use crate::shared::resolve_period;
 use crate::transactions::{Line, page_lines};
 
 const DUE_SOON_DAYS: u32 = 14;
-const UNEXPLAINED_DAYS: i64 = 90;
 /// Business days past the arrival date before a payout counts as missing.
 const MISSING_AFTER: i64 = 3;
 /// Bank records older than this many days are called out as stale.
@@ -41,7 +39,7 @@ const STALE_AFTER_DAYS: i64 = 7;
 const OUTLOOK_DAYS: u32 = 42;
 const PRIORITY_LIMIT: i64 = 8;
 const GAUGE_DEFINITION: &str = "Share of this period's deposited value that is matched to sales, \
-                                payouts or invoices.";
+                                payouts or invoices, or is cash, interest or a loan advance.";
 
 fn unavailable<T>(reason: &str, needs: &[&str]) -> Avail<T> {
     Avail::NotAvailable {
@@ -61,98 +59,65 @@ fn has_rows(conn: &Connection, biz: &Biz, table: &str) -> ApiResult<bool> {
 
 // ---------------------------------------------------------------- deposits
 
-/// Money into a cash account that is not a move between the business's own accounts.
+/// A deposit with the row that shows it.
 struct Deposit {
     line: Line,
-    amount: i64,
-    confirmed: bool,
-    /// Absolute difference on its confirmed matches.
-    difference: i64,
+    fact: status::Deposit,
 }
 
-impl Deposit {
-    fn explained(&self) -> i64 {
-        if self.confirmed { (self.amount - self.difference).max(0) } else { 0 }
-    }
+/// Deposits of a period up to `as_of`, or every imported one.
+fn period_deposits(
+    conn: &Connection,
+    biz: &Biz,
+    period: Option<&Period>,
+) -> ApiResult<Vec<Deposit>> {
+    let facts = status::in_period(conn, biz.id, period)?;
+    let mut read = conn.prepare_cached(
+        "SELECT counterparty_raw, category_id FROM bank_transactions WHERE id = ?1",
+    )?;
+    facts
+        .into_iter()
+        .map(|d| {
+            let mut line =
+                Line::new(RefKind::BankTransaction, d.id, d.description.clone(), d.amount);
+            line.date = Some(d.posted_on.clone());
+            line.source_row_id = Some(d.source_row_id);
+            (line.counterparty, line.category_id) =
+                read.query_row([d.id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            line.basis = d
+                .explained_by
+                .as_deref()
+                .filter(|k| *k != "match")
+                .map(|k| format!("{}: explained by what it is", status::kind_label(k)));
+            Ok(Deposit { line, fact: d })
+        })
+        .collect()
 }
 
-fn deposits(conn: &Connection, biz: &Biz, from: Date, to: Date) -> ApiResult<Vec<Deposit>> {
-    // A match covering several deposits counts its difference once, on the first of them.
-    let mut confirmed: HashMap<i64, i64> = HashMap::new();
-    let mut counted = std::collections::HashSet::new();
-    let mut stmt = conn.prepare_cached(&format!(
-        "SELECT t.id, g.id, abs(g.difference_minor)
-         FROM bank_transactions t
-         CROSS JOIN match_members m
-           ON m.record_kind = 'bank_transaction' AND m.record_id = t.id
-         CROSS JOIN match_groups g ON g.id = m.match_group_id AND g.status IN {CONFIRMED}
-         WHERE t.business_id = ?1 AND t.posted_on BETWEEN ?2 AND ?3 AND t.amount_minor > 0
-         ORDER BY t.id, g.id"
-    ))?;
-    let mut rows = stmt.query(params![biz.id, iso(from), iso(to)])?;
-    while let Some(r) = rows.next()? {
-        let entry = confirmed.entry(r.get(0)?).or_insert(0);
-        if counted.insert(r.get::<_, i64>(1)?) {
-            *entry += r.get::<_, i64>(2)?;
-        }
+fn deposit_state(d: &status::Deposit) -> StageState {
+    match d.state {
+        DepositState::Confirmed if d.difference == 0 => StageState::Matched,
+        DepositState::Confirmed => StageState::Partial,
+        DepositState::Suggested => StageState::Uncertain,
+        DepositState::Unexplained => StageState::Missing,
     }
-    let mut stmt = conn.prepare_cached(&format!(
-        "SELECT t.id, t.posted_on, t.amount_minor, t.description_raw, t.counterparty_raw,
-                t.category_id, t.source_row_id
-         FROM bank_transactions t
-         WHERE t.business_id = ?1 AND t.currency = ?2 AND t.posted_on BETWEEN ?3 AND ?4
-           AND t.amount_minor > 0
-           AND t.account_id IN (SELECT id FROM accounts WHERE kind IN {CASH_ACCOUNTS}
-                                AND is_active = 1)
-           AND NOT {INTERNAL_TRANSFER}
-         ORDER BY t.posted_on, t.id"
-    ))?;
-    let mut out = Vec::new();
-    let mut rows = stmt.query(params![biz.id, biz.currency, iso(from), iso(to)])?;
-    while let Some(r) = rows.next()? {
-        let id: i64 = r.get(0)?;
-        let amount: i64 = r.get(2)?;
-        let mut line = Line::new(RefKind::BankTransaction, id, r.get(3)?, amount);
-        line.date = Some(r.get(1)?);
-        line.counterparty = r.get(4)?;
-        line.category_id = r.get(5)?;
-        line.source_row_id = Some(r.get(6)?);
-        out.push(Deposit {
-            line,
-            amount,
-            confirmed: confirmed.contains_key(&id),
-            difference: confirmed.get(&id).copied().unwrap_or(0),
-        });
-    }
-    Ok(out)
-}
-
-/// Deposits of a period up to `as_of`.
-fn period_deposits(conn: &Connection, biz: &Biz, period: &Period) -> ApiResult<Vec<Deposit>> {
-    deposits(conn, biz, parse_iso(&period.start)?, parse_iso(&period.end)?.min(biz.as_of))
 }
 
 fn explained_line(d: Deposit) -> Line {
-    let (explained, amount) = (d.explained(), d.amount);
     let mut line = d.line;
-    line.state = Some(match () {
-        () if explained == amount => StageState::Matched,
-        () if d.confirmed => StageState::Partial,
-        () => StageState::Missing,
-    });
-    line.amount = explained;
+    line.state = Some(deposit_state(&d.fact));
+    line.amount = d.fact.explained();
     line
 }
 
-fn open_line(biz: &Biz, d: Deposit) -> Line {
-    let open = d.amount - d.explained();
-    let amount = d.amount;
-    let mut line = explained_line(d);
+fn open_line(biz: &Biz, d: Deposit, amount: i64) -> Line {
+    let mut line = d.line;
+    line.state = Some(deposit_state(&d.fact));
     line.figures.push(Figure {
         label: "Deposit amount".into(),
-        value: FigureValue::Money { money: biz.money(amount) },
+        value: FigureValue::Money { money: biz.money(d.fact.amount) },
     });
-    line.amount = open;
+    line.amount = amount;
     line
 }
 
@@ -198,46 +163,20 @@ fn missing_payouts(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Line>> {
     Ok(lines)
 }
 
-/// Everything unexplained: recent unmatched deposits, differences on confirmed matches and
-/// missing payouts.
-fn unexplained_lines(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Line>> {
-    let from = add_days(biz.as_of, 1 - UNEXPLAINED_DAYS)?;
-    let mut lines: Vec<Line> = deposits(conn, biz, from, biz.as_of)?
+/// Everything unexplained: deposits nothing explains and differences on confirmed matches.
+fn unexplained_lines(
+    conn: &Connection,
+    biz: &Biz,
+    period: Option<&Period>,
+) -> ApiResult<Vec<Line>> {
+    Ok(period_deposits(conn, biz, period)?
         .into_iter()
-        .filter(|d| !d.confirmed)
-        .map(|d| open_line(biz, d))
-        .collect();
-    let mut stmt = conn.prepare_cached(&format!(
-        "SELECT g.id, g.kind, abs(g.difference_minor), substr(g.created_at, 1, 10),
-                t.posted_on, t.description_raw, t.source_row_id
-         FROM match_groups g
-         LEFT JOIN bank_transactions t ON g.anchor_kind = 'bank_transaction' AND t.id = g.anchor_id
-         WHERE g.business_id = ?1 AND g.difference_minor <> 0 AND g.status IN {CONFIRMED}
-           AND g.currency = ?2
-         ORDER BY g.id"
-    ))?;
-    let mut rows = stmt.query(params![biz.id, biz.currency])?;
-    while let Some(r) = rows.next()? {
-        let kind: String = r.get(1)?;
-        let bank: Option<String> = r.get(5)?;
-        let what = kind.replace('_', " ");
-        let mut line = Line::new(
-            RefKind::MatchGroup,
-            r.get(0)?,
-            match &bank {
-                Some(d) => format!("Difference on a confirmed {what} match: {d}"),
-                None => format!("Difference on a confirmed {what} match"),
-            },
-            r.get(2)?,
-        );
-        line.date = r.get::<_, Option<String>>(4)?.or(r.get(3)?);
-        line.source_row_id = r.get(6)?;
-        line.state = Some(StageState::Partial);
-        line.basis = Some("The amounts in this match do not add up".into());
-        lines.push(line);
-    }
-    lines.extend(missing_payouts(conn, biz)?);
-    Ok(lines)
+        .filter(|d| d.fact.unexplained() > 0)
+        .map(|d| {
+            let amount = d.fact.unexplained();
+            open_line(biz, d, amount)
+        })
+        .collect())
 }
 
 // ---------------------------------------------------------------- other figures
@@ -295,6 +234,7 @@ fn coming_in_lines(conn: &Connection, biz: &Biz) -> ApiResult<(Vec<Line>, Option
             next = Some(next.map_or(d, |n| n.min(d)));
         }
     };
+    let through = balances::bank_through(conn, biz)?;
     for p in items::open_payouts(conn, biz)? {
         see(p.arrival_on);
         let mut line = Line::new(
@@ -306,7 +246,10 @@ fn coming_in_lines(conn: &Connection, biz: &Biz) -> ApiResult<(Vec<Line>, Option
         line.date = Some(iso(p.arrival_on));
         line.counterparty = Some(p.processor);
         line.source_row_id = Some(p.source_row_id);
-        line.state = Some(StageState::InTransit);
+        // The same rule as the route: once the bank records pass its date by this much, it is
+        // not on its way any more.
+        let late = through.is_some_and(|t| business_days_between(p.arrival_on, t) >= MISSING_AFTER);
+        line.state = Some(if late { StageState::Missing } else { StageState::InTransit });
         lines.push(line);
     }
     for e in items::unpaid_entries(conn, biz)? {
@@ -400,31 +343,63 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
                 due_lines(conn, &biz, window, &inputs)?,
             )
         }
-        RowSet::Unexplained { period: None } => (
-            "Unexplained".into(),
-            "Unmatched deposits of the last 90 days, differences on confirmed matches and \
-             missing payouts."
-                .into(),
-            unexplained_lines(conn, &biz)?,
-        ),
-        RowSet::Unexplained { period: Some(selector) } => {
-            let period = resolve_period(Some(selector), biz.as_of)?;
-            let lines = period_deposits(conn, &biz, &period)?
-                .into_iter()
-                .filter(|d| d.explained() < d.amount)
-                .map(|d| open_line(&biz, d))
-                .collect();
+        RowSet::Unexplained { period } => {
+            let period = period.as_ref().map(|p| resolve_period(Some(p), biz.as_of)).transpose()?;
+            let title = match &period {
+                Some(p) => format!("Not yet explained, {}", p.label),
+                None => "Unexplained".into(),
+            };
             (
-                format!("Not yet explained, {}", period.label),
-                "The part of each deposit that no confirmed match accounts for.".into(),
-                lines,
+                title,
+                "Deposits nothing explains, and differences left on confirmed matches.".into(),
+                unexplained_lines(conn, &biz, period.as_ref())?,
             )
         }
         RowSet::Explained { period } => {
             let period = resolve_period(Some(period), biz.as_of)?;
-            let lines =
-                period_deposits(conn, &biz, &period)?.into_iter().map(explained_line).collect();
+            let lines = period_deposits(conn, &biz, Some(&period))?
+                .into_iter()
+                .map(explained_line)
+                .collect();
             (format!("Explained value, {}", period.label), GAUGE_DEFINITION.into(), lines)
+        }
+        RowSet::OpenDeposits { period } => {
+            let period = period.as_ref().map(|p| resolve_period(Some(p), biz.as_of)).transpose()?;
+            let lines = period_deposits(conn, &biz, period.as_ref())?
+                .into_iter()
+                .filter(|d| d.fact.explained() < d.fact.amount)
+                .map(|d| {
+                    let open = d.fact.amount - d.fact.explained();
+                    open_line(&biz, d, open)
+                })
+                .collect();
+            let title = match &period {
+                Some(p) => format!("Still open, {}", p.label),
+                None => "Still open".into(),
+            };
+            let definition = "The part of each deposit that no confirmed match or kind accounts \
+                              for, suggestions included.";
+            (title, definition.into(), lines)
+        }
+        RowSet::Deposits { state, period } => {
+            let period = period.as_ref().map(|p| resolve_period(Some(p), biz.as_of)).transpose()?;
+            let lines = period_deposits(conn, &biz, period.as_ref())?
+                .into_iter()
+                .filter(|d| d.fact.state == *state)
+                .map(|d| match state {
+                    DepositState::Confirmed => explained_line(d),
+                    _ => {
+                        let amount = d.fact.amount;
+                        open_line(&biz, d, amount)
+                    }
+                })
+                .collect();
+            let title = match state {
+                DepositState::Confirmed => "Confirmed deposits",
+                DepositState::Suggested => "Deposits with a suggested match",
+                DepositState::Unexplained => "Unexplained deposits",
+            };
+            (title.into(), status::DEFINITION.into(), lines)
         }
         _ => return Err(ApiError::invalid("that row set is not a home-screen figure")),
     };
@@ -478,6 +453,7 @@ fn cash_available(conn: &Connection, biz: &Biz) -> ApiResult<Avail<CashAvailable
     }
     Ok(Avail::Ok {
         data: CashAvailable {
+            accounts_label: balances::label(accounts.iter().map(|a| a.kind)),
             r#ref: record,
             amount: biz.money(amount),
             as_of: iso(as_of),
@@ -550,9 +526,9 @@ fn gauge(
         selector.anchor = Some(iso(biz.as_of));
     }
     let measure = |p: &Period| -> ApiResult<Option<(i64, i64, i64)>> {
-        let list = period_deposits(conn, biz, p)?;
+        let list = status::in_period(conn, biz.id, Some(p))?;
         let total: i64 = list.iter().map(|d| d.amount).sum();
-        let explained: i64 = list.iter().map(Deposit::explained).sum();
+        let explained: i64 = list.iter().map(status::Deposit::explained).sum();
         let open = list.iter().filter(|d| d.explained() < d.amount).count() as i64;
         Ok((total > 0).then_some((explained, total, open)))
     };
@@ -584,6 +560,7 @@ fn gauge(
     }
     Ok(Avail::Ok {
         data: ExplainedGauge {
+            open: biz.money(total - explained),
             value_ppm: ppm(explained, total),
             explained: biz.money(explained),
             total: biz.money(total),
@@ -591,7 +568,7 @@ fn gauge(
             definition: GAUGE_DEFINITION.into(),
             open_count: open,
             previous_ppm,
-            drill: Drill::rows(biz.id, RowSet::Unexplained { period: Some(selector) }),
+            drill: Drill::rows(biz.id, RowSet::OpenDeposits { period: Some(selector) }),
         },
     })
 }
@@ -677,7 +654,7 @@ fn kind_presentation(kind: ExceptionKind) -> (&'static str, Section) {
 }
 
 /// The three parts of the score defined in docs/API.md, in words.
-fn score_explanation(severity: Severity, due: Option<Date>, as_of: Date, score: i64) -> String {
+fn score_detail(severity: Severity, due: Option<Date>, as_of: Date, score: i64) -> String {
     let (base, word) = match severity {
         Severity::Urgent => (3000, "urgent"),
         Severity::Soon => (2000, "soon"),
@@ -738,7 +715,13 @@ fn priority_items(conn: &Connection, biz: &Biz) -> ApiResult<Vec<PriorityItem>> 
             severity,
             reason: summary,
             score,
-            score_explanation: score_explanation(severity, due_date, biz.as_of, score),
+            score_explanation: crate::exceptions::why(
+                severity,
+                due_date.map(|d| days_between(biz.as_of, d)),
+                r.get(6)?,
+                balances::position(conn, biz)?.amount(),
+            ),
+            score_detail: score_detail(severity, due_date, biz.as_of, score),
             category,
             action_label: action.into(),
             section,
@@ -759,7 +742,9 @@ fn collision_week(
         let items = calendar::week_items(conn, biz, p, start)?;
         let (summary, lowest) = calendar::summarise(biz, p, start, &items)?;
         if summary.collision {
+            let net = summary.inflows.minor - summary.outflows.minor;
             return Ok(Some(CollisionWeek {
+                net: biz.money(net),
                 week_start: summary.week_start,
                 week_end: summary.week_end,
                 obligations: summary.outflows,
@@ -788,8 +773,8 @@ struct Facts {
     has_income_records: bool,
     shortfall: Option<Date>,
     missing: Vec<Line>,
-    unmatched_deposits: usize,
     due_amount: i64,
+    suggested_count: i64,
     unexplained_count: i64,
     gauge_ppm: Option<i64>,
 }
@@ -838,18 +823,28 @@ fn headline(biz: &Biz, f: &Facts) -> Headline {
             Drill::rows(biz.id, RowSet::Records { refs }),
         );
     }
-    if f.unmatched_deposits > 0 {
-        let text = if f.unmatched_deposits == 1 {
-            "One deposit needs a closer look".to_string()
+    if f.unexplained_count > 0 {
+        let n = f.unexplained_count;
+        let (text, short) = if n == 1 {
+            ("One deposit is not explained".into(), "One deposit is not explained".into())
         } else {
-            format!("{} deposits need a closer look", count_word(f.unmatched_deposits))
-        };
-        let short = if f.unmatched_deposits == 1 {
-            "One deposit needs a look".to_string()
-        } else {
-            format!("{} deposits need a look", f.unmatched_deposits)
+            (format!("{n} deposits are not explained"), format!("{n} deposits not explained"))
         };
         fire("unexplained_deposits", text, short, Tone::Attention, unexplained.clone());
+    }
+    if f.suggested_count > 0 {
+        let n = f.suggested_count;
+        let (text, short) = if n == 1 {
+            ("One suggested match is waiting for you".into(), "One match to confirm".into())
+        } else {
+            (
+                format!("{n} suggested matches are waiting for you"),
+                format!("{n} matches to confirm"),
+            )
+        };
+        let drill =
+            Drill::rows(biz.id, RowSet::Deposits { state: DepositState::Suggested, period: None });
+        fire("suggested_deposits", text, short, Tone::Attention, drill);
     }
     if f.due_amount > 0 {
         fire(
@@ -867,6 +862,8 @@ fn headline(biz: &Biz, f: &Facts) -> Headline {
         && !f.stale
         && f.has_income_records
         && f.unexplained_count == 0
+        && f.suggested_count == 0
+        && f.missing.is_empty()
         && f.gauge_ppm == Some(1_000_000);
     let (text, short, tone, drill) = first.unwrap_or_else(|| {
         if complete {
@@ -976,13 +973,12 @@ pub fn get(ctx: &Ctx, req: DashboardReq) -> ApiResult<Dashboard> {
         let due = due_soon(c, &biz, &inputs)?;
         let projection = Projection { opening, items: inputs.items, days, missing: inputs.missing };
 
-        let has_data = has_bank || has_rows(c, &biz, "payouts")?;
-        let unexplained_list = unexplained_lines(c, &biz)?;
-        let unexplained = if has_data {
+        let deposit_status = if has_bank { Some(status::status(c, id, None)?) } else { None };
+        let unexplained = if let Some(d) = &deposit_status {
             Avail::Ok {
                 data: Unexplained {
-                    amount: biz.money(sum(&unexplained_list)),
-                    count: unexplained_list.len() as i64,
+                    amount: d.unexplained.amount.clone(),
+                    count: d.unexplained.count,
                     drill: Drill::rows(id, RowSet::Unexplained { period: None }),
                     sparkline: Vec::new(),
                 },
@@ -999,15 +995,12 @@ pub fn get(ctx: &Ctx, req: DashboardReq) -> ApiResult<Dashboard> {
                 || has_rows(c, &biz, "customer_invoices")?,
             shortfall,
             missing: missing_payouts(c, &biz)?,
-            unmatched_deposits: unexplained_list
-                .iter()
-                .filter(|l| l.r#ref.kind == RefKind::BankTransaction)
-                .count(),
             due_amount: match &due {
                 Avail::Ok { data } => data.amount.minor,
                 Avail::NotAvailable { .. } => 0,
             },
-            unexplained_count: unexplained_list.len() as i64,
+            suggested_count: deposit_status.as_ref().map_or(0, |d| d.suggested.count),
+            unexplained_count: deposit_status.as_ref().map_or(0, |d| d.unexplained.count),
             gauge_ppm: match &gauge {
                 Avail::Ok { data } => Some(data.value_ppm),
                 Avail::NotAvailable { .. } => None,
@@ -1029,6 +1022,8 @@ pub fn get(ctx: &Ctx, req: DashboardReq) -> ApiResult<Dashboard> {
             cash_movement: cash_movement(c, &biz)?,
             money_out_by_category: money_out_by_category.clone(),
             priority_items: priority_items(c, &biz)?,
+            deposit_status: deposit_status.clone(),
+            open_exceptions_count: crate::exceptions::open_count(c, id)?,
             collision_week: collision_week(&biz, &projection, c)?,
         })
     })

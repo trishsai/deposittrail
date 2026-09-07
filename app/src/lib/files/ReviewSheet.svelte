@@ -1,23 +1,21 @@
 <script lang="ts">
   // Every row of one imported file: the original text beside what was read, or why it was not.
-  // A row that did not get in can be corrected into a new file, which goes through the same
-  // guided import. The original file is never altered.
+  // A row that did not get in can be fixed, used as it is or left out, here and one at a time or
+  // together. The file's own text is never altered, and every decision can be undone.
   import { untrack } from 'svelte';
   import { call } from '../api/client';
-  import type { EvidenceRow, ImportDetail, ImportRow, RowOutcome } from '../api/types';
+  import type { EvidenceRow, ImportDetail, ImportRow, RowAction, RowOutcome, RowReason } from '../api/types';
   import { openRef, surface } from '../evidence/open';
   import { count, day, money, plural } from '../format';
-  import { closeLayer, openLayer } from '../stage/layers.svelte';
-  import { app } from '../state/app.svelte';
+  import { openLayer } from '../stage/layers.svelte';
+  import { app, changed } from '../state/app.svelte';
   import { problem, say } from '../state/toast.svelte';
   import Button from '../ui/Button.svelte';
   import SheetFrame from '../ui/SheetFrame.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import Outcome from './Outcome.svelte';
   import Virtual from './Virtual.svelte';
-  import { breakable, kinds, outcomes } from './labels';
-  import { take } from './intake.svelte';
-  import { fileSource } from './queue.svelte';
+  import { breakable, isPdfKind, kinds, outcomes } from './labels';
 
   let { batch, focus }: { batch: number; focus?: number } = $props();
 
@@ -31,10 +29,12 @@
   let read = $state.raw(new Map<string, EvidenceRow>());
   let list: Virtual<ImportRow> | undefined = $state(),
     active = $state(0);
-  /** Corrections being written, by source row id: the cell values the owner will import. */
-  let fixes = $state<Record<number, string[]>>({});
-
-  const fixable = (o: RowOutcome) => o === 'rejected' || o === 'needs_review';
+  /** The row being fixed, and its values as the owner has them so far. */
+  let draft = $state<{ id: number; values: string[] } | null>(null);
+  /** Why a row could not take the last decision, by source row id. */
+  let refused = $state.raw(new Map<number, RowReason[]>());
+  let working = $state(false),
+    stay = false;
 
   async function load(cursor: string | null) {
     const business = app.business?.id;
@@ -47,7 +47,7 @@
         batch_id: batch,
         outcome: filter === 'all' ? null : (filter as RowOutcome),
         search: search.trim() || null,
-        page: { cursor, limit: 200 },
+        page: { cursor, limit: cursor ? 200 : Math.min(500, Math.max(200, rows.length)) },
         from_source_row: !cursor && filter === 'all' && !search ? (focus ?? null) : null,
       });
       if (mine !== turn) return;
@@ -55,11 +55,14 @@
       rows = cursor ? [...rows, ...r.rows] : r.rows;
       error = '';
       void readAs(r.rows, mine);
-      if (!cursor) {
+      // After a decision the list keeps its place, so the next row is under the pointer.
+      if (!cursor && stay) active = Math.max(0, Math.min(active, rows.length - 1));
+      else if (!cursor) {
         list?.rewind();
         const at = focus ? rows.findIndex((x) => x.source.source_row_id === focus) : -1;
         if (at >= 0) void list?.reveal(at);
       }
+      stay = false;
     } catch (e) {
       if (mine === turn) error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -99,9 +102,22 @@
   };
 
   const selected = $derived(rows[active] ?? null);
-  const draft = $derived(selected ? fixes[selected.source.source_row_id] : undefined);
-  const columns = $derived(rows[0]?.raw.map((f) => f.field) ?? []);
-  const fixing = $derived(Object.keys(fixes).length);
+  const id = $derived(selected?.source.source_row_id ?? 0);
+  // Values read from a document are checked on the document itself.
+  const pdf = $derived(!!info && isPdfKind(info.batch.source_kind));
+  const decides = $derived(info?.batch.status === 'committed' && !pdf);
+  /** The selected row under the file's own headings. A row cut short still shows the ones it lacks. */
+  const cells = $derived.by(() => {
+    const raw = selected?.raw ?? [];
+    const rest = pdf ? [] : (info?.columns.slice(raw.length) ?? []);
+    return [...raw, ...rest.map((field) => ({ field, value: '' }))];
+  });
+  const fixing = $derived(draft?.id === id ? draft : null);
+  const edits = $derived(
+    fixing
+      ? cells.flatMap((f, i) => (fixing.values[i] === f.value ? [] : [{ field: f.field, value: fixing.values[i]! }]))
+      : [],
+  );
   const options = $derived.by(() => {
     const c = info?.batch.counts;
     return [
@@ -110,6 +126,7 @@
       { id: 'needs_review', label: c ? `Review ${count(c.needs_review)}` : 'Review' },
       { id: 'rejected', label: c ? `Rejected ${count(c.rejected)}` : 'Rejected' },
       { id: 'duplicate', label: c ? `Duplicate ${count(c.duplicate)}` : 'Duplicate' },
+      ...(c?.skipped || filter === 'skipped' ? [{ id: 'skipped', label: `Left out ${count(c?.skipped ?? 0)}` }] : []),
     ];
   });
   // The file's own values and what was read from them, field by field.
@@ -161,31 +178,53 @@
     ];
   }
 
-  const cells = (r: ImportRow) => r.raw.map((f) => f.value);
-  const correct = (r: ImportRow) => (fixes[r.source.source_row_id] = cells(r));
-  const leave = (r: ImportRow) => {
-    const next = { ...fixes };
-    delete next[r.source.source_row_id];
-    fixes = next;
+  const DONE: Record<RowAction, [string, string]> = {
+    fix: ['Row fixed and added to your records.', ''],
+    accept: ['Row added to your records.', 'rows added to your records.'],
+    skip: ['Row left out.', 'rows left out.'],
   };
-  const correctAll = () => {
-    for (const r of rows) if (fixable(r.outcome)) fixes[r.source.source_row_id] ??= cells(r);
-  };
-
-  async function importFixes(e: Event) {
-    const from = surface(e);
-    const quote = (v: string) => (/[",\n\r]/.test(v) || v !== v.trim() ? `"${v.replace(/"/g, '""')}"` : v);
-    const text = [columns, ...Object.values(fixes)].map((r) => r.map(quote).join(',')).join('\n') + '\n';
-    const stem = (info?.batch.file_name ?? 'file').replace(/\.[^.]+$/, '');
+  async function decide(ids: number[], action: RowAction) {
+    const business = app.business?.id;
+    if (!business || working) return;
+    working = true;
     try {
-      const source = await fileSource(new File([text], `${stem} corrections.csv`));
-      closeLayer();
-      await take([source], from);
-      say(`${plural(fixing, 'corrected row')} ready to check. The original file is unchanged.`);
-    } catch (err) {
-      problem(err);
+      const r = await call('import_rows_resolve', {
+        business_id: business,
+        source_row_ids: ids,
+        action,
+        values: action === 'fix' ? $state.snapshot(edits) : null,
+      });
+      refused = new Map(r.rows.flatMap((x) => (x.applied ? [] : [[x.source_row_id, x.reasons]])));
+      const made = r.rows.flatMap((x) => (x.applied && x.correction_id != null ? [x.correction_id] : []));
+      if (made.length) {
+        draft = null;
+        stay = true;
+        changed();
+        const [one, many] = DONE[action];
+        const rest = r.refused
+          ? ` ${plural(r.refused, 'row')} still ${r.refused === 1 ? 'needs' : 'need'} a look.`
+          : '';
+        say((made.length === 1 ? one : `${count(made.length)} ${many}`) + rest, { undo: () => takeBack(made) });
+      } else if (ids.length > 1) say('None of these rows can be used as they are. Each one says why.');
+    } catch (e) {
+      problem(e);
+    } finally {
+      working = false;
     }
   }
+  async function takeBack(correction_ids: number[]) {
+    try {
+      await call('import_rows_undo', { business_id: app.business!.id, correction_ids });
+      stay = true;
+      changed();
+      say(correction_ids.length === 1 ? 'Decision undone.' : `${count(correction_ids.length)} decisions undone.`);
+    } catch (e) {
+      problem(e);
+    }
+  }
+  const ids = () => rows.map((r) => r.source.source_row_id);
+  const shown = $derived(info?.next_cursor ? `the ${count(rows.length)} shown` : `all ${count(rows.length)}`);
+  const focusFirst = (node: HTMLElement) => node.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
   async function undo(e: Event) {
     try {
       openLayer(surface(e), (await import('./UndoSheet.svelte')).default, { batch }, 'Undo import');
@@ -229,7 +268,11 @@
     {:else if info && !rows.length}
       <p class="note">
         {search || filter !== 'all'
-          ? `No ${filter === 'all' ? '' : outcomes[filter as RowOutcome].label.toLowerCase() + ' '}rows match.`
+          ? search
+            ? 'No rows match that search.'
+            : filter === 'needs_review'
+              ? 'No row waits for a decision.'
+              : `No row is ${outcomes[filter as RowOutcome].label.toLowerCase()}.`
           : 'This file has no rows.'}
       </p>
     {/if}
@@ -259,9 +302,7 @@
               </span>
             {/each}
             <span>
-              {#if fixes[r.source.source_row_id]}<small class="mark">Being corrected</small>{:else}<Outcome
-                  outcome={r.outcome}
-                />{/if}
+              <Outcome outcome={r.outcome} label={r.correction?.action === 'fix' ? 'Fixed by you' : undefined} />
             </span>
           </button>
         {/snippet}
@@ -271,11 +312,13 @@
   {#snippet footer()}
     {#if info?.batch.status === 'committed'}<Button size="s" tone="quiet" onclick={undo}>Undo this import</Button>{/if}
     <span class="grow"></span>
-    {#if fixing}
-      <Button size="s" onclick={() => (fixes = {})}>Discard corrections</Button>
-      <Button tone="dark" onclick={importFixes}>Check {plural(fixing, 'corrected row')}</Button>
-    {:else if (filter === 'rejected' || filter === 'needs_review') && rows.length && info?.batch.status === 'committed'}
-      <Button size="s" onclick={correctAll}>Correct all {count(rows.length)} shown</Button>
+    {#if decides && !search && rows.length > 1 && (filter === 'rejected' || filter === 'needs_review')}
+      <Button size="s" disabled={working} onclick={() => decide(ids(), 'skip')}>Leave out {shown}</Button>
+      {#if filter === 'needs_review'}
+        <Button size="s" tone="dark" busy={working} onclick={() => decide(ids(), 'accept')}>
+          Use {shown} as they are
+        </Button>
+      {/if}
     {/if}
   {/snippet}
 </SheetFrame>
@@ -287,37 +330,83 @@
         <h2>Row {count(selected.source.row_number)}</h2>
         <Outcome outcome={selected.outcome} />
       </div>
-      {#each selected.reasons as r}<p class="why">{r.message}</p>{/each}
-      <dl>
-        {#each selected.raw as f, i (i)}
-          <dt>{f.field}</dt>
-          <dd>
-            {#if draft}<input
-                autocomplete="off"
-                class="field"
-                aria-label={f.field}
-                bind:value={fixes[selected.source.source_row_id]![i]}
-              />
-            {:else}{f.value || '—'}{/if}
-          </dd>
-        {/each}
-      </dl>
-      <div class="acts">
-        {#if draft}<Button size="s" onclick={() => leave(selected)}>Leave this row out</Button>
-        {:else if fixable(selected.outcome) && info?.batch.status === 'committed'}
-          <Button size="s" tone="dark" onclick={() => correct(selected)}>Correct this row</Button>
-        {/if}
-        {#if selected.record}<Button
-            size="s"
-            icon="open"
-            onclick={(e) => openRef(surface(e), selected.record!, `Row ${selected.source.row_number}`)}
-          >
-            Open the record
-          </Button>{/if}
-      </div>
-      {#if selected.outcome === 'duplicate'}<p class="dim">
-          This line is already in your records, so it is not counted twice.
-        </p>{/if}
+      {#each refused.get(id) ?? selected.reasons as r}<p class="why" role={refused.has(id) ? 'alert' : undefined}>
+          {r.message}
+        </p>{/each}
+      {#if selected.correction}{const c = $derived(selected.correction)}
+        <div class="told">
+          <p>
+            {c.action === 'fix'
+              ? 'You fixed this row'
+              : c.action === 'skip'
+                ? 'You left this row out'
+                : 'You used this row as it is'} on {day(c.at, app.business?.as_of_date ?? undefined)}.
+          </p>
+          <Button size="s" onclick={() => takeBack([c.id])}>Undo</Button>
+        </div>
+      {/if}
+      {#if fixing}
+        <form
+          {@attach focusFirst}
+          onsubmit={(e) => {
+            e.preventDefault();
+            if (edits.length) void decide([id], 'fix');
+          }}
+        >
+          {#each cells as f, i (i)}
+            <label>
+              {f.field}
+              <input autocomplete="off" class="field" bind:value={fixing.values[i]} />
+              {#if fixing.values[i] !== f.value}<small>The file says {f.value || 'nothing'}</small>{/if}
+            </label>
+          {/each}
+          <div class="acts">
+            <Button size="s" tone="dark" type="submit" busy={working} disabled={!edits.length}>Save this row</Button>
+            <Button size="s" onclick={() => (draft = null)}>Cancel</Button>
+          </div>
+        </form>
+      {:else}
+        <dl>
+          {#each cells as f, i (i)}
+            {const fix = $derived(selected.correction?.values.find((v) => v.field === f.field))}
+            <dt>{f.field}</dt>
+            <dd>
+              {fix ? fix.value : f.value || 'Empty'}{#if fix}<small>The file says {f.value || 'nothing'}</small>{/if}
+            </dd>
+          {/each}
+        </dl>
+        <div class="acts">
+          {#if decides && !selected.correction && selected.outcome !== 'accepted' && selected.outcome !== 'skipped'}
+            <Button size="s" tone="dark" onclick={() => (draft = { id, values: cells.map((f) => f.value) })}>
+              Fix this row
+            </Button>
+            {#if selected.outcome !== 'rejected'}<Button
+                size="s"
+                disabled={working}
+                onclick={() => decide([id], 'accept')}
+              >
+                {selected.outcome === 'duplicate' ? 'Count it anyway' : 'Use it as it is'}
+              </Button>{/if}
+            {#if selected.outcome !== 'duplicate'}<Button
+                size="s"
+                disabled={working}
+                onclick={() => decide([id], 'skip')}
+              >
+                Leave it out
+              </Button>{/if}
+          {/if}
+          {#if selected.record}<Button
+              size="s"
+              icon="open"
+              onclick={(e) => openRef(surface(e), selected.record!, `Row ${selected.source.row_number}`)}
+            >
+              Open the record
+            </Button>{/if}
+        </div>
+        {#if selected.outcome === 'duplicate'}<p class="dim">
+            This line is already in your records, so it is not counted twice.
+          </p>{/if}
+      {/if}
     {/if}
   </div>
 {/snippet}
@@ -421,10 +510,6 @@
     text-decoration: underline dotted;
     text-underline-offset: 3px;
   }
-  .mark {
-    font-size: var(--t-micro);
-    font-weight: 600;
-  }
   @container (max-width: 640px) {
     .head,
     .r {
@@ -474,8 +559,36 @@
     user-select: text;
     -webkit-user-select: text;
   }
-  dd input {
+  dd small,
+  form small {
+    display: block;
+    color: var(--ink-3);
+    font-size: var(--t-micro);
+    overflow-wrap: anywhere;
+  }
+  form {
+    display: grid;
+    gap: 9px;
+  }
+  label {
+    display: grid;
+    gap: 3px;
+    color: var(--ink-2);
+    font-size: var(--t-micro);
+    overflow-wrap: anywhere;
+  }
+  label input {
     height: 34px;
+  }
+  .told {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 9px 9px 14px;
+    border-radius: 18px;
+    background: var(--sheet-2);
+    font-size: var(--t-label);
   }
   .acts {
     display: flex;

@@ -1,4 +1,4 @@
-//! Types shared by every screen. Owner: architect.
+//! Types shared by every screen.
 
 use serde_json::Value;
 
@@ -156,6 +156,49 @@ dto! {
         /// Sum over all rows of the set, not only this page; equals the figure drilled from.
         pub total: Option<Money>,
         pub next_cursor: Option<String>,
+        /// Set by `unmatched_list` for bank deposits: the same figures Home and the brief state.
+        pub deposit_status: Option<DepositStatus>,
+    }
+
+    /// Where a deposit stands. A deposit is money in that is not a move between your accounts.
+    #[derive(Copy, PartialEq, Eq)]
+    pub enum DepositState {
+        /// A confirmed match, or explained by its kind (cash, interest, loan advance).
+        Confirmed,
+        /// At least one suggested match waits for the owner.
+        Suggested,
+        /// Nothing found.
+        Unexplained,
+    }
+
+    pub struct DepositTally {
+        pub count: i64,
+        pub amount: Money,
+        pub drill: Drill,
+    }
+
+    /// Deposits counted as explained because of what they are.
+    pub struct KindTally {
+        /// `cash_deposit`, `interest` or `loan_advance`.
+        pub kind: String,
+        pub label: String,
+        pub count: i64,
+        pub amount: Money,
+    }
+
+    /// The three states of every deposit. `confirmed.amount + suggested.amount +
+    /// unexplained.amount = total`. A difference left on a confirmed match counts in
+    /// `unexplained` (as one item with the difference as its amount).
+    pub struct DepositStatus {
+        /// `null` means every imported deposit up to the as-of date.
+        pub period: Option<Period>,
+        pub total_count: i64,
+        pub total: Money,
+        pub confirmed: DepositTally,
+        pub suggested: DepositTally,
+        pub unexplained: DepositTally,
+        pub explained_by_kind: Vec<KindTally>,
+        pub definition: String,
     }
 
     pub struct TimelineEvent {

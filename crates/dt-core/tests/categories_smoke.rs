@@ -1,4 +1,4 @@
-//! Calls the package D ops that the scenario tests do not reach.
+//! Calls the operations that the scenario tests do not reach.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod payables_support;

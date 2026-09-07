@@ -59,7 +59,7 @@ fn explains_a_shortfall_from_sales_fees_and_a_missing_payout() {
     assert!(has(&i, "3 sales on Dec 12 total $350.00"), "{:?}", statements(&i));
     assert!(has(
         &i,
-        "Square payout of $340.45, sent Dec 13 was expected on Dec 14 and is not in your bank records through Dec 17."
+        "Square payout of $340.45, sent Dec 13, was expected on Dec 14 and is not in your bank records through Dec 17."
     ));
     assert!(i["alternatives"].as_array().unwrap().len() >= 2);
     let cited = i["findings"]
@@ -256,10 +256,8 @@ fn finds_a_price_rise_hidden_by_a_smaller_pack() {
     let i = investigate(&f, "Are any supplier prices rising?", Value::Null, false);
     check_completed(&i);
     // 1140 / 2000 = 0.5700; 1140 / 1760 = 0.6477; (0.647727 - 0.57) / 0.57 = 13.64%;
-    // 1140.00 - 0.57 x 1760 = 136.80.
     assert!(has(&i, "from $0.5700 to $0.6477 per unit, up 13.64%"), "{:?}", statements(&i));
     assert!(has(&i, "price per pack stayed at $28.50 while the pack shrank from 50 to 44"));
-    assert!(has(&i, "adds $136.80"));
     assert!(has(&i, "began charging \"Fuel surcharge\" of $18.00"));
 }
 

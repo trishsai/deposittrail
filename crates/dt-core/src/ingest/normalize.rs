@@ -1,6 +1,5 @@
 //! Turn mapped cells into typed values. Original text is kept in `source_rows`; nothing is
 //! guessed: an unreadable value rejects the row, an ambiguous one marks it needs-review.
-//! Owner: package A.
 
 use std::collections::BTreeMap;
 
@@ -10,7 +9,7 @@ use jiff::tz::TimeZone;
 use crate::api::types::{
     ColumnAssignment, FieldValue, ParseOptions, RowOutcome, RowReason, SourceKind,
 };
-use crate::dates::{DateOrder, parse_numeric};
+use crate::dates::{DateOrder, parse_iso, parse_numeric};
 use crate::error::{ApiError, ApiResult};
 use crate::ingest::csv::RawRow;
 use crate::ingest::profiles::{FieldType, TargetField, fields};
@@ -88,21 +87,11 @@ impl Parsed {
             field: field.map(String::from),
         });
     }
+}
 
-    pub fn normalized(&self, currency: &str) -> Vec<FieldValue> {
-        self.values
-            .iter()
-            .map(|(k, v)| FieldValue {
-                field: (*k).to_string(),
-                value: match v {
-                    Val::Text(s) => s.clone(),
-                    Val::Money(m) => Money::new(*m, currency).format_plain(),
-                    Val::Date { date, at } => at.clone().unwrap_or_else(|| date.clone()),
-                    Val::Micro(q) => micro_text(*q),
-                },
-            })
-            .collect()
-    }
+/// "Dec 1, 2026"; the text itself if it is not a stored date.
+pub fn dated(date: &str) -> String {
+    parse_iso(date).map_or_else(|_| date.to_string(), |d| d.strftime("%b %-d, %Y").to_string())
 }
 
 pub fn micro_text(value: i64) -> String {
@@ -472,6 +461,25 @@ impl Normalizer {
                 row.cells.get(i).is_some_and(|c| c.chars().any(|x| x.is_ascii_digit()))
             });
         labelled && !has_date
+    }
+
+    /// What was read from a row, in the order of the file's columns, written for reading.
+    /// The cells themselves travel beside this, untouched.
+    pub fn shown(&self, parsed: &Parsed) -> Vec<FieldValue> {
+        let mut columns = self.columns.clone();
+        columns.sort_by_key(|&(_, i)| i);
+        columns
+            .iter()
+            .filter_map(|(def, _)| {
+                let value = match parsed.values.get(def.name)? {
+                    Val::Text(s) => s.clone(),
+                    Val::Money(m) => Money::new(*m, &self.currency).to_string(),
+                    Val::Date { date, .. } => dated(date),
+                    Val::Micro(q) => micro_text(*q),
+                };
+                Some(FieldValue { field: def.name.to_string(), value })
+            })
+            .collect()
     }
 
     pub fn parse(&self, row: &RawRow) -> Parsed {

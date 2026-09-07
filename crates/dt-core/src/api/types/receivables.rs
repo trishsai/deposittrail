@@ -1,4 +1,4 @@
-//! Customers, invoices, reminders and promises. Owner: package D.
+//! Customers, invoices, reminders and promises.
 
 use super::{Drill, EvidenceRow, IsoDate, Money, PageReq, RecordRef, SourceRef};
 

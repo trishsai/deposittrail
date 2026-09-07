@@ -1,6 +1,4 @@
 //! Headless use: generate and import files, print the home-screen report, time operations.
-//!
-//! Owner: architect (skeleton); packages extend their commands.
 
 mod bench;
 
@@ -57,8 +55,8 @@ fn run(args: &[&str]) -> Result<bool, Box<dyn std::error::Error>> {
             let args = json!({ "business_id": business.parse::<i64>()? });
             print(&dispatch(&open(dir)?, "dashboard_get", args)?);
         }
-        ["call", dir, op] => print(&dispatch(&open(dir)?, op, Value::Null)?),
-        ["call", dir, op, json] => print(&dispatch(&open(dir)?, op, serde_json::from_str(json)?)?),
+        ["call", dir, op] => call(dir, op, Value::Null)?,
+        ["call", dir, op, json] => call(dir, op, serde_json::from_str(json)?)?,
         ["bench", dir] => print(&bench::run(dir.as_ref(), None)?),
         ["bench", dir, business] => {
             print(&bench::run(dir.as_ref(), Some(business.parse()?))?);
@@ -73,6 +71,25 @@ fn run(args: &[&str]) -> Result<bool, Box<dyn std::error::Error>> {
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+/// Run one operation. A job it starts is waited for, because it would die with this process;
+/// what is printed is then the finished job.
+fn call(dir: &str, op: &str, args: Value) -> Result<(), Box<dyn std::error::Error>> {
+    let ctx = open(dir)?;
+    let reply = dispatch(&ctx, op, args)?;
+    let started = reply.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("job_id"));
+    let Some(id) = started.and_then(Value::as_i64) else {
+        print(&reply);
+        return Ok(());
+    };
+    ctx.jobs.wait(id);
+    let job = dispatch(&ctx, "job_get", json!({ "job_id": id }))?;
+    print(&job);
+    if job["status"] != "succeeded" {
+        return Err(format!("the job did not succeed: {}", job["status"]).into());
+    }
+    Ok(())
 }
 
 fn sample(out: &str, seed: u32) -> Result<(), dt_sample::SampleError> {

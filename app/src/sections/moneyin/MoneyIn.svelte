@@ -40,45 +40,37 @@
       );
   });
 
-  // What waits for the owner. Nothing here adds or subtracts: each number is a count the
-  // engine gave. `unexplained` stays unknown until the engine separates deposits with a
-  // suggestion from deposits with none.
-  const counts = query('routes_list', () => app.business && { business_id: app.business.id, page: { limit: 1 } });
-  const inState = (s: string) => counts.data?.counts.find((c) => c.state === s)?.count ?? 0;
-  const status = $derived({
-    missing: inState('missing'),
-    unexplained: null as number | null,
-    suggested: inState('uncertain'),
-  });
+  // What waits for the owner, from the same deposit figures Home and the brief state. A route is
+  // missing when a payout never arrived or when nothing explains a deposit.
+  const routes = query('routes_list', () => app.business && { business_id: app.business.id, page: { limit: 1 } });
+  const deposits = $derived(routes.data?.deposit_status);
+  const lost = $derived(
+    (routes.data?.counts.find((c) => c.state === 'missing')?.count ?? 0) - (deposits?.unexplained.count ?? 0),
+  );
+  const nothing = $derived(deposits?.unexplained.count ?? 0),
+    suggested = $derived(deposits?.suggested.count ?? 0);
   let filter = $state('decide');
-  const deposits = $derived(unmatched.data?.total_count ?? 0);
   const through = $derived(latest.data?.rows[0]?.date);
   const needs = $derived(
     [
       {
-        n: status.missing,
-        text: status.missing === 1 ? 'One payout has not arrived' : `${count(status.missing)} payouts have not arrived`,
+        n: lost,
+        text: lost === 1 ? 'One payout has not arrived' : `${count(lost)} payouts have not arrived`,
         filter: 'missing',
       },
       {
-        n: status.unexplained ?? 0,
-        text:
-          status.unexplained === 1
-            ? 'One deposit nothing explains'
-            : `${count(status.unexplained ?? 0)} deposits nothing explains`,
-        filter: 'all',
+        n: nothing,
+        text: nothing === 1 ? 'One deposit nothing explains' : `${count(nothing)} deposits nothing explains`,
+        filter: 'missing',
       },
       {
-        n: status.suggested,
-        text:
-          status.suggested === 1
-            ? 'One suggested match to confirm'
-            : `${count(status.suggested)} suggested matches to confirm`,
+        n: suggested,
+        text: suggested === 1 ? 'One suggested match to confirm' : `${count(suggested)} suggested matches to confirm`,
         filter: 'uncertain',
       },
     ].filter((x) => x.n > 0),
   );
-  const statement = $derived(!counts.data ? '' : (needs[0]?.text ?? 'Every deposit is explained'));
+  const statement = $derived(!routes.data ? '' : (needs[0]?.text ?? 'Every deposit is explained'));
   async function openSheet(from: HTMLElement, which: 'queue' | 'rules') {
     try {
       const view = which === 'queue' ? await import('./QueueSheet.svelte') : await import('./RulesSheet.svelte');
@@ -135,12 +127,12 @@
   </header>
   <div class="say">
     <h1>{statement}</h1>
-    {#if counts.data}
+    {#if routes.data}
       <ul>
-        {#each needs.slice(1) as x (x.filter)}<li>
+        {#each needs.slice(1) as x (x.text)}<li>
             <button class="door" onclick={() => (filter = x.filter)}>{x.text}</button>
           </li>{/each}
-        {#if deposits && unmatched.data?.total}<li>
+        {#if unmatched.data?.total_count && unmatched.data.total}<li>
             <button
               class="door"
               onclick={(e) =>
@@ -162,7 +154,7 @@
             : ''}
       </p>
     {/if}
-    {#if counts.error || unmatched.error}<p role="alert">{(counts.error ?? unmatched.error)!.message}</p>{/if}
+    {#if routes.error || unmatched.error}<p role="alert">{(routes.error ?? unmatched.error)!.message}</p>{/if}
   </div>
 
   {#if route}

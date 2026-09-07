@@ -20,8 +20,10 @@ const status: Record<BillStatus, { tone: Tone; icon: string; label: string }> = 
   void: { tone: 'unsure', icon: 'x', label: 'Void' },
   disputed: { tone: 'unsure', icon: 'gap', label: 'Disputed' },
 };
-export const unpaid = (b: BillSummary) => !['paid', 'void'].includes(b.status);
+export const unpaid = (b: BillSummary) => !b.duplicate_of && !['paid', 'void'].includes(b.status);
 export const billState = (b: BillSummary) =>
-  unpaid(b) && b.flags.includes('overdue')
-    ? { tone: 'late' as Tone, icon: 'clock', label: 'Overdue' }
-    : status[b.status];
+  b.duplicate_of
+    ? { tone: 'wait' as Tone, icon: 'copy', label: 'Copy, not counted' }
+    : unpaid(b) && b.flags.includes('overdue')
+      ? { tone: 'late' as Tone, icon: 'clock', label: 'Overdue' }
+      : status[b.status];

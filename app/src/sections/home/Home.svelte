@@ -76,14 +76,10 @@
     if (route) void openRef(from, s?.ref && s.stage !== 'sale' && s.stage !== 'processor' ? s.ref : route.ref, title);
   };
 
-  // What customers owe past its date, and how many review items are really open.
+  // What customers owe past its date, and how many review items are open.
   const recv = query('receivables_overview', () => (app.business ? { business_id: app.business.id } : null));
   const overdue = $derived(recv.data?.state === 'ok' ? recv.data.data : null);
-  const review = query(
-    'exceptions_list',
-    () => app.business && { business_id: app.business.id, status: 'open', page: { limit: 1 } },
-  );
-  const open = $derived(review.data?.total_count);
+  const open = $derived(d?.open_exceptions_count);
 
   // One category at a time tints the workspace.
   let picked = $state<number | null>(null),
@@ -413,7 +409,9 @@
     <Panel class="split" r={36} ring={7} fill="var(--well-2)" edge="none">
       <div class="sp">
         {#if d.cash_available.state === 'ok'}{const c = $derived(d.cash_available.data)}
-          <div><span>Available cash</span><b class="num">{money(c.amount, { whole: true })}</b></div>
+          <div title={c.accounts_label}>
+            <span>Available cash</span><b class="num">{money(c.amount, { whole: true })}</b>
+          </div>
           <Orb
             size={32}
             label="Open account balances"

@@ -562,3 +562,78 @@ fn an_lf_file_imports_every_row() {
 fn a_crlf_file_imports_every_row() {
     every_row_arrives_with("\r\n");
 }
+
+#[test]
+fn a_rejected_or_held_row_can_be_fixed_skipped_taken_and_undone() {
+    let s = shop();
+    let first = "Date,Description,Amount,Balance\n\
+        12/14/2026,SQUARE INC TRANSFER,482.10,10482.10\n\
+        12/15/2026,COFFEE SUPPLY CO,oops,10362.10\n\
+        12/15/2026,BANK FEE,-5.00,10357.10\n\
+        12/15/2026,BANK FEE,-5.00,10357.10\n";
+    let done = s.import("checking.csv", first);
+    // The line without an amount is rejected; the fee listed twice is held as a repeat.
+    assert_eq!(counts(&done), (2, 0, 1, 1));
+    let detail = |outcome: &str| {
+        let d =
+            s.op("import_get", json!({ "batch_id": done.batch_id, "outcome": outcome })).unwrap();
+        d["rows"][0].clone()
+    };
+    let bad = detail("rejected")["source"]["source_row_id"].as_i64().unwrap();
+    let repeat = detail("duplicate")["source"]["source_row_id"].as_i64().unwrap();
+    let total = "SELECT coalesce(sum(amount_minor), 0) FROM bank_transactions";
+    assert_eq!(s.int(total), 48_210 - 500);
+    let resolve = |ids: &[i64], action: &str, values: Value| {
+        s.op(
+            "import_rows_resolve",
+            json!({ "source_row_ids": ids, "action": action, "values": values }),
+        )
+        .unwrap()
+    };
+
+    // Taken as it is, the unreadable line stays refused and nothing changes.
+    let refused = resolve(&[bad], "accept", Value::Null);
+    assert_eq!((refused["applied"].as_i64(), refused["refused"].as_i64()), (Some(0), Some(1)));
+    assert_eq!(s.int(total), 47_710);
+
+    let fixed = resolve(&[bad], "fix", json!([{ "field": "Amount", "value": "-120.00" }]));
+    assert_eq!(fixed["rows"][0]["applied"], true, "{fixed}");
+    assert_eq!(fixed["rows"][0]["record"]["kind"], "bank_transaction");
+    assert_eq!(s.int(total), 35_710);
+    let row = detail("accepted");
+    let now = s.op("import_get", json!({ "batch_id": done.batch_id })).unwrap();
+    let corrected = now["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["source"]["source_row_id"] == bad)
+        .unwrap();
+    // The file's own text is kept beside the correction.
+    assert_eq!(corrected["raw"][2]["value"], "oops", "{corrected} {row}");
+    assert_eq!(corrected["correction"]["values"][0]["value"], "-120.00");
+    assert_eq!(corrected["correction"]["actor"], "owner");
+    assert_eq!(
+        (now["batch"]["counts"]["accepted"].as_i64(), now["batch"]["counts"]["rejected"].as_i64()),
+        (Some(3), Some(0))
+    );
+
+    let taken = resolve(&[repeat], "accept", Value::Null);
+    assert_eq!(taken["applied"], 1, "{taken}");
+    assert_eq!(s.int(total), 35_210);
+
+    let ids: Vec<i64> =
+        [&fixed, &taken].iter().map(|r| r["rows"][0]["correction_id"].as_i64().unwrap()).collect();
+    let undone = s.op("import_rows_undo", json!({ "correction_ids": ids })).unwrap();
+    assert_eq!(undone["undone"], 2);
+    assert_eq!(s.int(total), 47_710);
+    assert_eq!(detail("rejected")["source"]["source_row_id"], bad);
+    assert_eq!(detail("duplicate")["source"]["source_row_id"], repeat);
+
+    let skipped = resolve(&[bad, repeat], "skip", Value::Null);
+    assert_eq!(skipped["applied"], 2);
+    assert_eq!(s.int("SELECT count(*) FROM source_rows WHERE outcome = 'skipped'"), 2);
+    assert_eq!(s.int("SELECT count(*) FROM audit_events WHERE action LIKE 'import.row_%'"), 6);
+    // Undoing the whole file still works and takes the decisions with it.
+    s.op("import_undo", json!({ "batch_id": done.batch_id })).unwrap();
+    assert_eq!(s.int("SELECT count(*) FROM row_corrections"), 0);
+}

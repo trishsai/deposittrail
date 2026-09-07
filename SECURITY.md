@@ -4,7 +4,10 @@ DepositTrail holds a business's money records on one computer. This page says wh
 against, how, and what it does not protect against. What data is kept and where is in
 [docs/PRIVACY.md](docs/PRIVACY.md).
 
-Please report a suspected security problem privately to the maintainers, not in a public issue.
+Please report a suspected security problem privately, not in a public issue: use "Report a
+vulnerability" on the [Security page](https://github.com/trishsai/deposittrail/security). If
+that button is not there, open an issue that asks for a private contact and gives no details.
+Do not send real financial records.
 
 ## What is protected
 

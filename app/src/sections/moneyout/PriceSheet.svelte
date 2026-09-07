@@ -2,7 +2,7 @@
   // Old pack beside new pack, the price per unit, and the arithmetic.
   import type { PriceChange } from '../../lib/api/types';
   import { openDrill, openRef } from '../../lib/evidence/open';
-  import { money, percent, quantity, unitPrice, words } from '../../lib/format';
+  import { day, money, percent, quantity, unitPrice, words } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
@@ -15,9 +15,13 @@
     return [a, b].map((v) => (v ? 150 * Math.sqrt(v / top) : 150));
   });
   const packs = $derived([
-    { when: 'Before', pack: change.previous_pack_micro, price: change.previous_unit_micro },
-    { when: 'Now', pack: change.current_pack_micro, price: change.current_unit_micro },
+    { when: 'Before', ...change.before },
+    { when: 'Now', ...change.after },
   ]);
+  // Two prices that are compared show the same number of decimals.
+  const digits = $derived(packs.some((p) => p.unit_price_micro % 10_000) ? 4 : 2);
+  const unit = $derived(change.after.order_unit ?? change.before.order_unit);
+  const asOf = $derived(app.business?.as_of_date ?? undefined);
 </script>
 
 <SheetFrame
@@ -34,12 +38,12 @@
   <div class="bags">
     {#each packs as p, i (p.when)}<figure>
         <div class={['bag', i && 'now']} style:width="{sizes[i]! * 0.82}px" style:height="{sizes[i]}px">
-          <span>{p.pack ? `${quantity(p.pack)} ${change.base_unit}` : p.when}</span>
+          <span>{p.pack_micro ? `${quantity(p.pack_micro)} ${p.base_unit}` : p.when}</span>
         </div>
         <figcaption>
-          <small>{p.when}</small>
-          <b class="num">{unitPrice(p.price, currency)}</b>
-          <small>{change.base_unit === 'each' ? 'each' : `per ${change.base_unit}`}</small>
+          <small>{p.when}, {day(p.date, asOf)}</small>
+          <b class="num">{unitPrice(p.unit_price_micro, currency, digits)}</b>
+          <small>{p.base_unit === 'each' ? 'each' : `per ${p.base_unit}`}</small>
         </figcaption>
       </figure>{/each}
   </div>
@@ -50,19 +54,33 @@
         <tr><th></th><th class="r">Before</th><th class="r">Now</th><th class="r">Change</th></tr>
       </thead>
       <tbody>
-        {#if change.previous_pack_micro && change.current_pack_micro}<tr>
+        {#if unit && unit !== change.base_unit}<tr>
+            <th scope="row">Price per {unit}</th>
+            {#each packs as p (p.when)}<td class="r num">{money(p.price)}</td>{/each}
+            <td class="r"></td>
+          </tr>{/if}
+        {#if change.before.pack_micro && change.after.pack_micro}<tr>
             <th scope="row">Pack size</th>
-            {#each packs as p (p.when)}<td class="r num">{quantity(p.pack!)} {change.base_unit}</td>{/each}
+            {#each packs as p (p.when)}<td class="r num">{quantity(p.pack_micro!)} {p.base_unit}</td>{/each}
             <td class="r"></td>
           </tr>{/if}
         <tr>
           <th scope="row">{change.base_unit === 'each' ? 'Price each' : `Price per ${change.base_unit}`}</th>
-          {#each packs as p (p.when)}<td class="r num">{unitPrice(p.price, currency)}</td>{/each}
+          {#each packs as p (p.when)}<td class="r num">{unitPrice(p.unit_price_micro, currency, digits)}</td>{/each}
           <td class="r num">+{percent(change.change_ppm)}</td>
+        </tr>
+        <tr>
+          <th scope="row">Bill</th>
+          {#each packs as p (p.when)}<td class="r">
+              <button class="lk" onclick={(e) => openRef(e.currentTarget, p.bill, `Bill of ${day(p.date, asOf)}`)}>
+                {day(p.date, asOf)}
+              </button>
+            </td>{/each}
+          <td class="r"></td>
         </tr>
       </tbody>
     </table>
-    <p class="note">{words(change.calculation, app.business?.as_of_date ?? undefined)}</p>
+    <p class="note">{words(change.calculation, asOf)}</p>
     {#if change.monthly_impact}<p>
         Estimated extra cost each month at the recent buying rate: <b class="num">{money(change.monthly_impact)}</b>. An
         estimate, not a bill.
@@ -121,5 +139,10 @@
   }
   p {
     margin-top: 10px;
+  }
+  .lk {
+    text-decoration: underline;
+    text-decoration-color: var(--ink-faint);
+    text-underline-offset: 3px;
   }
 </style>

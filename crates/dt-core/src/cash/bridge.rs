@@ -3,8 +3,6 @@
 //! Every bank row of the period lands in exactly one bank bucket, and sales, invoices,
 //! processor fees and refunds are added once and taken away once, so the steps add up to the
 //! change the rows explain. Whatever the stated balances show beyond that is its own step.
-//!
-//! Owner: package E.
 
 use jiff::civil::Date;
 use rusqlite::Connection;
@@ -293,23 +291,24 @@ pub fn build(
         c if c > 0 => format!("cash went up {}", biz.money(c)),
         c => format!("cash went down {}", biz.money(-c)),
     };
+    // An unfinished period is not held against a whole one: the earlier figure stands alone.
     let comparison = match previous_sales {
-        Some(p) if running => format!(
-            " ({} so far against {} for the whole previous period)",
-            biz.money(sales),
-            biz.money(p)
-        ),
+        Some(_) if running => String::new(),
         Some(p) if sales > p => format!(", up from {}", biz.money(p)),
         Some(p) if sales < p => format!(", down from {}", biz.money(p)),
         _ => String::new(),
     };
+    let mut headline = if running {
+        format!("{}: sales are {} so far, and {cash}.", period.label, biz.money(sales))
+    } else {
+        format!("{}: sales were {}{comparison}, and {cash}.", period.label, biz.money(sales))
+    };
+    if let (true, Some(p)) = (running, previous_sales) {
+        headline.push_str(&format!(" The whole previous period had {}.", biz.money(p)));
+    }
     Ok(Avail::Ok {
         data: Bridge {
-            headline: format!(
-                "{}: sales were {}{comparison}, and {cash}.",
-                period.label,
-                biz.money(sales)
-            ),
+            headline,
             period,
             sales: biz.money(sales),
             previous_sales: previous_sales.map(|p| biz.money(p)),

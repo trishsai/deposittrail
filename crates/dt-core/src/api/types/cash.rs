@@ -1,4 +1,4 @@
-//! Cash calendar, outlook, scenarios and bridge. Owner: package E.
+//! Cash calendar, outlook, scenarios and bridge.
 
 use super::{
     CategoryTag, Certainty, Drill, IsoDate, Money, Period, PeriodSelector, RecordRef, SourceRef,
@@ -69,7 +69,20 @@ dto! {
         pub scenario_id: Option<i64>,
     }
 
+    /// One day of a week. Every amount is a positive size.
+    pub struct WeekDay {
+        pub date: IsoDate,
+        /// Everything expected in and due out, confirmed or estimated.
+        pub inflows: Money,
+        pub outflows: Money,
+        /// The part of each that is only an estimate.
+        pub estimated_inflows: Money,
+        pub estimated_outflows: Money,
+    }
+
     pub struct WeekDetail {
+        /// All seven days, Monday first.
+        pub days: Vec<WeekDay>,
         pub summary: WeekSummary,
         pub opening_balance: Option<Money>,
         pub lowest_balance: Option<Money>,
@@ -142,6 +155,8 @@ dto! {
     }
 
     pub struct Outlook {
+        /// Which accounts `opening` adds up, such as "Checking".
+        pub accounts_label: String,
         pub as_of: IsoDate,
         pub opening: Money,
         pub horizon_days: u32,
@@ -176,6 +191,9 @@ dto! {
         pub name: String,
         pub adjustments: Vec<Adjustment>,
     }
+
+    /// What was removed, so it can be saved again to undo.
+    pub struct ScenarioDeleted { pub scenario: Scenario }
 
     pub struct Scenario {
         pub id: i64,

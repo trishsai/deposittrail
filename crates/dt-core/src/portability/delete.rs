@@ -1,7 +1,5 @@
 //! Deleting a business's local data.
 //!
-//! Owner: package F.
-//!
 //! Removes the business's rows and stored originals, then rewrites the database so the old
 //! text is not left in free pages or the write-ahead log. Generated pages, exports and safety
 //! copies inside the data folder may contain the business, so they are removed too. Files the

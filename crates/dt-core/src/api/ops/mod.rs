@@ -46,64 +46,69 @@ macro_rules! ops {
 }
 
 ops! {
-    // business (architect)
+    // business
     app_info => crate::business::app_info, Empty => AppInfo;
+    data_size => crate::business::data_size, Empty => DataSize;
     business_list => crate::business::list, Empty => Vec<Business>;
     business_create => crate::business::create, BusinessCreateReq => Business;
     business_update => crate::business::update, BusinessUpdateReq => Business;
     business_get => crate::business::detail, BusinessIdReq => BusinessDetail;
-    // settings (architect)
+    // settings
     settings_get => crate::settings::get, SettingsGetReq => Settings;
     settings_set => crate::settings::set, SettingsSetReq => Settings;
-    // jobs (architect)
+    // jobs
     job_get => crate::jobs::get_op, JobIdReq => Job;
     job_cancel => crate::jobs::cancel_op, JobIdReq => Ok;
     job_list => crate::jobs::list_op, JobListReq => Vec<Job>;
-    // audit (package F)
+    // audit
     audit_list => crate::audit::list, AuditListReq => AuditPage;
-    // portability::delete (package F)
+    // portability::delete
     delete_business_data => crate::portability::delete::delete_business, DeleteBusinessReq => Ok;
-    // portability::export (package F)
+    // portability::export
     export_business => crate::portability::export::export_business, ExportBusinessReq => ExportResult;
-    // portability::backup (package F)
+    // portability::backup
     backup_create => crate::portability::backup::create, BackupCreateReq => ExportResult;
     backup_inspect => crate::portability::backup::inspect, BackupReadReq => BackupInfo;
     backup_restore => crate::portability::backup::restore, BackupReadReq => BackupInfo;
-    // sample (package B)
+    // sample
     load_sample => crate::sample::load, LoadSampleReq => JobRef;
     sample_tour => crate::sample::tour, BusinessIdReq => Vec<TourScenario>;
-    // ingest (package A)
+    // ingest
     import_inspect => crate::ingest::inspect, ImportInspectReq => Inspection;
     import_preview => crate::ingest::preview, ImportPlanReq => ImportPreview;
     import_commit => crate::ingest::commit, ImportPlanReq => JobRef;
     import_list => crate::ingest::list, BusinessIdReq => Vec<ImportBatch>;
     import_get => crate::ingest::get, ImportGetReq => ImportDetail;
+    import_row_get => crate::ingest::row_get, ImportRowReq => ImportRowDetail;
     import_undo => crate::ingest::undo, ImportUndoReq => ImportUndoResult;
+    import_rows_resolve => crate::ingest::correct::resolve, RowResolveReq => RowResolveResult;
+    import_rows_undo => crate::ingest::correct::undo, RowUndoReq => RowUndoResult;
     template_list => crate::ingest::template_list, BusinessIdReq => Vec<ImportTemplate>;
     template_save => crate::ingest::template_save, TemplateSaveReq => ImportTemplate;
     template_delete => crate::ingest::template_delete, IdReq => Ok;
-    // ingest::pdf (package A)
+    // ingest::pdf
     pdf_page => crate::ingest::pdf::page, PdfPageReq => PdfPage;
     pdf_fields => crate::ingest::pdf::fields, PdfFieldsReq => Vec<PdfField>;
     pdf_confirm_field => crate::ingest::pdf::confirm_field, PdfConfirmReq => PdfField;
-    // dashboard (package E)
+    // dashboard
     dashboard_get => crate::dashboard::get, DashboardReq => Dashboard;
-    // brief (package E)
+    // brief
     brief_get => crate::brief::get, BriefReq => Brief;
-    // matching (package C)
+    // matching
     routes_list => crate::matching::routes_list, RoutesListReq => RouteList;
     route_get => crate::matching::route_get, RouteGetReq => RouteDetail;
+    match_preview => crate::matching::preview, MatchPreviewReq => MatchPreview;
     match_approve => crate::matching::approve, MatchDecideReq => DecisionResult;
     match_reject => crate::matching::reject, MatchDecideReq => DecisionResult;
     match_correct => crate::matching::correct, MatchCorrectReq => DecisionResult;
     match_split => crate::matching::split, MatchSplitReq => DecisionResult;
     decision_undo => crate::matching::undo, DecisionUndoReq => DecisionResult;
     unmatched_list => crate::matching::unmatched, UnmatchedReq => RowPage;
-    // rules (package C)
+    // rules
     match_rules_list => crate::rules::list, BusinessIdReq => Vec<MatchRule>;
     match_rules_update => crate::rules::update, MatchRuleUpdateReq => MatchRule;
     match_rules_disable => crate::rules::disable, MatchRuleDisableReq => MatchRule;
-    // exceptions (package C)
+    // exceptions
     exceptions_list => crate::exceptions::list, ExceptionsListReq => ExceptionList;
     exception_get => crate::exceptions::get, IdReq => ExceptionDetail;
     exception_resolve => crate::exceptions::resolve, NoteReq => ExceptionSummary;
@@ -111,9 +116,10 @@ ops! {
     exception_snooze => crate::exceptions::snooze, SnoozeReq => ExceptionSummary;
     exception_note => crate::exceptions::note, NoteReq => ExceptionSummary;
     exception_reopen => crate::exceptions::reopen, IdReq => ExceptionSummary;
-    // fees (package D)
+    // fees
     fees_overview => crate::fees::overview, FeesReq => Avail<FeesOverview>;
     fees_components => crate::fees::components, FeesReq => Vec<FeeComponent>;
+    fees_history => crate::fees::history, FeeHistoryReq => Vec<FeeHistoryMonth>;
     fees_line_items => crate::fees::line_items, FeeLineItemsReq => RowPage;
     fees_new_names => crate::fees::new_names, FeesReq => Vec<NewFeeName>;
     fees_unusual_increases => crate::fees::unusual_increases, FeesReq => Vec<FeeIncrease>;
@@ -126,22 +132,23 @@ ops! {
     fees_offer_delete => crate::fees::offer_delete, IdReq => Ok;
     fees_offers_compare => crate::fees::offers_compare, OffersCompareReq => Avail<OfferComparison>;
     fees_review_export => crate::fees::review_export, FeeExportReq => ExportResult;
-    // cash::calendar (package E)
+    // cash::calendar
     cash_calendar => crate::cash::calendar::calendar, CashCalendarReq => CashCalendar;
     cash_week_get => crate::cash::calendar::week_get, WeekGetReq => WeekDetail;
-    // cash::forecast (package E)
+    // cash::forecast
     cash_outlook => crate::cash::forecast::outlook, OutlookReq => Avail<Outlook>;
     cash_assumptions_list => crate::cash::forecast::assumptions_list, BusinessIdReq => Vec<Assumption>;
     cash_assumption_save => crate::cash::forecast::assumption_save, AssumptionSaveReq => Assumption;
     cash_assumption_delete => crate::cash::forecast::assumption_delete, IdReq => Ok;
-    // cash::scenario (package E)
+    // cash::scenario
     cash_scenario_apply => crate::cash::scenario::apply, ScenarioApplyReq => Avail<ScenarioResult>;
     cash_scenario_save => crate::cash::scenario::save, ScenarioSaveReq => Scenario;
     cash_scenarios_list => crate::cash::scenario::list, BusinessIdReq => Vec<Scenario>;
+    cash_scenario_delete => crate::cash::scenario::delete, IdReq => ScenarioDeleted;
     cash_ask_can_pay => crate::cash::scenario::ask_can_pay, CanPayReq => CanPay;
-    // cash::bridge (package E)
+    // cash::bridge
     cash_bridge => crate::cash::bridge::bridge, BridgeReq => Avail<Bridge>;
-    // receivables (package D)
+    // receivables
     receivables_overview => crate::receivables::overview, BusinessIdReq => Avail<ReceivablesOverview>;
     customers_list => crate::receivables::customers_list, CustomersListReq => CustomerList;
     customer_get => crate::receivables::customer_get, IdReq => CustomerDetail;
@@ -152,7 +159,7 @@ ops! {
     promise_record => crate::receivables::promise_record, PromiseRecordReq => Promise;
     promise_update => crate::receivables::promise_update, PromiseUpdateReq => Promise;
     late_payment_effect => crate::receivables::late_payment_effect, LatePaymentReq => Avail<ScenarioResult>;
-    // payables (package D)
+    // payables
     bills_list => crate::payables::bills_list, BillsListReq => BillList;
     bill_get => crate::payables::bill_get, IdReq => BillDetail;
     bill_approve => crate::payables::bill_approve, BillDecideReq => BillDecision;
@@ -166,19 +173,19 @@ ops! {
     surcharges => crate::payables::surcharges, BusinessIdReq => Vec<Surcharge>;
     product_impact => crate::payables::product_impact, ProductImpactReq => Avail<Vec<ProductImpact>>;
     reorder_view => crate::payables::reorder_view, BusinessIdReq => Avail<Vec<ReorderRow>>;
-    // recurring (package D)
+    // recurring
     recurring_list => crate::recurring::list, RecurringListReq => RecurringList;
     recurring_get => crate::recurring::get, IdReq => RecurringDetail;
     recurring_classify => crate::recurring::classify, RecurringClassifyReq => RecurringSummary;
     renewals_calendar => crate::recurring::renewals, RenewalsReq => Vec<RenewalEntry>;
     contract_date_add => crate::recurring::contract_date_add, ContractDateReq => RecurringSummary;
-    // chargebacks (package D)
+    // chargebacks
     chargebacks_list => crate::chargebacks::list, ChargebacksListReq => Vec<ChargebackSummary>;
     chargeback_get => crate::chargebacks::get, IdReq => ChargebackDetail;
     chargeback_evidence_attach => crate::chargebacks::evidence_attach, EvidenceAttachReq => ChargebackDetail;
     chargeback_evidence_detach => crate::chargebacks::evidence_detach, EvidenceDetachReq => ChargebackDetail;
     chargeback_packet_export => crate::chargebacks::packet_export, PacketExportReq => ExportResult;
-    // categories (package D)
+    // categories
     categories_list => crate::categories::list, BusinessIdReq => Vec<Category>;
     category_create => crate::categories::create, CategoryCreateReq => Category;
     category_update => crate::categories::update, CategoryUpdateReq => Category;
@@ -188,11 +195,12 @@ ops! {
     category_rules_list => crate::categories::rules_list, BusinessIdReq => Vec<CategoryRule>;
     category_rule_save => crate::categories::rule_save, CategoryRuleSaveReq => CategoryRule;
     category_rule_delete => crate::categories::rule_delete, IdReq => Ok;
-    // transactions (package E)
+    // transactions
     transactions_list => crate::transactions::list, TransactionsListReq => RowPage;
     rows_query => crate::transactions::rows_query, RowsQueryReq => RowPage;
+    rows_export => crate::transactions::export, RowsExportReq => ExportResult;
     search => crate::transactions::search, SearchReq => SearchResults;
-    // agent (package F)
+    // agent
     agent_status => crate::agent::status, Empty => AgentStatus;
     investigation_start => crate::agent::investigation_start, InvestigationStartReq => InvestigationStarted;
     investigation_get => crate::agent::investigation_get, InvestigationIdReq => Investigation;

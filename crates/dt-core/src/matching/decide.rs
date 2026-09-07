@@ -11,7 +11,8 @@ use super::store::{self, proposal_key};
 use super::{journal, text};
 use crate::api::types::{
     Decision, DecisionResult, DecisionState, DecisionUndoReq, MatchCorrectReq, MatchDecideReq,
-    MatchReason, MatchSplitReq, MemberInput, MemberRole, RecordRef, RefKind,
+    MatchPreview, MatchPreviewReq, MatchReason, MatchSplitReq, MemberInput, MemberRole, RecordRef,
+    RefKind,
 };
 use crate::audit::{self, NewAudit};
 use crate::context::Ctx;
@@ -524,74 +525,83 @@ fn owner_proposal(
     }
 }
 
+/// The group the owner's choice of records would make, and the proposal it replaces.
+fn chosen(
+    tx: &Connection,
+    business: i64,
+    req: &MatchCorrectReq,
+) -> ApiResult<(Proposal, Vec<i64>)> {
+    let anchor = record_of(tx, business, req.anchor)?;
+    let mut replacing = BTreeSet::new();
+    if let Some(id) = req.match_group_id {
+        let old = load_group(tx, business, id)?;
+        if old.status == "superseded" {
+            return Err(ApiError::Conflict("that suggestion has been replaced".into()));
+        }
+        replacing.insert(id);
+    }
+    let replacing: Vec<i64> = replacing.into_iter().collect();
+    let others: Vec<&MemberInput> = req.members.iter().filter(|m| m.r#ref != req.anchor).collect();
+    let proposal = match anchor.kind {
+        BANK => {
+            if anchor.amount == 0 {
+                return Err(ApiError::invalid("that bank line has no amount"));
+            }
+            let received = anchor.amount.saturating_abs();
+            let (mut members, kind) =
+                sources(tx, business, &others, received, &anchor.currency, &replacing)?;
+            let paying = matches!(kind, "invoice_payment" | "bill_payment");
+            if (kind == "invoice_payment" && anchor.amount < 0)
+                || (kind == "bill_payment" && anchor.amount > 0)
+            {
+                return Err(ApiError::invalid(
+                    "invoices are paid by money in and bills by money out",
+                ));
+            }
+            let difference = received - total(&members)?;
+            if paying && difference < 0 {
+                return Err(ApiError::invalid("that applies more than the bank line holds"));
+            }
+            members.insert(
+                0,
+                Member { kind: BANK, id: req.anchor.id, role: "target", amount: received },
+            );
+            owner_proposal(kind, (BANK, req.anchor.id), members, difference, anchor.currency)
+        }
+        "payout" => {
+            let mut members = Vec::new();
+            for input in &others {
+                let record = record_of(tx, business, input.r#ref)?;
+                if record.kind != BANK || record.amount <= 0 {
+                    return Err(ApiError::invalid("match a payout to money received"));
+                }
+                let amount = input.amount.as_ref().map_or(record.amount, |m| m.minor);
+                members.push(Member { kind: BANK, id: input.r#ref.id, role: "target", amount });
+            }
+            if members.is_empty() {
+                return Err(ApiError::invalid("choose the deposit that paid this payout"));
+            }
+            let difference = total(&members)? - anchor.amount;
+            let target = members[0].id;
+            let anchor_ref =
+                if members.len() == 1 { (BANK, target) } else { ("payout", req.anchor.id) };
+            members.push(Member {
+                kind: "payout",
+                id: req.anchor.id,
+                role: "source",
+                amount: anchor.amount,
+            });
+            owner_proposal("payout_deposit", anchor_ref, members, difference, anchor.currency)
+        }
+        _ => return Err(ApiError::invalid("start from a bank line or a payout")),
+    };
+    Ok((proposal, replacing))
+}
+
 pub fn correct(ctx: &Ctx, req: MatchCorrectReq) -> ApiResult<DecisionResult> {
     let business = req.business_id;
     ctx.db.write(|tx| {
-        let anchor = record_of(tx, business, req.anchor)?;
-        let mut replacing = BTreeSet::new();
-        if let Some(id) = req.match_group_id {
-            let old = load_group(tx, business, id)?;
-            if old.status == "superseded" {
-                return Err(ApiError::Conflict("that suggestion has been replaced".into()));
-            }
-            replacing.insert(id);
-        }
-        let replacing: Vec<i64> = replacing.into_iter().collect();
-        let others: Vec<&MemberInput> =
-            req.members.iter().filter(|m| m.r#ref != req.anchor).collect();
-        let proposal = match anchor.kind {
-            BANK => {
-                if anchor.amount == 0 {
-                    return Err(ApiError::invalid("that bank line has no amount"));
-                }
-                let received = anchor.amount.saturating_abs();
-                let (mut members, kind) =
-                    sources(tx, business, &others, received, &anchor.currency, &replacing)?;
-                let paying = matches!(kind, "invoice_payment" | "bill_payment");
-                if (kind == "invoice_payment" && anchor.amount < 0)
-                    || (kind == "bill_payment" && anchor.amount > 0)
-                {
-                    return Err(ApiError::invalid(
-                        "invoices are paid by money in and bills by money out",
-                    ));
-                }
-                let difference = received - total(&members)?;
-                if paying && difference < 0 {
-                    return Err(ApiError::invalid("that applies more than the bank line holds"));
-                }
-                members.insert(
-                    0,
-                    Member { kind: BANK, id: req.anchor.id, role: "target", amount: received },
-                );
-                owner_proposal(kind, (BANK, req.anchor.id), members, difference, anchor.currency)
-            }
-            "payout" => {
-                let mut members = Vec::new();
-                for input in &others {
-                    let record = record_of(tx, business, input.r#ref)?;
-                    if record.kind != BANK || record.amount <= 0 {
-                        return Err(ApiError::invalid("match a payout to money received"));
-                    }
-                    let amount = input.amount.as_ref().map_or(record.amount, |m| m.minor);
-                    members.push(Member { kind: BANK, id: input.r#ref.id, role: "target", amount });
-                }
-                if members.is_empty() {
-                    return Err(ApiError::invalid("choose the deposit that paid this payout"));
-                }
-                let difference = total(&members)? - anchor.amount;
-                let target = members[0].id;
-                let anchor_ref =
-                    if members.len() == 1 { (BANK, target) } else { ("payout", req.anchor.id) };
-                members.push(Member {
-                    kind: "payout",
-                    id: req.anchor.id,
-                    role: "source",
-                    amount: anchor.amount,
-                });
-                owner_proposal("payout_deposit", anchor_ref, members, difference, anchor.currency)
-            }
-            _ => return Err(ApiError::invalid("start from a bank line or a payout")),
-        };
+        let (proposal, replacing) = chosen(tx, business, &req)?;
         let spec = Recorded {
             action: "match.correct",
             state: "approved",
@@ -760,6 +770,61 @@ pub fn undo(ctx: &Ctx, req: DecisionUndoReq) -> ApiResult<DecisionResult> {
             learned_rule_id: None,
         })
     })
+}
+
+/// What approving or linking by hand would do, worked out and then thrown away.
+pub fn preview(ctx: &Ctx, req: MatchPreviewReq) -> ApiResult<MatchPreview> {
+    let business = req.business_id;
+    let mut out = None;
+    let rolled_back = ctx.db.write(|tx| -> ApiResult<()> {
+        let (group, difference, currency) = match (req.anchor, &req.members) {
+            (Some(anchor), Some(members)) => {
+                let choice = MatchCorrectReq {
+                    business_id: business,
+                    anchor,
+                    match_group_id: req.match_group_id,
+                    members: members.clone(),
+                    note: req.note.clone(),
+                    learn: None,
+                };
+                let (proposal, replacing) = chosen(tx, business, &choice)?;
+                for &old in &replacing {
+                    supersede(tx, business, old)?;
+                }
+                claim(tx, business, &proposal.members, &replacing)?;
+                let group = approve_group(tx, business, &proposal)?;
+                (group, proposal.difference, proposal.currency)
+            }
+            _ => {
+                let id = req
+                    .match_group_id
+                    .ok_or_else(|| ApiError::invalid("choose a suggestion or the records"))?;
+                let group = load_group(tx, business, id)?;
+                open_status(&group.status)?;
+                claim(tx, business, &group.proposal.members, &[id])?;
+                tx.execute("UPDATE match_groups SET status = 'approved' WHERE id = ?1", [id])?;
+                (id, group.proposal.difference, group.proposal.currency)
+            }
+        };
+        let (rule, no_rule_reason) =
+            match crate::rules::learn(tx, business, group, req.note.as_deref()) {
+                Ok(Some(rule)) => (Some(crate::rules::would_affect(tx, business, rule)?), None),
+                Ok(None) => (None, Some("There is nothing new to remember from this one.".into())),
+                Err(ApiError::InvalidArgs(message)) => (None, Some(message)),
+                Err(e) => return Err(e),
+            };
+        out = Some(MatchPreview {
+            difference: Money::new(difference, currency),
+            rule,
+            no_rule_reason,
+        });
+        Err(ApiError::internal("preview"))
+    });
+    match (out, rolled_back) {
+        (Some(preview), _) => Ok(preview),
+        (None, Err(e)) => Err(e),
+        (None, Ok(())) => Err(ApiError::internal("the preview did not run")),
+    }
 }
 
 /// The bank text a rule should remember: distinctive words only, or `None`.

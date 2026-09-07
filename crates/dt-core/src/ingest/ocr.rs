@@ -1,5 +1,5 @@
 //! OCR through the operating system (macOS Vision, Windows.Media.Ocr), on demand only.
-//! Nothing is loaded until a scanned page is actually read. Owner: package A.
+//! Nothing is loaded until a scanned page is actually read.
 
 use crate::error::{ApiError, ApiResult};
 

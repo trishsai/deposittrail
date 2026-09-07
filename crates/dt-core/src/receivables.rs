@@ -2,8 +2,6 @@
 //!
 //! What is paid on an invoice is the sum of its confirmed allocations (or all of it when the
 //! imported list marks it paid). A payment pattern needs three paid invoices.
-//!
-//! Owner: package D.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -20,7 +18,7 @@ use crate::api::types::{
     ScenarioResult,
 };
 use crate::context::Ctx;
-use crate::dates::{add_days, days_between, iso};
+use crate::dates::{add_days, counted, days_between, iso, short, spoken, spoken_iso};
 use crate::error::{ApiError, ApiResult};
 use crate::shared::{decode_cursor, encode_cursor, page_limit, source_refs};
 use crate::support::{self, Biz, Finding, Row};
@@ -168,7 +166,7 @@ fn lateness<'a>(invoices: impl Iterator<Item = &'a Invoice>) -> Vec<i64> {
         .collect()
 }
 
-fn days_phrase(days: i64) -> String {
+pub(crate) fn days_phrase(days: i64) -> String {
     let n = days.unsigned_abs();
     let unit = if n == 1 { "day" } else { "days" };
     match days.signum() {
@@ -302,7 +300,10 @@ fn expected(
     for p in promise_for(promises, i).filter(|p| p.status == PromiseStatus::Open) {
         let on = support::date_of(&p.promised_on)?;
         if on >= biz.as_of {
-            return Ok((Some(on), format!("The customer promised to pay on {on}.")));
+            return Ok((
+                Some(on),
+                format!("The customer promised to pay on {}.", spoken(on, biz.as_of)),
+            ));
         }
     }
     let Some(due) = i.due else {
@@ -320,20 +321,21 @@ fn expected(
         None => (
             due,
             format!(
-                "The due date. There is not enough history for this customer ({} paid invoices; \
-                 {MIN_HISTORY} are needed).",
-                late.len()
+                "The due date. There is not enough history for this customer ({}; {MIN_HISTORY} \
+                 are needed).",
+                counted(late.len() as i64, "paid invoice", "paid invoices")
             ),
         ),
     };
     if date < biz.as_of {
-        Ok((None, format!("{basis} That date ({date}) has passed.")))
+        Ok((None, format!("{basis} That date ({}) has passed.", spoken(date, biz.as_of))))
     } else {
         Ok((Some(date), basis))
     }
 }
 
 fn next_action(biz: &Biz, i: &Invoice, promises: &[Promise]) -> String {
+    let said = |on: &str| spoken_iso(on, biz.as_of);
     if i.open() == 0 {
         return "No action needed.".into();
     }
@@ -354,12 +356,12 @@ fn next_action(biz: &Biz, i: &Invoice, promises: &[Promise]) -> String {
     if let Some(p) = latest {
         match p.status {
             PromiseStatus::Open => {
-                return format!("Wait for the payment promised on {}.", p.promised_on);
+                return format!("Wait for the payment promised on {}.", said(&p.promised_on));
             }
             PromiseStatus::Broken => {
                 return format!(
                     "The payment promised on {} has not arrived. Follow up.",
-                    p.promised_on
+                    said(&p.promised_on)
                 );
             }
             _ => {}
@@ -464,9 +466,11 @@ fn likely_late<'a>(biz: &Biz, invoices: &'a [Invoice]) -> Vec<(&'a Invoice, Stri
             out.push((
                 i,
                 format!(
-                    "{} from {} is {days} days past its due date of {due}.{history}",
+                    "{} from {} is {} past its due date of {}.{history}",
                     biz.show(i.unclaimed()),
-                    i.customer_name
+                    i.customer_name,
+                    counted(days, "day", "days"),
+                    spoken(due, biz.as_of)
                 ),
             ));
         } else if days_between(biz.as_of, due) <= 14
@@ -475,9 +479,10 @@ fn likely_late<'a>(biz: &Biz, invoices: &'a [Invoice]) -> Vec<(&'a Invoice, Stri
             out.push((
                 i,
                 format!(
-                    "{} from {} is due {due}.{history}",
+                    "{} from {} is due {}.{history}",
                     biz.show(i.unclaimed()),
-                    i.customer_name
+                    i.customer_name,
+                    spoken(due, biz.as_of)
                 ),
             ));
         }
@@ -780,7 +785,9 @@ fn draft_text(biz: &Biz, i: &Invoice, stage: ReminderStage) -> (String, String) 
     let open = biz.show(i.open());
     let days = i.days_overdue(biz.as_of);
     let when = match (&due, days) {
-        (Some(due), d) if d > 0 => format!("was due on {due}, {d} days ago"),
+        (Some(due), d) if d > 0 => {
+            format!("was due on {due}, {} ago", counted(d, "day", "days"))
+        }
         (Some(due), _) => format!("is due on {due}"),
         (None, _) => format!("was issued on {issued}"),
     };
@@ -953,6 +960,12 @@ pub fn promise_record(ctx: &Ctx, req: PromiseRecordReq) -> ApiResult<Promise> {
     let on = iso(support::date_of(&req.promised_on)?);
     ctx.db.write(|tx| {
         let Loaded { biz, invoice, .. } = load_one(tx, req.business_id, req.invoice_id)?;
+        if on < invoice.issued {
+            return Err(ApiError::invalid(format!(
+                "the invoice was issued on {}; a promise cannot be dated before that",
+                spoken_iso(&invoice.issued, biz.as_of)
+            )));
+        }
         if let Some(m) = &req.amount
             && (m.currency != biz.currency || m.minor <= 0)
         {
@@ -1088,10 +1101,19 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
         .map(|(i, text)| Finding {
             kind: "invoice_likely_late",
             fingerprint: format!("invoice_likely_late:{}", i.id),
-            title: if i.days_overdue(biz.as_of) > 0 {
-                format!("{} from {} is overdue", i.number, i.customer_name)
-            } else {
-                format!("{} from {} may be paid late", i.number, i.customer_name)
+            title: match i.days_overdue(biz.as_of) {
+                late if late > 0 => format!(
+                    "{} to {} is {} late",
+                    i.number,
+                    i.customer_name,
+                    counted(late, "day", "days")
+                ),
+                _ => format!(
+                    "{} to {} is due {}",
+                    i.number,
+                    i.customer_name,
+                    i.due.map_or_else(String::new, |d| short(d, biz.as_of))
+                ),
             },
             summary: text,
             subject_kind: RefKind::Invoice,

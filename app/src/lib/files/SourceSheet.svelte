@@ -30,14 +30,8 @@
       return batch && { batch };
     }
     if (ref?.kind !== 'source_row') return undefined;
-    // Row ids grow with each import: the batch that starts closest below this id holds it.
-    let best: { batch: ImportBatch; first: number } | null = null;
-    for (const batch of all) {
-      const r = await call('import_get', { business_id: business, batch_id: batch.batch_id, page: { limit: 1 } });
-      const first = r.rows[0]?.source.source_row_id;
-      if (first != null && first <= ref.id && (!best || first > best.first)) best = { batch, first };
-    }
-    return best ? { batch: best.batch, row: ref.id } : undefined;
+    const r = await call('import_row_get', { business_id: business, source_row_id: ref.id });
+    return { batch: r.batch, row: ref.id };
   }
   $effect(() => {
     const id = app.business?.id;

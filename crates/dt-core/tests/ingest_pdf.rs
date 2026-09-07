@@ -222,6 +222,18 @@ fn contract_terms_are_fields_only() {
     assert_eq!(field(&fields, "fixed_fee")["money"]["minor"], 10);
     assert_eq!(field(&fields, "monthly_fee")["money"]["minor"], 1000);
     assert_eq!(field(&fields, "effective_date")["date"], "2026-01-01");
+    for (name, value) in [
+        ("rate_percent", "101"),
+        ("rate_percent", "-1"),
+        ("fixed_fee", "-0.10"),
+        ("monthly_fee", "-10"),
+    ] {
+        let id = field(&fields, name)["id"].clone();
+        let said = s.op("pdf_confirm_field", json!({ "field_id": id, "value": value }));
+        assert!(said.is_err(), "{name} {value}");
+    }
+    let id = field(&fields, "rate_percent")["id"].clone();
+    s.op("pdf_confirm_field", json!({ "field_id": id, "value": "100" })).unwrap();
     assert_eq!(
         s.int("SELECT (SELECT count(*) FROM processor_fees) + (SELECT count(*) FROM vendor_bills)"),
         0

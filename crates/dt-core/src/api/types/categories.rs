@@ -1,4 +1,4 @@
-//! Categories and spending. Owner: package D.
+//! Categories and spending.
 
 use super::{CategoryTag, Drill, EvidenceRow, IsoDate, Money, Period, PeriodSelector, RecordRef};
 

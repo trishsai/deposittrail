@@ -1,4 +1,4 @@
-//! Processor fee X-ray. Owner: package D.
+//! Processor fee X-ray.
 
 use super::{
     Certainty, Drill, ExportFormat, IsoDate, Money, PageReq, Period, PeriodSelector, ProcessorInfo,
@@ -37,6 +37,27 @@ dto! {
         pub rate_ppm: Option<i64>,
         pub previous_rate_ppm: Option<i64>,
         pub drill: Drill,
+    }
+
+    #[ts(optional_fields = nullable)]
+    pub struct FeeHistoryReq {
+        pub business_id: i64,
+        pub processor_id: Option<i64>,
+        /// How many calendar months back from today, 1 to 36; 12 by default.
+        pub months: Option<u32>,
+    }
+
+    pub struct FeeKindAmount { pub kind: FeeKind, pub label: String, pub amount: Money, pub drill: Drill }
+
+    pub struct FeeHistoryMonth {
+        pub month: Period,
+        /// Today falls in this month, so it is not finished.
+        pub is_current: bool,
+        pub fees: Money,
+        pub volume: Money,
+        pub rate_ppm: Option<i64>,
+        pub drill: Drill,
+        pub kinds: Vec<FeeKindAmount>,
     }
 
     pub struct FeesOverview {

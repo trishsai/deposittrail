@@ -1,5 +1,4 @@
-//! Business, settings, jobs, audit, portability and sample. Owner: architect / package F
-//! (sample types: package B).
+//! Business, settings, jobs, audit, portability and sample.
 
 use std::collections::BTreeMap;
 
@@ -135,6 +134,17 @@ dto! {
         pub look_for: String,
         pub section: Section,
         pub r#ref: Option<RecordRef>,
+    }
+
+    pub struct DataSize {
+        pub database_bytes: i64,
+        /// Copies of imported and attached files.
+        pub files_bytes: i64,
+        pub files_count: i64,
+        /// Backups this app wrote that are still where it wrote them.
+        pub backups_bytes: i64,
+        pub backups_count: i64,
+        pub total_bytes: i64,
     }
 
     pub struct AppInfo {

@@ -3,48 +3,15 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use super::status;
 use crate::api::types::{
-    EvidenceRow, Money, PageReq, Period, RecordRef, RefKind, RowPage, RowSet, RowsQueryReq,
-    SortDir, SortKey, StageState, UnmatchedReq, UnmatchedSide,
+    DepositState, EvidenceRow, Money, PageReq, Period, RecordRef, RefKind, RowPage, RowSet,
+    RowsQueryReq, SortDir, SortKey, StageState, UnmatchedReq, UnmatchedSide,
 };
 use crate::business;
-use crate::dates::{add_days, iso};
+use crate::dates::iso;
 use crate::error::{ApiError, ApiResult};
-use crate::shared::{decode_cursor, encode_cursor, page_limit, resolve_period, source_refs};
-
-/// The confirmed groups holding a bank line, and how much of it they leave unexplained.
-const DEPOSITS: &str = "
-    SELECT t.id, t.posted_on, t.amount_minor,
-           (SELECT SUM(abs(g.difference_minor)) FROM match_members m
-              JOIN match_groups g ON g.id = m.match_group_id
-             WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
-               AND m.role = 'target' AND g.status IN ('auto_confirmed','approved')) AS gap
-      FROM bank_transactions t
-      JOIN accounts a ON a.id = t.account_id
-      LEFT JOIN categories c ON c.id = t.category_id
-     WHERE t.business_id = ?1 AND t.amount_minor > 0 AND t.posted_on >= ?2 AND t.posted_on <= ?3
-       AND a.kind IN ('checking','savings','cash') AND COALESCE(c.kind, '') != 'transfer'
-       AND NOT EXISTS (SELECT 1 FROM match_members m JOIN match_groups g ON g.id = m.match_group_id
-            WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
-              AND g.kind = 'transfer' AND g.status IN ('auto_confirmed','approved'))
-     ORDER BY t.posted_on, t.id";
-
-struct Deposit {
-    id: i64,
-    amount: i64,
-    /// `None` when nothing is confirmed for it.
-    gap: Option<i64>,
-}
-
-fn deposits(conn: &Connection, business_id: i64, from: &str, to: &str) -> ApiResult<Vec<Deposit>> {
-    let mut stmt = conn.prepare(DEPOSITS)?;
-    let rows = stmt
-        .query_map(params![business_id, from, to], |r| {
-            Ok(Deposit { id: r.get(0)?, amount: r.get(2)?, gap: r.get(3)? })
-        })?
-        .collect::<Result<_, _>>()?;
-    Ok(rows)
-}
+use crate::shared::{decode_cursor, encode_cursor, page_limit, source_refs};
 
 fn sum(values: impl Iterator<Item = i64>) -> ApiResult<i64> {
     values
@@ -59,7 +26,7 @@ pub struct Explained {
     pub total_minor: i64,
     /// Deposits not fully explained.
     pub open_count: i64,
-    /// `(record, explained amount)` for each deposit with a confirmed match.
+    /// `(record, explained amount)` for each confirmed deposit.
     pub rows: Vec<(RecordRef, i64)>,
 }
 
@@ -69,36 +36,36 @@ pub fn explained(
     business_id: i64,
     period: &Period,
 ) -> ApiResult<Option<Explained>> {
-    let as_of = iso(business::as_of(conn, business_id)?);
-    let end = period.end.clone().min(as_of);
-    let list = deposits(conn, business_id, &period.start, &end)?;
+    let list = status::in_period(conn, business_id, Some(period))?;
     if list.is_empty() {
         return Ok(None);
     }
     let rows: Vec<(RecordRef, i64)> = list
         .iter()
-        .filter_map(|d| {
-            let gap = d.gap?;
-            let record = RecordRef { kind: RefKind::BankTransaction, id: d.id };
-            Some((record, d.amount.saturating_sub(gap).max(0)))
-        })
+        .filter(|d| d.state == DepositState::Confirmed)
+        .map(|d| (bank_ref(d.id), d.explained()))
         .collect();
     Ok(Some(Explained {
         explained_minor: sum(rows.iter().map(|r| r.1))?,
         total_minor: sum(list.iter().map(|d| d.amount))?,
-        open_count: list.iter().filter(|d| d.gap != Some(0)).count() as i64,
+        open_count: list.iter().filter(|d| d.explained() < d.amount).count() as i64,
         rows,
     }))
 }
 
-/// The "unexplained" figure: see docs/API.md.
+fn bank_ref(id: i64) -> RecordRef {
+    RecordRef { kind: RefKind::BankTransaction, id }
+}
+
+/// The "unexplained" figure: deposits nothing explains and differences left on confirmed
+/// matches.
 pub struct Unexplained {
     pub amount_minor: i64,
-    /// `(record, absolute amount)`: unmatched deposits, differences and missing payouts.
+    /// `(record, absolute amount)`.
     pub rows: Vec<(RecordRef, i64)>,
 }
 
-/// Without a period, deposits of the last 90 days. `None` when no bank records are imported.
+/// Without a period, every imported deposit. `None` when no bank records are imported.
 pub fn unexplained(
     conn: &Connection,
     business_id: i64,
@@ -112,50 +79,11 @@ pub fn unexplained(
     if !has_bank {
         return Ok(None);
     }
-    let as_of = business::as_of(conn, business_id)?;
-    let (from, to) = match period {
-        Some(p) => (p.start.clone(), p.end.clone().min(iso(as_of))),
-        None => (iso(add_days(as_of, -89)?), iso(as_of)),
-    };
-    let mut rows: Vec<(RecordRef, i64)> = deposits(conn, business_id, &from, &to)?
-        .into_iter()
-        .filter_map(|d| {
-            let record = RecordRef { kind: RefKind::BankTransaction, id: d.id };
-            match d.gap {
-                None => Some((record, d.amount)),
-                Some(_) => None,
-            }
-        })
+    let rows: Vec<(RecordRef, i64)> = status::in_period(conn, business_id, period)?
+        .iter()
+        .filter(|d| d.unexplained() > 0)
+        .map(|d| (bank_ref(d.id), d.unexplained()))
         .collect();
-    let mut stmt = conn.prepare(
-        "SELECT g.id, abs(g.difference_minor) FROM match_groups g
-         JOIN bank_transactions t ON t.id = g.anchor_id AND g.anchor_kind = 'bank_transaction'
-         WHERE g.business_id = ?1 AND g.status IN ('auto_confirmed','approved')
-           AND g.difference_minor != 0 AND (?2 IS NULL OR t.posted_on BETWEEN ?2 AND ?3)
-         ORDER BY g.id",
-    )?;
-    let filter = period.map(|_| (from.clone(), to.clone()));
-    let differences = stmt.query_map(
-        params![business_id, filter.as_ref().map(|f| &f.0), filter.as_ref().map(|f| &f.1)],
-        |r| Ok((RecordRef { kind: RefKind::MatchGroup, id: r.get(0)? }, r.get(1)?)),
-    )?;
-    for row in differences {
-        rows.push(row?);
-    }
-    // Missing payouts are the ones the queue says are missing, whatever the owner did with it.
-    let mut stmt = conn.prepare(
-        "SELECT p.id, p.amount_minor FROM exception_cases e JOIN payouts p ON p.id = e.subject_id
-         WHERE e.business_id = ?1 AND e.kind = 'missing_deposit' AND e.subject_kind = 'payout'
-           AND COALESCE(e.resolution, '') != 'condition_cleared'
-           AND (?2 IS NULL OR e.due_on BETWEEN ?2 AND ?3) ORDER BY p.id",
-    )?;
-    let missing = stmt.query_map(
-        params![business_id, filter.as_ref().map(|f| &f.0), filter.as_ref().map(|f| &f.1)],
-        |r| Ok((RecordRef { kind: RefKind::Payout, id: r.get(0)? }, r.get(1)?)),
-    )?;
-    for row in missing {
-        rows.push(row?);
-    }
     Ok(Some(Unexplained { amount_minor: sum(rows.iter().map(|r| r.1))?, rows }))
 }
 
@@ -322,61 +250,15 @@ fn page(
         rows,
         total_count,
         total: Some(Money::new(total, currency)),
+        deposit_status: None,
     })
 }
 
-fn entry(record: RecordRef, amount: i64, state: StageState, label: &'static str) -> Entry {
-    Entry { record, amount, state: Some((state, label)), basis: None }
-}
-
-/// Rows for the Unexplained, Explained and Payout row sets, called by
-/// `transactions::rows_query`.
+/// Rows for the Payout row set, called by `transactions::rows_query`.
 pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
     let business_id = req.business_id;
-    let as_of = business::as_of(conn, business_id)?;
     let sort = req.sort.map_or((SortKey::Date, SortDir::Desc), |s| (s.key, s.dir));
     let (title, definition, entries) = match &req.query {
-        RowSet::Unexplained { period } => {
-            let period = period.as_ref().map(|p| resolve_period(Some(p), as_of)).transpose()?;
-            let found = unexplained(conn, business_id, period.as_ref())?;
-            let entries = found
-                .map(|u| u.rows)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|(record, amount)| match record.kind {
-                    RefKind::Payout => {
-                        entry(record, amount, StageState::Missing, "Payout not in the bank")
-                    }
-                    RefKind::MatchGroup => {
-                        entry(record, amount, StageState::Partial, "Matched with a difference")
-                    }
-                    _ => entry(record, amount, StageState::Uncertain, "No confirmed match"),
-                })
-                .collect();
-            (
-                "Unexplained",
-                "Deposits with no confirmed match, differences on confirmed matches and missing \
-                 payouts.",
-                entries,
-            )
-        }
-        RowSet::Explained { period } => {
-            let period = resolve_period(Some(period), as_of)?;
-            let found = explained(conn, business_id, &period)?;
-            let entries = found
-                .map(|e| e.rows)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|(record, amount)| {
-                    entry(record, amount, StageState::Matched, "Confirmed match")
-                })
-                .collect();
-            (
-                "Explained deposits",
-                "Share of each deposit that is matched to sales, payouts or invoices.",
-                entries,
-            )
-        }
         RowSet::Payout { payout_id } => {
             let exists: bool = conn.query_row(
                 "SELECT EXISTS (SELECT 1 FROM payouts WHERE id = ?1 AND business_id = ?2)",
@@ -436,6 +318,38 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
     )
 }
 
+/// Deposits still to be explained: suggested matches waiting and those nothing explains.
+fn unmatched_deposits(conn: &Connection, req: &UnmatchedReq) -> ApiResult<RowPage> {
+    let entries = status::in_period(conn, req.business_id, None)?
+        .into_iter()
+        .filter_map(|d| {
+            let state = match d.state {
+                DepositState::Confirmed => return None,
+                DepositState::Suggested => (StageState::Uncertain, "Suggested, waiting for you"),
+                DepositState::Unexplained => (StageState::Missing, "Nothing explains it"),
+            };
+            Some(Entry {
+                record: bank_ref(d.id),
+                amount: d.amount,
+                state: Some(state),
+                basis: None,
+            })
+        })
+        .collect();
+    let mut out = page(
+        conn,
+        req.business_id,
+        "Deposits to explain",
+        "Deposits with a suggested match waiting for you, and deposits nothing explains yet.",
+        entries,
+        (SortKey::Date, SortDir::Desc),
+        None,
+        req.page.as_ref(),
+    )?;
+    out.deposit_status = Some(status::status(conn, req.business_id, None)?);
+    Ok(out)
+}
+
 /// Records on one side with no confirmed match. Totals are what is still open.
 pub(super) fn unmatched(conn: &Connection, req: &UnmatchedReq) -> ApiResult<RowPage> {
     let business_id = req.business_id;
@@ -446,21 +360,7 @@ pub(super) fn unmatched(conn: &Connection, req: &UnmatchedReq) -> ApiResult<RowP
           AND g.status IN ('auto_confirmed','approved'))";
     let free = |kind: &str| UNCONFIRMED.replace('?', &format!("'{kind}'"));
     let (title, definition, kind, sql) = match req.side {
-        UnmatchedSide::BankDeposits => (
-            "Deposits with no match",
-            "Money received on your accounts with no confirmed match.",
-            RefKind::BankTransaction,
-            format!(
-                "SELECT r.id, r.amount_minor FROM bank_transactions r
-                 JOIN accounts a ON a.id = r.account_id
-                 LEFT JOIN categories c ON c.id = r.category_id
-                 WHERE r.business_id = ?1 AND r.posted_on <= ?2 AND r.amount_minor > 0
-                   AND a.kind IN ('checking','savings','cash')
-                   AND COALESCE(c.kind, '') != 'transfer' AND {}
-                 ORDER BY r.id",
-                free("bank_transaction")
-            ),
-        ),
+        UnmatchedSide::BankDeposits => return unmatched_deposits(conn, req),
         UnmatchedSide::Payouts => (
             "Payouts with no deposit",
             "Processor payouts that are not yet matched to the bank.",

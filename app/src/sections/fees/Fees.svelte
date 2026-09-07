@@ -1,15 +1,13 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { call } from '../../lib/api/client';
   import type { FeeComponent, FeeKind, PeriodKind } from '../../lib/api/types';
   import { openDrill, surface } from '../../lib/evidence/open';
-  import { day, money, plural, percent } from '../../lib/format';
+  import { axis, day, money, plural, percent } from '../../lib/format';
   import { openLayer } from '../../lib/stage/layers.svelte';
   import { nav } from '../../lib/stage/navigate.svelte';
   import { stage } from '../../lib/stage/geometry.svelte';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
-  import { problem } from '../../lib/state/toast.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import FineBars from '../../lib/ui/FineBars.svelte';
   import Missing from '../../lib/ui/Missing.svelte';
@@ -85,46 +83,27 @@
     if (picked && comps.data && !parts.some((c) => c.kind === picked)) picked = null;
   });
 
-  // The chosen fee, month by month: the engine's own breakdown for each month on the chart.
+  // The chosen fee, month by month, as the engine totals it.
   const series = $derived(d?.series ?? []);
-  let history = $state.raw<{ key: string; rows: { rate: number; amount: string }[] } | null>(null);
-  $effect(() => {
-    const kind = picked,
-      months = series,
-      id = business,
-      processor_id = Number(processor) || null;
-    void app.version;
-    if (!kind || !id) return;
-    let live = true;
-    Promise.all(
-      months.map((m) =>
-        call('fees_components', { business_id: id, processor_id, period: { kind: 'month', anchor: m.start } }),
-      ),
-    )
-      .then((all) => {
-        if (!live) return;
-        history = {
-          key: kind,
-          rows: all.map((list) => {
-            const c = list.find((x) => x.kind === kind);
-            return { rate: c?.rate_ppm ?? 0, amount: c ? money(c.amount) : 'None' };
-          }),
-        };
-      })
-      .catch(problem);
-    return () => (live = false);
-  });
-  const byKind = $derived(picked && history?.key === picked && history.rows.length === series.length ? history : null);
+  const history = query('fees_history', () =>
+    business && picked ? { business_id: business, processor_id: Number(processor) || null, months: 36 } : null,
+  );
+  const byMonth = $derived(
+    picked && history.data
+      ? new Map(history.data.map((m) => [m.month.start, m.kinds.find((k) => k.kind === picked) ?? null]))
+      : null,
+  );
   const bars = $derived(
-    series.map((p, i) => {
-      const k = byKind?.rows[i];
-      const rate = k ? k.rate : (p.rate_ppm ?? 0);
+    series.map((p) => {
+      const k = byMonth?.get(p.start);
       return {
         id: p.start,
         label: p.label.slice(0, 3),
-        value: rate,
-        display: k
-          ? k.amount
+        value: byMonth ? (k?.amount.minor ?? 0) : (p.rate_ppm ?? 0),
+        display: byMonth
+          ? k
+            ? money(k.amount)
+            : 'None'
           : p.rate_ppm == null
             ? 'No card sales'
             : `${per100(p.rate_ppm, currency)}, ${money(p.fees, { whole: true })} in fees`,
@@ -257,11 +236,12 @@
         <div class="plot">
           {#if bars.length}<FineBars
               data={bars}
-              format={axisRate}
+              format={byMonth ? (n: number) => '$' + axis(n, currency) : axisRate}
               onselect={(b, el) => {
                 const i = series.findIndex((p) => p.start === b.id),
                   p = series[i];
-                if (p) void openDrill(el, p.drill, 'Fees, ' + p.label);
+                const k = byMonth?.get(b.id);
+                if (p) void openDrill(el, k?.drill ?? p.drill, `${k?.label ?? 'Fees'}, ${p.label}`);
               }}
             />{/if}
         </div>

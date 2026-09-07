@@ -1,6 +1,6 @@
 //! The fictional sample business: generate files, then import them through the normal path.
 //!
-//! Owner: package B. Deliberately thin: every record comes from the same import operations an
+//! Deliberately thin: every record comes from the same import operations an
 //! owner uses. Only the business, its locations, accounts and processors are created directly,
 //! because no operation creates those on their own.
 

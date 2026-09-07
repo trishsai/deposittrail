@@ -1,7 +1,5 @@
 //! Recurring-charge detection and renewals, from bank and card outflows only. Nothing here
 //! says whether a service is used: no usage data is imported.
-//!
-//! Owner: package D.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,12 +10,12 @@ use serde_json::json;
 
 use crate::api::types::{
     Cadence, Certainty, Classification, ContractDateReq, Drill, IdReq, Money, RecordRef,
-    RecurringClassifyReq, RecurringDetail, RecurringFlag, RecurringList, RecurringListReq,
-    RecurringSummary, RefKind, RenewalBasis, RenewalEntry, RenewalsReq, RowPage, RowSet,
-    RowsQueryReq,
+    RecurringClassifyReq, RecurringDetail, RecurringFlag, RecurringKind, RecurringList,
+    RecurringListReq, RecurringSummary, RefKind, RenewalBasis, RenewalEntry, RenewalsReq, RowPage,
+    RowSet, RowsQueryReq,
 };
 use crate::context::Ctx;
-use crate::dates::{add_days, days_between, iso};
+use crate::dates::{add_days, days_between, iso, short, span};
 use crate::error::{ApiError, ApiResult};
 use crate::support::{self, Biz, Finding, Row};
 
@@ -111,9 +109,6 @@ fn display_name<'a>(key: &str, spellings: impl Iterator<Item = &'a str>) -> Stri
         if words.iter().any(|w| w == "PAYROLL") {
             return "Payroll".into();
         }
-        if words.iter().any(|w| w == "RENT") {
-            return "Rent".into();
-        }
         let name: Vec<String> = words
             .into_iter()
             .filter(|w| !w.chars().any(|c| c.is_ascii_digit()))
@@ -129,7 +124,14 @@ fn display_name<'a>(key: &str, spellings: impl Iterator<Item = &'a str>) -> Stri
     if best.is_empty() {
         best = key.split(' ').map(str::to_string).collect();
     }
-    best.iter()
+    // `HARBORVIEW PROPERTIES RENT` is the landlord's rent, not a company ending in "Rent".
+    let rent = best.iter().any(|w| w == "RENT");
+    best.retain(|w| w != "RENT");
+    if rent && best.is_empty() {
+        return "Rent".into();
+    }
+    let name = best
+        .iter()
         .enumerate()
         .map(|(i, w)| {
             let lower = w.to_lowercase();
@@ -142,7 +144,8 @@ fn display_name<'a>(key: &str, spellings: impl Iterator<Item = &'a str>) -> Stri
                 .map_or_else(String::new, |c| format!("{}{}", c.to_uppercase(), chars.as_str()))
         })
         .collect::<Vec<_>>()
-        .join(" ")
+        .join(" ");
+    if rent { format!("{name} rent") } else { name }
 }
 
 #[derive(Debug, Clone)]
@@ -249,7 +252,8 @@ fn pattern(charges: &[Charge], as_of: Date) -> Option<Pattern> {
             reason: format!(
                 "A small trial charge on {} was followed by one full charge on {}. There is \
                  not yet enough history to say when the next one falls.",
-                charges[0].on, last.on
+                short(charges[0].on, as_of),
+                short(last.on, as_of)
             ),
         });
     }
@@ -285,16 +289,19 @@ fn pattern(charges: &[Charge], as_of: Date) -> Option<Pattern> {
     let regular =
         support::ppm(i64::try_from(on_time).unwrap_or(0), i64::try_from(gaps.len()).unwrap_or(1))?;
     let mut reason = format!(
-        "{} charges about every {interval} days ({}) from {} to {}; {on_time} of {} gaps are on \
-         schedule.",
+        "{} charges about every {interval} days ({}), {}; {}.",
         paid.len(),
         cadence_str(cadence),
-        first.on,
-        last.on,
-        gaps.len()
+        span(first.on, last.on),
+        match gaps.len() {
+            1 => "the one gap is on schedule".to_string(),
+            n if n == on_time => format!("all {n} gaps are on schedule"),
+            n => format!("{on_time} of {n} gaps are on schedule"),
+        }
     );
     if trial {
-        reason.push_str(&format!(" A trial charge came first, on {}.", charges[0].on));
+        reason
+            .push_str(&format!(" A trial charge came first, on {}.", short(charges[0].on, as_of)));
     }
     if next.is_none() {
         reason.push_str(" The expected charge after the last one has not appeared.");
@@ -419,6 +426,7 @@ struct Series {
     id: i64,
     name: String,
     category_id: Option<i64>,
+    category_key: Option<String>,
     cadence: Cadence,
     typical: i64,
     last: i64,
@@ -457,7 +465,8 @@ fn load(conn: &Connection, business_id: i64, only: Option<i64>) -> ApiResult<Vec
     let mut stmt = conn.prepare(
         "SELECT id, display_name, category_id, cadence, typical_minor, last_minor, last_seen_on,
                 next_expected_on, contract_renews_on, classification, note, detection_reason,
-                confidence_ppm
+                confidence_ppm,
+                (SELECT key FROM categories c WHERE c.id = recurring_series.category_id)
          FROM recurring_series WHERE business_id = ?1 AND (?2 IS NULL OR id = ?2)
          ORDER BY display_name, id",
     )?;
@@ -467,6 +476,7 @@ fn load(conn: &Connection, business_id: i64, only: Option<i64>) -> ApiResult<Vec
                 id: r.get(0)?,
                 name: r.get(1)?,
                 category_id: r.get(2)?,
+                category_key: r.get(13)?,
                 cadence: parse_cadence(&r.get::<_, String>(3)?),
                 typical: r.get(4)?,
                 last: r.get(5)?,
@@ -517,6 +527,25 @@ fn load(conn: &Connection, business_id: i64, only: Option<i64>) -> ApiResult<Vec
     Ok(series)
 }
 
+/// Whether a repeating payment is money the business owes rather than a service it buys.
+pub fn is_obligation<'a>(
+    category_key: Option<&str>,
+    bank_texts: impl IntoIterator<Item = &'a str>,
+) -> bool {
+    matches!(category_key, Some("payroll" | "rent" | "taxes" | "inventory"))
+        || bank_texts.into_iter().any(|text| {
+            support::words(&text.to_uppercase()).iter().any(|w| w == "LOAN" || w == "MORTGAGE")
+        })
+}
+
+fn kind_of(s: &Series) -> RecurringKind {
+    if is_obligation(s.category_key.as_deref(), s.charges.iter().map(|c| c.name.as_str())) {
+        RecurringKind::Obligation
+    } else {
+        RecurringKind::Subscription
+    }
+}
+
 /// A change from one steady price to another.
 struct Step {
     previous: i64,
@@ -553,7 +582,8 @@ fn summary(conn: &Connection, biz: &Biz, s: &Series) -> ApiResult<RecurringSumma
     let amounts: Vec<i64> = s.charges.iter().map(|c| c.amount).collect();
     let step = price_step(&s.charges);
     let mut flags = Vec::new();
-    if step.as_ref().is_some_and(|p| s.last > p.previous) {
+    let kind = kind_of(s);
+    if kind == RecurringKind::Subscription && step.as_ref().is_some_and(|p| s.last > p.previous) {
         flags.push(RecurringFlag::PriceIncrease);
     }
     if is_trial(&amounts) {
@@ -580,8 +610,10 @@ fn summary(conn: &Connection, biz: &Biz, s: &Series) -> ApiResult<RecurringSumma
     }
     let history_start = amounts.len().saturating_sub(12);
     Ok(RecurringSummary {
+        charged_total: biz.money(amounts.iter().sum()),
         r#ref: RecordRef { kind: RefKind::RecurringSeries, id: s.id },
         name: s.name.clone(),
+        kind,
         category: match s.category_id {
             Some(id) => support::category_tag(conn, id)?,
             None => None,
@@ -600,7 +632,7 @@ fn summary(conn: &Connection, biz: &Biz, s: &Series) -> ApiResult<RecurringSumma
         flags,
         confidence_ppm: s.confidence,
         history_minor: amounts[history_start..].to_vec(),
-        drill: Drill::rows(biz.id, RowSet::Recurring { series_id: Some(s.id) }),
+        drill: Drill::rows(biz.id, RowSet::Recurring { series_id: Some(s.id), kind: None }),
     })
 }
 
@@ -614,12 +646,16 @@ fn one(conn: &Connection, business_id: i64, id: i64) -> ApiResult<Series> {
 pub fn list(ctx: &Ctx, req: RecurringListReq) -> ApiResult<RecurringList> {
     ctx.db.read(|c| {
         let biz = Biz::load(c, req.business_id)?;
-        let mut monthly = 0_i64;
+        let (mut monthly, mut owed) = (0_i64, 0_i64);
         let mut rows = Vec::new();
         for s in load(c, biz.id, None)? {
             let row = summary(c, &biz, &s)?;
             if active(&s) {
-                monthly = monthly.saturating_add(row.monthly_equivalent.minor);
+                let total = match row.kind {
+                    RecurringKind::Subscription => &mut monthly,
+                    RecurringKind::Obligation => &mut owed,
+                };
+                *total = total.saturating_add(row.monthly_equivalent.minor);
             }
             let wanted = req.classification.is_none_or(|k| k == s.classification)
                 && (req.increased_only != Some(true)
@@ -632,9 +668,15 @@ pub fn list(ctx: &Ctx, req: RecurringListReq) -> ApiResult<RecurringList> {
         Ok(RecurringList {
             rows,
             monthly_total: biz.money(monthly),
-            monthly_drill: Drill::rows(biz.id, RowSet::Recurring { series_id: None }),
+            monthly_drill: kind_drill(&biz, RecurringKind::Subscription),
+            obligations_total: biz.money(owed),
+            obligations_drill: kind_drill(&biz, RecurringKind::Obligation),
         })
     })
+}
+
+fn kind_drill(biz: &Biz, kind: RecurringKind) -> Drill {
+    Drill::rows(biz.id, RowSet::Recurring { series_id: None, kind: Some(kind) })
 }
 
 fn occurrence_rows(s: &Series) -> Vec<Row> {
@@ -755,6 +797,12 @@ pub fn contract_date_add(ctx: &Ctx, req: ContractDateReq) -> ApiResult<Recurring
     ctx.db.write(|tx| {
         let biz = Biz::load(tx, req.business_id)?;
         one(tx, biz.id, req.series_id)?;
+        if renews < iso(biz.as_of) {
+            return Err(ApiError::invalid(format!(
+                "a renewal date cannot be before {}",
+                crate::dates::spoken(biz.as_of, biz.as_of)
+            )));
+        }
         tx.execute(
             "UPDATE recurring_series SET contract_renews_on = ?1, note = COALESCE(?2, note)
              WHERE id = ?3",
@@ -774,7 +822,7 @@ pub fn contract_date_add(ctx: &Ctx, req: ContractDateReq) -> ApiResult<Recurring
 /// Rows for the Recurring row sets, called by `transactions::rows_query`.
 pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
     let biz = Biz::load(conn, req.business_id)?;
-    let RowSet::Recurring { series_id } = &req.query else {
+    let RowSet::Recurring { series_id, kind } = &req.query else {
         return Err(ApiError::invalid("that row set does not belong to recurring charges"));
     };
     match series_id {
@@ -786,7 +834,7 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
         None => {
             let rows: Vec<Row> = load(conn, biz.id, None)?
                 .iter()
-                .filter(|s| active(s))
+                .filter(|s| active(s) && kind.is_none_or(|k| k == kind_of(s)))
                 .map(|s| {
                     let mut row = Row::new(
                         RefKind::RecurringSeries,
@@ -800,7 +848,7 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
                         s.charges.last().map(|c| c.source_row_id).into_iter().collect();
                     row.basis = Some(format!(
                         "{} charge of {}, expressed per month. {}",
-                        cadence_str(s.cadence),
+                        capital(cadence_str(s.cadence)),
                         biz.show(s.last),
                         s.reason
                     ));
@@ -811,13 +859,22 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
                 conn,
                 &biz,
                 req,
-                "Recurring charges per month",
+                match kind {
+                    Some(RecurringKind::Subscription) => "Subscriptions and services per month",
+                    Some(RecurringKind::Obligation) => "Repeating obligations per month",
+                    None => "Recurring charges per month",
+                },
                 "Each active recurring charge's latest amount expressed per month: weekly × \
                  52/12, biweekly × 26/12, quarterly / 3, annual / 12.",
                 rows,
             )
         }
     }
+}
+
+fn capital(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
 /// Price increases and trials that became paid plans.
@@ -840,6 +897,7 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
             due_on: s.next.clone(),
         };
         if let Some(p) = price_step(&s.charges).filter(|p| s.last > p.previous)
+            && kind_of(&s) == RecurringKind::Subscription
             && days_between(p.since, biz.as_of) <= 120
         {
             out.push(Finding {
@@ -849,7 +907,7 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
                     "{} became {} from {}, {} more each charge.",
                     biz.show(p.previous),
                     biz.show(s.last),
-                    p.since,
+                    short(p.since, biz.as_of),
                     biz.show(s.last - p.previous)
                 ),
                 cash_impact_minor: Some(s.last - p.previous),
@@ -865,9 +923,9 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
                 summary: format!(
                     "{} trial on {}, then {} from {}.",
                     biz.show(amounts[0]),
-                    s.charges[0].on,
+                    short(s.charges[0].on, biz.as_of),
                     biz.show(amounts[1]),
-                    s.charges[1].on
+                    short(s.charges[1].on, biz.as_of)
                 ),
                 cash_impact_minor: Some(s.last),
                 ..base

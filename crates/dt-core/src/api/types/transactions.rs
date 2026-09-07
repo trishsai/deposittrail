@@ -1,4 +1,4 @@
-//! Transaction tables, drill row sets and search. Owner: package E.
+//! Transaction tables, drill row sets and search.
 
 use super::{IsoDate, Money, PageReq, PeriodSelector, RecordRef, RefKind, SortDir, StageState};
 
@@ -35,6 +35,17 @@ dto! {
         pub page: Option<PageReq>,
     }
 
+    /// Save any row set as CSV, with the filter, search and order shown on screen.
+    #[ts(optional_fields = nullable)]
+    pub struct RowsExportReq {
+        pub business_id: i64,
+        pub query: RowSet,
+        pub sort: Option<RowSort>,
+        pub search: Option<String>,
+        /// Absolute path; defaults to the exports folder.
+        pub dest_path: Option<String>,
+    }
+
     /// Names the exact set of rows behind a figure. The page total equals the figure.
     #[serde(tag = "set")]
     pub enum RowSet {
@@ -43,6 +54,10 @@ dto! {
         DueSoon { window_days: u32 },
         Unexplained { period: Option<PeriodSelector> },
         Explained { period: PeriodSelector },
+        /// The deposits in one state; `period` null means every imported deposit.
+        Deposits { state: super::DepositState, period: Option<PeriodSelector> },
+        /// Deposits not fully explained: suggested, unexplained, or left with a difference.
+        OpenDeposits { period: Option<PeriodSelector> },
         Fees {
             processor_id: Option<i64>,
             period: PeriodSelector,
@@ -61,10 +76,17 @@ dto! {
         ReceivablesBucket { bucket: String },
         CustomerInvoices { customer_id: i64 },
         VendorBills { vendor_id: Option<i64>, open_only: bool },
-        Recurring { series_id: Option<i64> },
+        /// `kind` narrows the monthly list to subscriptions or to obligations.
+        Recurring { series_id: Option<i64>, kind: Option<super::RecurringKind> },
         Week { week_start: IsoDate },
         BridgeStep { key: String, period: PeriodSelector },
         Records { refs: Vec<RecordRef> },
+        /// The invoices on one money route, each at the amount this money paid of it.
+        RouteInvoices { anchor: RecordRef },
+        /// Every time one vendor charged one extra, such as a delivery surcharge.
+        Charges { vendor_id: i64, name: String },
+        /// Named vendor bills, each at what it was billed for.
+        Bills { ids: Vec<i64> },
     }
 
     #[ts(optional_fields = nullable)]

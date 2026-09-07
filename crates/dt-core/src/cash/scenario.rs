@@ -1,6 +1,4 @@
 //! What-if adjustments and can-we-pay.
-//!
-//! Owner: package E.
 
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -10,12 +8,12 @@ use super::items::{self, Item, scale};
 use super::{Biz, forecast};
 use crate::api::types::{
     Adjustment, Assumption, AssumptionKind, Avail, BusinessIdReq, CanPay, CanPayAnswer, CanPayReq,
-    CashItemKind, Certainty, Outlook, RecordRef, RefKind, Scenario, ScenarioApplyReq,
-    ScenarioDriver, ScenarioResult, ScenarioSaveReq,
+    CashItemKind, Certainty, IdReq, Outlook, RecordRef, RefKind, Scenario, ScenarioApplyReq,
+    ScenarioDeleted, ScenarioDriver, ScenarioResult, ScenarioSaveReq,
 };
 use crate::audit::{self, NewAudit};
 use crate::context::Ctx;
-use crate::dates::{add_days, days_between, iso, now_utc, parse_iso};
+use crate::dates::{add_days, days_between, iso, now_utc, parse_iso, short, short_iso, spoken_iso};
 use crate::error::{ApiError, ApiResult};
 
 /// Days after a payment date over which can-we-pay watches the balance.
@@ -145,7 +143,10 @@ pub fn adjust(
                 customer_id: None,
                 sales_estimate: false,
             });
-            (label.clone(), format!("One-off {amount} on {date}"))
+            (
+                label.clone(),
+                format!("One-off {amount} on {}", short_iso(&date.to_string(), biz.as_of)),
+            )
         }
         Adjustment::MoveBill { bill_id, date } => {
             let date = parse_iso(date)?.max(biz.as_of);
@@ -160,7 +161,10 @@ pub fn adjust(
             for i in items.iter_mut().filter(|i| i.r#ref == target) {
                 i.date = date;
             }
-            (format!("Bill {number} is paid on {date}"), "Moved from its due date".into())
+            (
+                format!("Bill {number} is paid on {}", short(date, biz.as_of)),
+                "Moved from its due date".into(),
+            )
         }
         Adjustment::RemoveItem { r#ref } => {
             let target = Some(*r#ref);
@@ -316,6 +320,34 @@ pub fn list(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Vec<Scenario>> {
     })
 }
 
+/// Op `cash_scenario_delete`. The reply holds what was removed; saving it again undoes this.
+pub fn delete(ctx: &Ctx, req: IdReq) -> ApiResult<ScenarioDeleted> {
+    ctx.db.write(|tx| {
+        let (name, json, updated_at): (String, String, String) = tx
+            .query_row(
+                "SELECT name, adjustments_json, updated_at FROM forecast_scenarios
+                 WHERE id = ?1 AND business_id = ?2",
+                [req.id, req.business_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?
+            .ok_or_else(|| ApiError::not_found("that scenario"))?;
+        let adjustments: Vec<Adjustment> = serde_json::from_str(&json)?;
+        tx.execute("DELETE FROM forecast_scenarios WHERE id = ?1", [req.id])?;
+        audit::append(
+            tx,
+            NewAudit {
+                business_id: Some(req.business_id),
+                actor: "owner",
+                action: "scenario.delete",
+                entity: Some(("scenario", req.id)),
+                detail: json!({ "name": name, "adjustments": adjustments }),
+            },
+        )?;
+        Ok(ScenarioDeleted { scenario: Scenario { id: req.id, name, adjustments, updated_at } })
+    })
+}
+
 struct Payment {
     amount: i64,
     label: String,
@@ -434,20 +466,23 @@ pub fn ask_can_pay(ctx: &Ctx, req: CanPayReq) -> ApiResult<CanPay> {
         } else {
             CanPayAnswer::Yes
         };
-        let through = window.last().map(|d| d.date.clone()).unwrap_or_default();
+        let said = |d: &str| spoken_iso(d, biz.as_of);
+        let through = window.last().map(|d| said(&d.date)).unwrap_or_default();
         let text = match answer {
             CanPayAnswer::Yes => format!(
-                "Yes. Paying {} on {date} leaves at least {} through {through}, even if no \
+                "Yes. Paying {} on {} leaves at least {} through {through}, even if no \
                  estimated money arrives.",
                 biz.money(pay.amount),
+                said(&date.to_string()),
                 biz.money(lowest_low),
             ),
             CanPayAnswer::Tight if lowest.0 < floor => format!(
-                "Tight. After paying {} on {date} the balance is expected to reach {} on {}, \
+                "Tight. After paying {} on {} the balance is expected to reach {} on {}, \
                  below your {} cushion.",
                 biz.money(pay.amount),
+                said(&date.to_string()),
                 biz.money(lowest.0),
-                lowest.1,
+                said(&lowest.1),
                 biz.money(floor),
             ),
             CanPayAnswer::Tight => format!(
@@ -457,10 +492,11 @@ pub fn ask_can_pay(ctx: &Ctx, req: CanPayReq) -> ApiResult<CanPay> {
                 biz.money(lowest_low),
             ),
             _ => format!(
-                "No. Paying {} on {date} is expected to take the balance to {} on {}.",
+                "No. Paying {} on {} is expected to take the balance to {} on {}.",
                 biz.money(pay.amount),
+                said(&date.to_string()),
                 biz.money(lowest.0),
-                lowest.1,
+                said(&lowest.1),
             ),
         };
 

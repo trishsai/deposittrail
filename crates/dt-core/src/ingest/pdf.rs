@@ -3,8 +3,6 @@
 //!
 //! Every value keeps its page and region. A value that affects a bill, deadline, fee or match
 //! and was not read with high confidence creates nothing until the owner confirms it.
-//!
-//! Owner: package A.
 
 use std::path::Path;
 
@@ -21,7 +19,7 @@ use crate::audit::{self, NewAudit};
 use crate::context::Ctx;
 use crate::error::{ApiError, ApiResult};
 use crate::ingest::csv::{redact_text, sha256_hex};
-use crate::ingest::normalize::{micro_text, parse_date, parse_micro};
+use crate::ingest::normalize::{dated, micro_text, parse_date, parse_micro};
 use crate::ingest::profiles::{kind_name, norm_header};
 use crate::ingest::{Staged, detect, ocr, raster, write};
 use crate::money::{Money, NumberStyle};
@@ -298,6 +296,26 @@ impl FieldData {
         }
         self.date.clone().or_else(|| self.text.clone()).unwrap_or_default()
     }
+
+    /// [`FieldData::display`] with money and dates written for reading.
+    fn read(&self) -> String {
+        if let Some(l) = &self.line {
+            let total = self.money.as_ref().map(Money::to_string).unwrap_or_default();
+            let quantity =
+                l.quantity_micro.map(|q| format!("{} x ", micro_text(q))).unwrap_or_default();
+            return format!("{quantity}{}: {total}", l.description);
+        }
+        if let Some(m) = &self.money {
+            return match &self.text {
+                Some(label) => format!("{label}: {m}"),
+                None => m.to_string(),
+            };
+        }
+        match &self.date {
+            Some(date) if self.ppm.is_none() => dated(date),
+            _ => self.display(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -314,6 +332,7 @@ pub struct Extracted {
 fn label_of(field: &str) -> &'static str {
     match field {
         "vendor" => "Vendor",
+        "issuer" => "Issued by",
         "customer" => "Customer",
         "processor" => "Processor",
         "number" => "Number",
@@ -816,12 +835,15 @@ pub fn extract(
             r.line_items(&mut out);
         }
     }
-    // Our own invoice to a customer: the heading is this business.
+    // Our own invoice to a customer: the heading is this business, not a vendor.
     if out.iter().any(|e| {
         e.field == "vendor"
             && e.data.text.as_deref().is_some_and(|t| norm_header(t) == norm_header(own_name))
     }) {
         for e in &mut out {
+            if e.field == "vendor" {
+                e.field = "issuer";
+            }
             e.affects = e.affects.map(|a| match a {
                 "bill number" => "invoice number",
                 "bill date" => "invoice date",
@@ -986,9 +1008,10 @@ fn apply(
         SourceKind::PdfContract => {}
         _ => {
             // All values that decide what is owed and when must be settled together.
-            let ours = find("vendor")
-                .and_then(|f| f.data.text.as_deref())
-                .is_some_and(|t| norm_header(t) == norm_header(&own));
+            let ours = find("issuer").is_some()
+                || find("vendor")
+                    .and_then(|f| f.data.text.as_deref())
+                    .is_some_and(|t| norm_header(t) == norm_header(&own));
             // The other party is the customer on our own invoice and the vendor otherwise.
             let needed = [
                 if ours { "customer" } else { "vendor" },
@@ -1261,14 +1284,21 @@ pub(crate) fn inspect(
         size_bytes: staged.size_bytes,
         detected: kind,
         confidence_ppm: if forced.is_some() { 1_000_000 } else { detection.confidence_ppm },
-        reasons: detection.reasons,
+        reasons: match fields.iter().find(|f| f.field == "issuer") {
+            Some(_) => {
+                let to = fields.iter().find(|f| f.field == "customer");
+                let to = to.map_or_else(|| "a customer".into(), |f| f.data.read());
+                vec![format!("This is your own invoice to {to}, not a bill to pay.")]
+            }
+            None => detection.reasons,
+        },
         encoding: None,
         delimiter: None,
         header_row: None,
         columns: vec!["Field".into(), "Value".into()],
         preview_rows: fields
             .iter()
-            .map(|f| vec![label_of(f.field).to_string(), f.data.display()])
+            .map(|f| vec![label_of(f.field).to_string(), f.data.read()])
             .collect(),
         total_rows: fields.len() as i64,
         mapping: Vec::new(),
@@ -1304,10 +1334,7 @@ pub(crate) fn preview(
             .map(|(i, (f, (outcome, reason)))| PreviewRow {
                 row_number: i as i64 + 1,
                 raw: vec![label_of(f.field).to_string(), f.raw.clone()],
-                normalized: vec![FieldValue {
-                    field: f.field.to_string(),
-                    value: f.data.display(),
-                }],
+                normalized: vec![FieldValue { field: f.field.to_string(), value: f.data.read() }],
                 outcome: crate::ingest::outcome_from(&outcome),
                 reasons: reason
                     .map(|message| {
@@ -1481,13 +1508,22 @@ fn corrected(field: &str, old: &FieldData, text: &str, currency: &str) -> ApiRes
         "total" | "tax" | "gross_volume" | "total_fees" | "fee_line" | "fixed_fee"
         | "monthly_fee" | "dispute_fee" | "line_item" => {
             let money = Money::parse(&text, currency, NumberStyle::Auto)?;
+            let rate_or_fee =
+                matches!(field, "total_fees" | "fixed_fee" | "monthly_fee" | "dispute_fee");
+            if rate_or_fee && money.minor < 0 {
+                return Err(ApiError::invalid("a fee cannot be below zero"));
+            }
             if let Some(line) = &mut data.line {
                 line.total_minor = money.minor;
             }
             data.money = Some(money);
         }
         "rate_percent" => {
-            data.ppm = Some(parse_micro(text.trim_end_matches('%'), NumberStyle::Auto)? / 100);
+            let ppm = parse_micro(text.trim_end_matches('%'), NumberStyle::Auto)? / 100;
+            if !(0..=1_000_000).contains(&ppm) {
+                return Err(ApiError::invalid("a rate is between 0% and 100%"));
+            }
+            data.ppm = Some(ppm);
         }
         _ => data.text = Some(text),
     }

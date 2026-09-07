@@ -1,6 +1,4 @@
 //! Short-term outlook and its assumptions. Takes `as_of`; never reads the clock.
-//!
-//! Owner: package E.
 
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -94,6 +92,7 @@ pub fn build(
         assumptions,
         disclaimer: DISCLAIMER.into(),
         opening_note: None,
+        accounts_label: String::new(),
     })
 }
 
@@ -119,6 +118,7 @@ pub fn outlook(ctx: &Ctx, req: OutlookReq) -> ApiResult<Avail<Outlook>> {
         let days = horizon(req.horizon_days);
         let mut data = build(&biz, opening, &inputs.items, days, inputs.assumptions)?;
         data.opening_note = balances::opening_note(c, &biz)?;
+        data.accounts_label = balances::opening_label(c, &biz)?;
         Ok(Avail::Ok { data })
     })
 }
@@ -160,6 +160,15 @@ fn check(conn: &Connection, biz: &Biz, a: &Assumption) -> ApiResult<()> {
     {
         return bad("repeat must be once, weekly, biweekly, monthly, quarterly or annual");
     }
+    if a.cadence.as_deref() == Some("once")
+        && let Some(date) = &a.date
+        && parse_iso(date)? < biz.as_of
+    {
+        return Err(ApiError::invalid(format!(
+            "a one-off cannot be dated before {}",
+            crate::dates::spoken(biz.as_of, biz.as_of)
+        )));
+    }
     match a.kind {
         AssumptionKind::PaymentDelay => {
             if a.customer_id.is_none() || !matches!(a.delay_days, Some(-60..=365)) {
@@ -190,7 +199,7 @@ pub fn assumption_save(ctx: &Ctx, req: AssumptionSaveReq) -> ApiResult<Assumptio
         check(tx, &biz, &a)?;
         a.provenance = Provenance::Owner;
         if a.basis.trim().is_empty() || a.id.is_none() {
-            a.basis = format!("Entered by you on {}", biz.as_of);
+            a.basis = format!("Entered by you on {}", crate::dates::short(biz.as_of, biz.as_of));
         }
         let certainty = if a.certainty == Certainty::Confirmed { "confirmed" } else { "estimate" };
         // A second override of the same derived assumption replaces the first.

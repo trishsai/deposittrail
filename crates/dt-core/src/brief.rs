@@ -2,8 +2,6 @@
 //!
 //! The wording is produced by rules. `ai_text` stays empty: the local model's validated
 //! wording belongs to the investigator, which does not expose it here yet.
-//!
-//! Owner: package E.
 
 use crate::api::types::{
     Avail, Brief, BriefFact, BriefReq, Dashboard, DashboardReq, Drill, Money, RowSet,
@@ -12,6 +10,14 @@ use crate::context::Ctx;
 use crate::dates::parse_iso;
 use crate::error::ApiResult;
 use jiff::civil::Date;
+
+/// Lowercases a leading article, so "A bank statement" can follow "import".
+fn decapital(need: &str) -> String {
+    match need.split_once(' ') {
+        Some((article @ ("A" | "An"), rest)) => format!("{} {rest}", article.to_lowercase()),
+        _ => need.to_string(),
+    }
+}
 
 fn fact(code: &str, text: String, amount: Option<Money>, drill: Option<Drill>) -> BriefFact {
     BriefFact { code: code.into(), text, amount, drill }
@@ -23,7 +29,9 @@ fn missing<T>(code: &str, value: &Avail<T>) -> Option<BriefFact> {
             let needs = if needs.is_empty() {
                 String::new()
             } else {
-                format!(". Import: {}", needs.join(", "))
+                // "To see it, import a bank statement."
+                let wanted: Vec<String> = needs.iter().map(|n| decapital(n)).collect();
+                format!(". To see it, import {}", wanted.join(" and "))
             };
             Some(fact(code, format!("{reason}{needs}."), None, None))
         }
@@ -110,6 +118,28 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
             format!("Bills due in the next two weeks come to {}.", data.amount),
             Some(data.amount.clone()),
             Some(data.drill.clone()),
+        ));
+    }
+    if let Some(status) = &d.deposit_status
+        && status.suggested.count > 0
+    {
+        let n = status.suggested.count;
+        let text = if n == 1 {
+            format!(
+                "One deposit of {} has a suggested match waiting for you.",
+                status.suggested.amount
+            )
+        } else {
+            format!(
+                "{n} deposits totalling {} have suggested matches waiting for you.",
+                status.suggested.amount
+            )
+        };
+        out.push(fact(
+            "suggested",
+            text,
+            Some(status.suggested.amount.clone()),
+            Some(status.suggested.drill.clone()),
         ));
     }
     if let Avail::Ok { data } = &d.unexplained

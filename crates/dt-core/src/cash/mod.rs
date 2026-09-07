@@ -1,4 +1,4 @@
-//! Cash timing. Owner: package E.
+//! Cash timing.
 //!
 //! Every function here takes the business and its `as_of` through [`Biz`]; nothing reads the
 //! clock, so a forecast is a pure function of the stored records and that date.

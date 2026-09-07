@@ -4,10 +4,10 @@
 types in `types.ts` next to it. The bridge takes `POST /call {"op","args"}` and answers with the
 result, or `{"code","message"}` with status 400, 404, 409, 500, 501 or 503.
 
-Money is `{minor, currency}`. Dates are `YYYY-MM-DD`. Rates and shares are parts per million
-(29,000 ppm = 2.9%). Ops that are not built yet return `not_implemented`.
-
-Built now: `app_info`, `business_*`, `settings_*`, `job_*`. Everything else is a typed stub.
+Money is `{minor, currency}`; in sentences a negative amount uses the minus sign U+2212, in
+exported files `-`. Sentences and titles write dates in words; machine fields use `YYYY-MM-DD`.
+Rates and shares are parts per million (29,000 ppm = 2.9%). The command line tool runs the same
+operations: `dt-cli call <data folder> <op> [json]`.
 
 ## Computed figures
 
@@ -30,16 +30,25 @@ label must say so.
 - **Due soon.** Window 14 days. Unpaid part of bills (not void, disputed or marked as a copy) due on or before
   `as_of + 14`, overdue included, plus known commitments and expected recurring charges in the
   window. A recurring charge that matches a listed bill is counted once.
-- **Unexplained.** Sum of absolute amounts of (a) deposits in the last 90 days with no confirmed
-  match, excluding transfers between own accounts, (b) non-zero differences on confirmed
-  matches, (c) missing payouts. `count` is the number of such items.
-- **Explained value %.** Over deposits (money in, not a transfer between own accounts) posted in
-  the period and on or before `as_of`: `total` is their sum; `explained` is, for each deposit
-  with a confirmed match, its amount minus the absolute unexplained difference (never below
-  zero), and zero otherwise. `value = floor(explained / total × 1,000,000)`, so 100% appears
-  only when nothing is unexplained. No deposits: not available. `open_count` is the number of
-  deposits not fully explained. The label shown: "Share of this period's deposited value that is
-  matched to sales, payouts or invoices."
+- **Deposit states.** A deposit is money in on an active checking, savings or cash account that
+  is not a move between the business's own accounts. It is exactly one of `confirmed` (a
+  confirmed match, or explained by its kind: a cash deposit at a branch, interest, a loan
+  advance), `suggested` (a proposed match waits for the owner) or `unexplained` (nothing
+  found). One view, `v_deposit_status`, decides; `DepositStatus` carries the three counts and
+  totals and is returned by `dashboard_get`, `unmatched_list` (bank deposits) and
+  `routes_list`. The three amounts add up to all deposits; a difference left on a confirmed
+  match is counted in `unexplained`. Without a period it covers every imported deposit.
+- **Unexplained.** The `unexplained` tally above. A payout that has not arrived is not money in
+  the bank: the headline and the queue report it.
+- **To review.** `open_exceptions_count` on the dashboard equals `exceptions_list.total_count`.
+  `priority_items` is only the first few.
+- **Queue for deposits.** Cash, interest and loan money raise nothing. Two or more deposits
+  from one payer that need the same decision are one item with their count and total.
+- **Explained value %.** Over deposits posted in the period and on or before `as_of`: `total` is
+  their sum; `explained` is each confirmed deposit's amount less its difference.
+  `value = floor(explained / total × 1,000,000)`. No deposits: not available. `open_count` is
+  the number of deposits not fully explained, suggestions included; its drill is
+  `open_deposits`.
 - **Effective fee rate.** All processor fees charged in the period (percentage, fixed, monthly,
   dispute, instant payout, adjustments and other, less fees returned) divided by card volume:
   the gross of processor `charge` entries dated in the period, before refunds, including tax and
@@ -58,7 +67,7 @@ label must say so.
   severity (urgent 3000, soon 2000, watch 1000) + time (`max(0, 500 − 25 × days until due)`)
   + size (`min(400, 400 × cash impact / cash available)`). Urgent: affects cash within 2 days,
   or takes the projected balance below the buffer within 7. Soon: within 14 days. Otherwise
-  watch. `score_explanation` states the three parts.
+  watch. `score_explanation` is the reason in words; `score_detail` states the three parts.
 - **Headline.** Built from the facts above by fixed rules, in this order: projected shortfall,
   missing payout, unexplained deposits, bills due, otherwise accounted for. `reason_codes` name
   the rules that fired. It never says everything is accounted for while data is missing.
@@ -67,6 +76,31 @@ label must say so.
   in plain words, with no processor id.
 - **Freshness.** `bank_through` is the latest bank transaction date; `stale_days` is the number
   of days from it to `as_of`.
+
+### Drills
+
+A `Drill` opens onto rows whose `total` equals the figure it came with. Where the figure is not
+itself the sum of rows, the field that is comes with it: `ExplainedGauge.open` (`total` less
+`explained`), `CollisionWeek.net` (`expected_in` less `obligations`), `PriceChange.bills_total`,
+`Surcharge.charged_total` and `RecurringSummary.charged_total`. A settled bill or invoice shows
+its full amount and says it is paid.
+
+- **Accounts behind cash.** `CashAvailable.accounts_label` and `Outlook.accounts_label` name
+  the accounts each adds up; the outlook leaves savings out.
+- **Recurring.** `kind` is `subscription` or `obligation` (payroll, rent, taxes, loans,
+  suppliers). `monthly_total` adds subscriptions only; `obligations_total` the rest.
+- **Price changes.** `before` is the last bill at the old price, `after` the first at the new
+  one; `first_bill` is the `before` bill. `calculation` is a sentence.
+- **Fee history.** One entry per calendar month with fee records; a month without any is
+  left out, not zero.
+- **Data size.** Database, stored file copies and backups still where the app wrote them.
+
+### Imports
+
+- `ImportPreview` `normalized` values are in the file's column order, formatted for reading;
+  `raw` is the file's own text.
+- A rejected or held row can be accepted, skipped or fixed. The row's cells are never changed:
+  the decision and corrected values are stored apart, logged and undone with `import_rows_undo`.
 
 ### Exceptions
 
@@ -123,7 +157,15 @@ after three.
 
 Request and response names are the types in `types.ts`.
 
-### `business` (architect)
+`promise_record` refuses a date before the invoice was issued; `contract_date_add` and a
+`once` cash assumption refuse a date before today's `as_of`; `pdf_confirm_field` refuses a fee
+below zero and a rate outside 0% to 100%.
+
+### `business`
+
+| Op | Request | Response | What it does |
+|---|---|---|---|
+| `data_size` | `Empty` | `DataSize` | Bytes and counts of the database, stored files and backups. |
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -133,14 +175,14 @@ Request and response names are the types in `types.ts`.
 | `business_update` | `BusinessUpdateReq` | `Business` | Rename, change time zone or fix/clear the as-of date. |
 | `business_get` | `BusinessIdReq` | `BusinessDetail` | Accounts, locations, processors, record counts and which data kinds exist. |
 
-### `settings` (architect)
+### `settings`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `settings_get` | `SettingsGetReq` | `Settings` | Effective settings (business values override global ones). |
 | `settings_set` | `SettingsSetReq` | `Settings` | Set or remove one setting. |
 
-### `jobs` (architect)
+### `jobs`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -148,25 +190,25 @@ Request and response names are the types in `types.ts`.
 | `job_cancel` | `JobIdReq` | `Ok` | Ask a running job to stop. |
 | `job_list` | `JobListReq` | `Vec<Job>` | Recent jobs. |
 
-### `audit` (package F)
+### `audit`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `audit_list` | `AuditListReq` | `AuditPage` | Append-only audit trail, newest first. |
 
-### `portability::delete` (package F)
+### `portability::delete`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `delete_business_data` | `DeleteBusinessReq` | `Ok` | Delete the business, its rows and its stored files; needs the exact name. |
 
-### `portability::export` (package F)
+### `portability::export`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `export_business` | `ExportBusinessReq` | `ExportResult` | Zip of every table for one business plus original files. |
 
-### `portability::backup` (package F)
+### `portability::backup`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -178,14 +220,14 @@ Request and response names are the types in `types.ts`.
 empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_copy` is where
 `backup_restore` saved the data it replaced.
 
-### `sample` (package B)
+### `sample`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `load_sample` | `LoadSampleReq` | `JobRef` | Job: generate the sample files and import them. Result: LoadSampleResult. |
 | `sample_tour` | `BusinessIdReq` | `Vec<TourScenario>` | Scenarios to verify, each with where to look. |
 
-### `ingest` (package A)
+### `ingest`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -195,11 +237,14 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `import_list` | `BusinessIdReq` | `Vec<ImportBatch>` | Import history. |
 | `import_get` | `ImportGetReq` | `ImportDetail` | Row-level outcome of one batch, filterable and paginated. |
 | `import_undo` | `ImportUndoReq` | `ImportUndoResult` | Remove everything one batch created. |
+| `import_row_get` | `ImportRowReq` | `ImportRowDetail` | The file and row behind a source row. |
+| `import_rows_resolve` | `RowResolveReq` | `RowResolveResult` | Accept, skip or fix rejected and held rows; says which were refused and why. |
+| `import_rows_undo` | `RowUndoReq` | `RowUndoResult` | Reverse row decisions. |
 | `template_list` | `BusinessIdReq` | `Vec<ImportTemplate>` | Saved and built-in mapping templates. |
 | `template_save` | `TemplateSaveReq` | `ImportTemplate` | Create or update a mapping template. |
 | `template_delete` | `IdReq` | `Ok` | Delete a user template. |
 
-### `ingest::pdf` (package A)
+### `ingest::pdf`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -207,32 +252,33 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `pdf_fields` | `PdfFieldsReq` | `Vec<PdfField>` | Extracted fields with their regions and confirmation state. |
 | `pdf_confirm_field` | `PdfConfirmReq` | `PdfField` | Confirm, correct or reject a field; updates what depends on it. |
 
-### `dashboard` (package E)
+### `dashboard`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `dashboard_get` | `DashboardReq` | `Dashboard` | Everything on the home screen; see the computed-figure definitions. |
 
-### `brief` (package E)
+### `brief`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
-| `brief_get` | `BriefReq` | `Brief` | Morning brief facts and rule text; optional validated AI wording. |
+| `brief_get` | `BriefReq` | `Brief` | Morning brief facts and rule text. The AI wording fields are always empty. |
 
-### `matching` (package C)
+### `matching`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `routes_list` | `RoutesListReq` | `RouteList` | Money-in routes, newest first. |
 | `route_get` | `RouteGetReq` | `RouteDetail` | Full trail for one payout, deposit, sale or match group. |
+| `match_preview` | `MatchPreviewReq` | `MatchPreview` | What a correction would leave unaccounted and the rule it would save. Changes nothing. |
 | `match_approve` | `MatchDecideReq` | `DecisionResult` | Owner approves a proposal; optionally learn a rule. |
 | `match_reject` | `MatchDecideReq` | `DecisionResult` | Owner rejects a proposal; it is not proposed again. |
 | `match_correct` | `MatchCorrectReq` | `DecisionResult` | Replace the members of a match with the owner's choice. |
 | `match_split` | `MatchSplitReq` | `DecisionResult` | Split one match into several. |
 | `decision_undo` | `DecisionUndoReq` | `DecisionResult` | Reverse a decision using its stored before-state. |
-| `unmatched_list` | `UnmatchedReq` | `RowPage` | Records on one side with no confirmed match. |
+| `unmatched_list` | `UnmatchedReq` | `RowPage` | Records on one side with no confirmed match. For bank deposits: suggested and unexplained ones, with `deposit_status`. |
 
-### `rules` (package C)
+### `rules`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -240,7 +286,7 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `match_rules_update` | `MatchRuleUpdateReq` | `MatchRule` | Edit a rule. |
 | `match_rules_disable` | `MatchRuleDisableReq` | `MatchRule` | Disable or re-enable a rule. |
 
-### `exceptions` (package C)
+### `exceptions`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -252,12 +298,13 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `exception_note` | `NoteReq` | `ExceptionSummary` | Set the owner's note. |
 | `exception_reopen` | `IdReq` | `ExceptionSummary` | Return to open. |
 
-### `fees` (package D)
+### `fees`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `fees_overview` | `FeesReq` | `Avail<FeesOverview>` | Effective rate, totals, history and per-processor summary. |
 | `fees_components` | `FeesReq` | `Vec<FeeComponent>` | Fees broken down by kind. |
+| `fees_history` | `FeeHistoryReq` | `Vec<FeeHistoryMonth>` | Fees by month and kind, 1 to 36 months (12 by default). |
 | `fees_line_items` | `FeeLineItemsReq` | `RowPage` | Individual fee rows. |
 | `fees_new_names` | `FeesReq` | `Vec<NewFeeName>` | Fee names first seen in the period. |
 | `fees_unusual_increases` | `FeesReq` | `Vec<FeeIncrease>` | Fees that rose beyond the stated rule. |
@@ -271,14 +318,14 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `fees_offers_compare` | `OffersCompareReq` | `Avail<OfferComparison>` | Estimate quotes against the actual transaction mix. |
 | `fees_review_export` | `FeeExportReq` | `ExportResult` | Source-backed fee review to send to the processor. |
 
-### `cash::calendar` (package E)
+### `cash::calendar`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `cash_calendar` | `CashCalendarReq` | `CashCalendar` | Expected money in and out by day, with collision weeks. |
 | `cash_week_get` | `WeekGetReq` | `WeekDetail` | Every item behind one week. |
 
-### `cash::forecast` (package E)
+### `cash::forecast`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -287,22 +334,23 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `cash_assumption_save` | `AssumptionSaveReq` | `Assumption` | Create or update an assumption. |
 | `cash_assumption_delete` | `IdReq` | `Ok` | Delete a stored assumption. |
 
-### `cash::scenario` (package E)
+### `cash::scenario`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `cash_scenario_apply` | `ScenarioApplyReq` | `Avail<ScenarioResult>` | Baseline against adjusted outlook. Stores nothing. |
 | `cash_scenario_save` | `ScenarioSaveReq` | `Scenario` | Save named adjustments. |
 | `cash_scenarios_list` | `BusinessIdReq` | `Vec<Scenario>` | Saved scenarios. |
+| `cash_scenario_delete` | `IdReq` | `ScenarioDeleted` | Delete a saved what-if. The audit log keeps its name and adjustments, so it can be saved again. |
 | `cash_ask_can_pay` | `CanPayReq` | `CanPay` | Whether a payment on a date keeps the balance above zero and the owner's buffer. |
 
-### `cash::bridge` (package E)
+### `cash::bridge`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `cash_bridge` | `BridgeReq` | `Avail<Bridge>` | Why cash moved: start balance plus signed steps equals end balance. |
 
-### `receivables` (package D)
+### `receivables`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -317,7 +365,7 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `promise_update` | `PromiseUpdateReq` | `Promise` | Change or close a promise. |
 | `late_payment_effect` | `LatePaymentReq` | `Avail<ScenarioResult>` | Effect of a late payment on the cash outlook. |
 
-### `payables` (package D)
+### `payables`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -335,7 +383,7 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `product_impact` | `ProductImpactReq` | `Avail<Vec<ProductImpact>>` | Supplier price changes by product. |
 | `reorder_view` | `BusinessIdReq` | `Avail<Vec<ReorderRow>>` | Stock cover and reorder cash, only from imported inventory and sales. |
 
-### `recurring` (package D)
+### `recurring`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -345,7 +393,7 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `renewals_calendar` | `RenewalsReq` | `Vec<RenewalEntry>` | Expected charges and contract renewals in a range. |
 | `contract_date_add` | `ContractDateReq` | `RecurringSummary` | Record a contract renewal date. |
 
-### `chargebacks` (package D)
+### `chargebacks`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -355,7 +403,7 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `chargeback_evidence_detach` | `EvidenceDetachReq` | `ChargebackDetail` | Remove attached evidence. |
 | `chargeback_packet_export` | `PacketExportReq` | `ExportResult` | Organised evidence packet for manual submission. |
 
-### `categories` (package D)
+### `categories`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
@@ -369,15 +417,16 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `category_rule_save` | `CategoryRuleSaveReq` | `CategoryRule` | Create or update a rule. |
 | `category_rule_delete` | `IdReq` | `Ok` | Delete a rule. |
 
-### `transactions` (package E)
+### `transactions`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `transactions_list` | `TransactionsListReq` | `RowPage` | Bank transactions, keyset paginated, sorted and filtered. |
 | `rows_query` | `RowsQueryReq` | `RowPage` | The exact rows behind any figure (see RowSet). |
+| `rows_export` | `RowsExportReq` | `ExportResult` | The rows of any `RowSet` as a CSV file. |
 | `search` | `SearchReq` | `SearchResults` | Search across all record kinds. |
 
-### `agent` (package F)
+### `agent`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|

@@ -66,7 +66,7 @@ fn s06_partial_late_and_broken_promise() {
     assert_eq!(detail["pattern"]["median_days_after_due"], 12);
     assert_eq!(detail["pattern"]["best_days_after_due"], 10);
     assert_eq!(detail["pattern"]["worst_days_after_due"], 15);
-    assert!(detail["next_action"].as_str().unwrap().contains("2026-12-11"));
+    assert!(detail["next_action"].as_str().unwrap().contains("December 11"));
     let invoice = shop.call("invoice_get", json!({ "id": open }));
     assert_eq!(invoice["summary"]["days_overdue"], 27);
     // Due date plus 12 days has passed, so no date is made up.

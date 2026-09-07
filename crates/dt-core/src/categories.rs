@@ -3,8 +3,6 @@
 //! Money out by category (docs/API.md): bank and card outflows that are not transfers, plus
 //! processor fees withheld from payouts under Fees, less refunds received in an expense
 //! category.
-//!
-//! Owner: package D.
 
 use std::collections::BTreeMap;
 
@@ -91,6 +89,22 @@ fn check_colour(colour: &str) -> ApiResult<()> {
     if ok { Ok(()) } else { Err(ApiError::invalid("a colour is written as #rrggbb")) }
 }
 
+/// Refuse a name another category of this business already has, whatever its case.
+fn name_is_free(conn: &Connection, business: i64, name: &str, except: i64) -> ApiResult<()> {
+    let taken = conn
+        .prepare("SELECT name FROM categories WHERE business_id = ?1 AND id <> ?2")?
+        .query_map(params![business, except], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .find(|other| other.to_lowercase() == name.to_lowercase());
+    match taken {
+        Some(other) => {
+            Err(ApiError::invalid(format!("there is already a category called {other}")))
+        }
+        None => Ok(()),
+    }
+}
+
 /// Op `category_create`. Add a custom category.
 pub fn create(ctx: &Ctx, req: CategoryCreateReq) -> ApiResult<Category> {
     let name = check_name(&req.name)?;
@@ -103,6 +117,7 @@ pub fn create(ctx: &Ctx, req: CategoryCreateReq) -> ApiResult<Category> {
     }
     ctx.db.write(|tx| {
         crate::business::get(tx, req.business_id)?;
+        name_is_free(tx, req.business_id, name, 0)?;
         tx.execute(
             "INSERT INTO categories (business_id, name, kind, colour_key, custom_colour,
                  is_custom, sort_order) VALUES (?1, ?2, ?3, ?4, ?5, 1, 200)",
@@ -131,6 +146,7 @@ pub fn update(ctx: &Ctx, req: CategoryUpdateReq) -> ApiResult<Category> {
             }
             None => before.custom_colour.clone(),
         };
+        name_is_free(tx, req.business_id, &name, req.id)?;
         tx.execute(
             "UPDATE categories SET name = ?1, colour_key = ?2, custom_colour = ?3 WHERE id = ?4",
             params![name, colour_key, custom, req.id],

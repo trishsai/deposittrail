@@ -1,6 +1,4 @@
 //! SQLite access: one writer, a small pool of readers, WAL, foreign keys on.
-//!
-//! Owner: architect (complete).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};

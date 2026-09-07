@@ -38,7 +38,10 @@
               {percent(Math.abs(s.change_ppm), 0)}
             </small>
           </div>{/if}
-        <div><span>As a monthly figure</span><b class="num">{money(s.monthly_equivalent)}</b></div>
+        {#if s.cadence !== 'monthly'}<div>
+            <span>As a monthly figure</span><b class="num">{money(s.monthly_equivalent)}</b>
+          </div>{/if}
+        <div><span>Charged so far</span><b class="num">{money(s.charged_total)}</b></div>
       </div>
     {/if}
   {/snippet}

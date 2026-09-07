@@ -101,7 +101,8 @@
           </dl>{/if}
         <details>
           <summary>How this is ranked</summary>
-          <p>{d.score_explanation}</p>
+          <p>{words(d.score_explanation, app.business?.as_of_date ?? undefined)}</p>
+          <p class="sum">{d.score_detail}</p>
         </details>
       </section>
       <section class="well">

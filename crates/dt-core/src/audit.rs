@@ -1,6 +1,4 @@
 //! Append-only audit trail (deletion is blocked by trigger while the business exists).
-//!
-//! Owner: architect (append). `list` is owned by package F.
 
 use rusqlite::{Connection, params};
 use serde_json::Value;

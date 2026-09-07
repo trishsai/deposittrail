@@ -677,7 +677,10 @@ impl<'a> Engine<'a> {
             let mut reasons = vec![
                 reason(
                     "sum_exact",
-                    format!("Equals the net of the processor's activity on {date}"),
+                    format!(
+                        "Equals the net of the processor's activity on {}",
+                        crate::ingest::normalize::dated(&date.to_string())
+                    ),
                     500_000,
                 ),
                 reason("processor_named", "The bank text names the processor", 200_000),
@@ -1071,7 +1074,10 @@ impl Engine<'_> {
             let others = plural(exact_fits - 1, "other way", "other ways");
             out.push(reason(
                 "several_fit",
-                format!("There are {others} to make this amount"),
+                format!(
+                    "There {} {others} to make this amount",
+                    if exact_fits == 2 { "is" } else { "are" }
+                ),
                 -150_000,
             ));
         }

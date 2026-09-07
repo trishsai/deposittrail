@@ -12,6 +12,7 @@
   import SheetFrame from '../ui/SheetFrame.svelte';
   import State from '../ui/State.svelte';
   import { openSource } from './open';
+  import { saveRows } from './export';
   import Virtual from './Virtual.svelte';
   import DateField from '../ui/DateField.svelte';
 
@@ -119,10 +120,21 @@
   const clear = () =>
     (f = { search: '', account: '', direction: '', category: '', state: '', from: '', to: '', min: '', max: '' });
   const asOf = $derived(app.business?.as_of_date ?? undefined);
+  let saving = $state(false);
+  async function save() {
+    saving = true;
+    await saveRows(
+      filtered ? 'bank-transactions-filtered' : 'bank-transactions',
+      { set: 'bank_transactions', filter: $state.snapshot(query) as TxnFilter },
+      { sort: $state.snapshot(sort) },
+    );
+    saving = false;
+  }
 </script>
 
 <SheetFrame
   title="All transactions"
+  footer={rows.length ? keep : undefined}
   sub={page
     ? `${plural(page.total_count, filtered ? 'matching row' : 'bank row')}${page.total ? `, net ${money(page.total)}` : ''}.`
     : 'Reading the ledger.'}
@@ -261,6 +273,10 @@
     </div>
   </div>
 </SheetFrame>
+
+{#snippet keep()}
+  <Button size="s" busy={saving} onclick={save}>{filtered ? 'Save these rows as CSV' : 'Save as CSV'}</Button>
+{/snippet}
 
 <style>
   .filters {

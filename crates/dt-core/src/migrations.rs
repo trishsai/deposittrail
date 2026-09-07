@@ -1,7 +1,7 @@
 //! Versioned schema. Add a file under `migrations/` and a line in `MIGRATIONS`; never edit a
 //! migration that has shipped.
 //!
-//! Owner: architect. Later migrations may be added by any package (next free number).
+//! Later migrations may be added by any package (next free number).
 
 use rusqlite::{Connection, params};
 use sha2::{Digest, Sha256};
@@ -14,6 +14,8 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     (30, "match_status_marks", include_str!("../migrations/0030_match_status_marks.sql")),
     (50, "cash_search", include_str!("../migrations/0050_cash_search.sql")),
     (70, "integration", include_str!("../migrations/0070_integration.sql")),
+    (80, "deposit_status", include_str!("../migrations/0080_deposit_status.sql")),
+    (81, "row_corrections", include_str!("../migrations/0081_row_corrections.sql")),
 ];
 
 pub fn latest_version() -> i64 {

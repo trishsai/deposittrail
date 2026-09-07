@@ -29,7 +29,7 @@
   import Segmented from '../../lib/ui/Segmented.svelte';
   import { HORIZON } from '../cash/scenario.svelte';
   import ThemeScenes from './ThemeScenes.svelte';
-  import { actionWords } from './words';
+  import { actionWords, gigabytes } from './words';
 
   const business = $derived(app.business!);
   const zones = Intl.supportedValuesOf('timeZone');
@@ -42,6 +42,7 @@
   const log = query('audit_list', () => ({ business_id: business.id, page: { limit: 200 } }));
   const outlook = query('cash_outlook', () => ({ business_id: business.id, horizon_days: HORIZON }));
   const info = query('app_info', () => ({}));
+  const size = query('data_size', () => ({}));
   const agent = query('agent_status', () => ({}));
 
   let topic = $state('business');
@@ -86,6 +87,11 @@
     { label: 'Documents', count: documents, mat: 'm-row-gold', open: () => goto('records') },
   ]);
   const backup = $derived(log.data?.rows.find((r) => r.action === 'backup.create') ?? null);
+  const sizes = $derived(
+    size.data
+      ? `Records ${gigabytes(size.data.database_bytes)}, ${plural(size.data.files_count, 'stored file')} ${gigabytes(size.data.files_bytes)}, ${plural(size.data.backups_count, 'backup')} ${gigabytes(size.data.backups_bytes)}`
+      : '',
+  );
   const finder = $derived(info.data?.platform === 'windows' ? 'Show in File Explorer' : 'Show in Finder');
   const spent = $derived(spending.data?.state === 'ok' ? spending.data.data.categories : []);
   const unspent = $derived(
@@ -154,6 +160,7 @@
           'file',
         )}.{/if}<br />
       {!log.data ? '' : backup ? `Last backup ${stamp(backup.at)}.` : 'No backup has been made yet.'}
+      {#if size.data}<span title={sizes}>{gigabytes(size.data.total_bytes)} on disk.</span>{/if}
     </p>
   </div>
 
@@ -267,7 +274,7 @@
         <h2>Latest changes</h2>
         <ul class="log">
           {#each log.data?.rows.slice(0, 4) ?? [] as r (r.id)}
-            <li><span>{actionWords(r.action)}</span><small class="num">{day(r.at.slice(0, 10))}</small></li>
+            <li><span>{actionWords(r.action)}</span><small class="num">{day(r.at)}</small></li>
           {:else}<li>{log.data ? 'Nothing has been changed yet.' : ''}</li>{/each}
         </ul>
         <Button size="s" onclick={(e: Event) => open(e, () => import('./ActivitySheet.svelte'), 'Activity log')}>

@@ -173,7 +173,7 @@ fn late_payouts_are_delayed_then_missing_by_business_days() {
     // Urgent 3000 + 500 + 400 * 5000 / 1000000 = 2.
     assert_eq!(rows[1]["score"], 3_502);
     let detail = w.op("exception_get", json!({ "id": rows[0]["id"] }));
-    assert!(detail["score_explanation"].as_str().unwrap().contains("3584"));
+    assert!(detail["score_detail"].as_str().unwrap().contains("3584"));
     assert!(!detail["evidence"][0]["sources"].as_array().unwrap().is_empty());
 
     let routes = w.op("routes_list", json!({ "state": "missing" }));
@@ -286,7 +286,7 @@ fn transfers_between_own_accounts_are_recognised_and_not_counted() {
     let w = World::new();
     let out = w.txn("2026-12-09", -50_000, "ONLINE TRANSFER TO SAVINGS 9082");
     let inn = w.txn_on(SAVINGS, "2026-12-10", 50_000, "ONLINE TRANSFER FROM CHECKING");
-    let loose = w.txn("2026-12-11", 2_000, "CASH DEPOSIT");
+    let loose = w.txn("2026-12-11", 2_000, "MYSTERY CREDIT");
     w.run();
     assert_eq!(
         confirmed(&w),
@@ -332,6 +332,30 @@ fn several_invoices_are_suggested_then_learned_from_the_approval() {
     assert_eq!(w.number("SELECT count(*) FROM invoice_allocations"), 0);
 
     let before = w.state();
+    // Both previews say what would be remembered, and save nothing.
+    let same_payer = w.txn("2026-12-01", 1_234, "FERNHILL HOSP GRP ACH");
+    let held = w.state();
+    let by_hand: Vec<Value> = [a, b, c]
+        .iter()
+        .map(|id| json!({ "ref": { "kind": "invoice", "id": id }, "role": "source" }))
+        .collect();
+    for args in [
+        json!({ "match_group_id": list[0].0 }),
+        json!({ "anchor": { "kind": "bank_transaction", "id": deposit }, "members": by_hand }),
+    ] {
+        let preview = w.op("match_preview", args);
+        assert_eq!(preview["difference"]["minor"], 0, "{preview}");
+        assert!(preview["rule"]["name"].as_str().unwrap().contains("fernhill hosp grp"));
+        assert_eq!(preview["rule"]["affected_count"], 1);
+        assert_eq!(preview["rule"]["affected"][0]["ref"]["id"], same_payer);
+        assert_eq!(w.state(), held);
+        assert!(w.op("match_rules_list", json!({})).as_array().unwrap().is_empty());
+    }
+    w.ctx
+        .db
+        .write(|tx| Ok(tx.execute("DELETE FROM bank_transactions WHERE id = ?1", [same_payer])?))
+        .unwrap();
+    assert_eq!(w.state(), before);
     let result = w.op("match_approve", json!({ "match_group_id": list[0].0, "learn": true }));
     assert_eq!(w.number("SELECT SUM(amount_minor) FROM invoice_allocations"), 341_775);
     assert_eq!(w.number("SELECT count(*) FROM customer_invoices WHERE status = 'paid'"), 3);

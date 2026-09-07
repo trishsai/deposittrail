@@ -1,4 +1,4 @@
-//! Column mapping suggestion and templates. Owner: package A.
+//! Column mapping suggestion and templates.
 
 use std::collections::BTreeSet;
 

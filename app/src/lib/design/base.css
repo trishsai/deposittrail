@@ -57,6 +57,15 @@ ol {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
+/* A list that scrolls would cut off a ring drawn outside its rows, so there it is drawn inside. */
+[data-edges] :is(.hov, .slab-row):focus-visible,
+[data-edges] > :is(button, a):focus-visible,
+[data-edges] li > button:focus-visible {
+  outline-offset: -2px;
+}
+[data-edges] :is(.graphite, .on):focus-visible {
+  outline-color: currentColor;
+}
 b,
 strong {
   font-weight: 600;

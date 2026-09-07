@@ -1,4 +1,4 @@
-//! Local AI investigator. Owner: package F.
+//! Local AI investigator.
 
 use serde_json::Value;
 

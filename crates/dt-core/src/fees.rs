@@ -3,8 +3,6 @@
 //! The effective rate is all processing fees charged in a period divided by the gross card
 //! volume of processor `charge` entries dated in it. A processor with no fee records for the
 //! period (a statement not issued yet) is left out of both sides, never counted as free.
-//!
-//! Owner: package D.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,13 +14,14 @@ use serde_json::{Value, json};
 use crate::api::types::{
     Avail, BusinessIdReq, Certainty, CompareLine, Contract, ContractComparison, ContractGetReq,
     ContractPdfReq, ContractSetReq, Drill, EffectiveFee, ExpectedRate, ExportFormat, ExportResult,
-    FeeComponent, FeeExportReq, FeeIncrease, FeeKind, FeeLineItemsReq, FeePoint, FeesOverview,
-    FeesReq, IdReq, NewFeeName, Offer, OfferComparison, OfferEstimate, OfferLine, OfferSaveReq,
-    OffersCompareReq, Ok, PdfField, PdfFieldsReq, Period, PeriodSelector, ProcessorFeeSummary,
-    ProcessorInfo, RecordRef, RefKind, RowPage, RowSet, RowsQueryReq, TransactionMix,
+    FeeComponent, FeeExportReq, FeeHistoryMonth, FeeHistoryReq, FeeIncrease, FeeKind,
+    FeeKindAmount, FeeLineItemsReq, FeePoint, FeesOverview, FeesReq, IdReq, NewFeeName, Offer,
+    OfferComparison, OfferEstimate, OfferLine, OfferSaveReq, OffersCompareReq, Ok, PdfField,
+    PdfFieldsReq, Period, PeriodSelector, ProcessorFeeSummary, ProcessorInfo, RecordRef, RefKind,
+    RowPage, RowSet, RowsQueryReq, TransactionMix,
 };
 use crate::context::Ctx;
-use crate::dates::{iso, month_bounds};
+use crate::dates::{counted, iso, month_bounds, parse_iso, span, spoken_iso};
 use crate::error::{ApiError, ApiResult};
 use crate::shared::{resolve_period, source_refs};
 use crate::support::{self, Biz, Finding, Row, custom, pct};
@@ -32,6 +31,9 @@ const DEFINITION: &str = "Effective rate = all processing fees charged in the pe
 returned) divided by card volume: the gross of card charges dated in the period, before \
 refunds, including tax and tips. Cash, check and bank-transfer sales are not card volume. \
 Disputed amounts are not fees.";
+
+const ROWS_DEFINITION: &str =
+    "Every fee the processors charged in this period, less any fee they returned.";
 
 const KINDS: [(FeeKind, &str, &str); 9] = [
     (FeeKind::TransactionPercent, "transaction_percent", "Percentage fees"),
@@ -431,6 +433,58 @@ pub fn components(ctx: &Ctx, req: FeesReq) -> ApiResult<Vec<FeeComponent>> {
     ctx.db.read(|c| build_components(c, req.business_id, req.processor_id, req.period.as_ref()))
 }
 
+/// Op `fees_history`. Every month's fees split by kind, in one call. A month with no fee
+/// records is left out: it is missing, not free.
+pub fn history(ctx: &Ctx, req: FeeHistoryReq) -> ApiResult<Vec<FeeHistoryMonth>> {
+    let months = i32::try_from(req.months.unwrap_or(12).clamp(1, 36)).unwrap_or(12);
+    ctx.db.read(|c| {
+        let biz = Biz::load(c, req.business_id)?;
+        let ledger = Ledger::load(c, &biz, req.processor_id)?;
+        let today = iso(biz.as_of);
+        let mut out = Vec::new();
+        for month in months_back(biz.as_of, months)? {
+            if ledger.fees_in(&month).next().is_none() {
+                continue;
+            }
+            let (fees, volume, rate_ppm) = ledger.totals(&month, None);
+            let kinds = KINDS
+                .iter()
+                .filter_map(|&(kind, _, label)| {
+                    let mine: Vec<i64> = ledger
+                        .fees_in(&month)
+                        .filter(|f| f.kind == kind)
+                        .map(|f| f.amount)
+                        .collect();
+                    (!mine.is_empty()).then(|| FeeKindAmount {
+                        kind,
+                        label: label.into(),
+                        amount: biz.money(mine.iter().fold(0_i64, |a, b| a.saturating_add(*b))),
+                        drill: Drill::rows(
+                            biz.id,
+                            RowSet::Fees {
+                                processor_id: req.processor_id,
+                                period: custom(&month.start, &month.end),
+                                fee_name: None,
+                                fee_kind: Some(kind),
+                            },
+                        ),
+                    })
+                })
+                .collect();
+            out.push(FeeHistoryMonth {
+                is_current: within(&today, &month),
+                fees: biz.money(fees),
+                volume: biz.money(volume),
+                rate_ppm,
+                drill: fees_drill(&biz, req.processor_id, &month),
+                kinds,
+                month,
+            });
+        }
+        Ok(out)
+    })
+}
+
 fn fee_row(ledger: &Ledger, f: &Fee) -> Row {
     let mut row =
         Row::new(RefKind::ProcessorFee, f.id, Some(f.on.clone()), f.name.clone(), f.amount)
@@ -486,7 +540,7 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
             let period = resolve_period(Some(period), biz.as_of)?;
             let rows = fee_rows(&ledger, &period, fee_name.as_deref(), *fee_kind);
             let title = format!("Processor fees, {}", period.label);
-            support::page(conn, &biz, req, &title, DEFINITION, rows)
+            support::page(conn, &biz, req, &title, ROWS_DEFINITION, rows)
         }
         RowSet::CardVolume { processor_id, period } => {
             let ledger = Ledger::load(conn, &biz, *processor_id)?;
@@ -683,7 +737,6 @@ fn increases_in(biz: &Biz, ledger: &Ledger, period: &Period) -> ApiResult<Vec<Fe
                     .flatten()
             };
             let Some((previous, change_ppm, rule)) = found else { continue };
-            let first = history.first().map_or(target.start.clone(), |m| m.start.clone());
             out.push(FeeIncrease {
                 processor: processor.clone(),
                 name: name.into(),
@@ -696,7 +749,7 @@ fn increases_in(biz: &Biz, ledger: &Ledger, period: &Period) -> ApiResult<Vec<Fe
                     biz.id,
                     RowSet::Fees {
                         processor_id: Some(processor.id),
-                        period: custom(&first, &target.end),
+                        period: custom(&target.start, &target.end),
                         fee_name: Some(name.into()),
                         fee_kind: None,
                     },
@@ -754,10 +807,10 @@ pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> 
             format!("new_fee:{}:{}", p.id, n.name.trim().to_lowercase()),
             format!("New {} fee: {}", p.name, n.name),
             format!(
-                "First charged on {}. {} so far across {} line(s).",
-                n.on,
+                "First charged {}. {} so far across {}.",
+                spoken_iso(n.on, biz.as_of),
                 biz.show(n.amount),
-                n.count
+                counted(n.count, "line", "lines")
             ),
             p.id,
             n.amount,
@@ -1084,12 +1137,36 @@ fn build_comparison(
     }
     let months: BTreeSet<&str> = fees.iter().filter_map(|f| f.on.get(..7)).collect();
     if let Some(m) = monthly {
-        let n = i64::try_from(months.len()).unwrap_or(0);
+        let charged: BTreeSet<&str> = fees
+            .iter()
+            .filter(|f| f.kind == FeeKind::Monthly)
+            .filter_map(|f| f.on.get(..7))
+            .collect();
+        // A month still running has not been billed its monthly fee yet, so counting it
+        // would set a whole month's charge against part of a month.
+        let mut due = 0_i64;
+        for month in &months {
+            let running = parse_iso(&format!("{month}-01"))?.last_of_month() > biz.as_of;
+            if running && !charged.contains(month) {
+                notes.push(format!(
+                    "This month is still running and its {} monthly fee has not been charged \
+                     yet, so it is not counted.",
+                    biz.show(m)
+                ));
+            } else {
+                due += 1;
+            }
+        }
+        let billed = match due {
+            0 => format!("No month is due yet, so nothing of the {} is expected.", biz.show(m)),
+            1 => format!("{} × 1 month billed.", biz.show(m)),
+            n => format!("{} × {n} months billed.", biz.show(m)),
+        };
         line(
             "Monthly fee",
-            m.saturating_mul(n),
+            m.saturating_mul(due),
             fees.iter().copied().filter(|f| f.kind == FeeKind::Monthly).collect(),
-            format!("{} × {n} month(s) with fees.", biz.show(m)),
+            billed,
             Certainty::Confirmed,
         );
     }
@@ -1104,7 +1181,11 @@ fn build_comparison(
             "Dispute fees",
             d.saturating_mul(n),
             fees.iter().copied().filter(|f| f.kind == FeeKind::Dispute).collect(),
-            format!("{} × {n} dispute(s) opened in the period.", biz.show(d)),
+            format!(
+                "{} × {} opened in the period.",
+                biz.show(d),
+                counted(n as i64, "dispute", "disputes")
+            ),
             Certainty::Confirmed,
         );
     }
@@ -1324,14 +1405,22 @@ pub fn offers_compare(ctx: &Ctx, req: OffersCompareReq) -> ApiResult<Avail<Offer
                 OfferLine {
                     label: "Monthly".into(),
                     amount: biz.money(month.saturating_mul(months)),
-                    calculation: format!("{months} month(s) × {}", biz.show(month)),
+                    calculation: format!(
+                        "{} × {}",
+                        counted(months as i64, "month", "months"),
+                        biz.show(month)
+                    ),
                 },
             ];
             if let Some(d) = &offer.dispute_fee {
                 lines.push(OfferLine {
                     label: "Disputes".into(),
                     amount: biz.money(d.minor.saturating_mul(disputes)),
-                    calculation: format!("{disputes} dispute(s) × {}", biz.show(d.minor)),
+                    calculation: format!(
+                        "{} × {}",
+                        counted(disputes as i64, "dispute", "disputes"),
+                        biz.show(d.minor)
+                    ),
                 });
             }
             let estimated = lines.iter().fold(0_i64, |a, l| a.saturating_add(l.amount.minor));
@@ -1418,10 +1507,9 @@ fn review_document(conn: &Connection, req: &FeeExportReq) -> ApiResult<(String, 
         ExportFormat::Html => {
             let (total, volume, rate) = ledger.totals(&period, None);
             let mut body = format!(
-                "<h1>Processing fee review</h1><p class=\"muted\">{} · {} to {} · amounts in {}</p>",
+                "<h1>Processing fee review</h1><p class=\"muted\">{} · {} · amounts in {}</p>",
                 support::escape(&biz.name),
-                period.start,
-                period.end,
+                span(support::date_of(&period.start)?, support::date_of(&period.end)?),
                 biz.currency
             );
             let summary: Vec<Vec<String>> = ledger
@@ -1483,7 +1571,7 @@ fn review_document(conn: &Connection, req: &FeeExportReq) -> ApiResult<(String, 
                         "<li>{}: \"{}\" was first charged on {} ({} so far).</li>",
                         support::escape(&n.processor.name),
                         support::escape(&n.name),
-                        n.first_seen,
+                        crate::ingest::normalize::dated(&n.first_seen),
                         biz.show(n.amount_to_date.minor)
                     ));
                 }
@@ -1535,7 +1623,15 @@ fn review_document(conn: &Connection, req: &FeeExportReq) -> ApiResult<(String, 
             }
 
             body.push_str("<h2>Every fee line</h2>");
-            let lines: Vec<Vec<String>> = fees.iter().map(|f| line(f)).collect();
+            // The document reads in words; the CSV export keeps machine dates.
+            let lines: Vec<Vec<String>> = fees
+                .iter()
+                .map(|f| {
+                    let mut cells = line(f);
+                    cells[0] = crate::ingest::normalize::dated(&cells[0]);
+                    cells
+                })
+                .collect();
             body.push_str(&support::html_table(&headers, &[4, 6], &lines));
             body.push_str(
                 "<p class=\"muted\">File names and row numbers point to the records this review \

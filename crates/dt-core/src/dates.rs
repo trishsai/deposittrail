@@ -1,6 +1,6 @@
 //! Calendar helpers. Dates cross the API as `YYYY-MM-DD` strings.
 //!
-//! Owner: architect. Analysis code takes `as_of` as a parameter and never reads the clock.
+//! Analysis code takes `as_of` as a parameter and never reads the clock.
 
 use jiff::civil::{Date, date};
 use jiff::{Timestamp, ToSpan, tz::TimeZone};
@@ -38,6 +38,49 @@ pub fn days_between(from: Date, to: Date) -> i64 {
 }
 
 /// First and last day of the month containing `d`.
+/// "Tuesday, December 22", with the year only when it is not `today`'s. For sentences.
+pub fn spoken(d: Date, today: Date) -> String {
+    let year = if d.year() == today.year() { String::new() } else { format!(", {}", d.year()) };
+    format!("{}{year}", d.strftime("%A, %B %-d"))
+}
+
+/// "Dec 22", with the year only when it is not `today`'s. For titles and short lines.
+pub fn short(d: Date, today: Date) -> String {
+    let year = if d.year() == today.year() { String::new() } else { format!(", {}", d.year()) };
+    format!("{}{year}", d.strftime("%b %-d"))
+}
+
+/// [`spoken`] for a stored date; the text itself if it is not one.
+pub fn spoken_iso(date: &str, today: Date) -> String {
+    parse_iso(date).map_or_else(|_| date.to_string(), |d| spoken(d, today))
+}
+
+/// [`short`] for a stored date; the text itself if it is not one.
+pub fn short_iso(date: &str, today: Date) -> String {
+    parse_iso(date).map_or_else(|_| date.to_string(), |d| short(d, today))
+}
+
+/// A range in words: "December 2026" for a whole month, "Dec 1 to Dec 17, 2026" otherwise.
+pub fn span(start: Date, end: Date) -> String {
+    let full = |d: Date| d.strftime("%b %-d, %Y").to_string();
+    if start.year() <= 1900 && end.year() >= 9999 {
+        "All time".into()
+    } else if (start, end) == month_bounds(start) {
+        start.strftime("%B %Y").to_string()
+    } else if start == end {
+        full(start)
+    } else if start.year() == end.year() {
+        format!("{} to {}", start.strftime("%b %-d"), full(end))
+    } else {
+        format!("{} to {}", full(start), full(end))
+    }
+}
+
+/// "1 invoice", "3 invoices".
+pub fn counted(n: i64, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 pub fn month_bounds(d: Date) -> (Date, Date) {
     (d.first_of_month(), d.last_of_month())
 }

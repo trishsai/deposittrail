@@ -165,7 +165,7 @@ for (const theme of ['light', 'dark']) {
   const fan = page.locator('[aria-label="Money route, from sale to bank"]');
   if (!(await fan.locator('.card.void').count()))
     throw new Error('The Overview route has no broken stage, so the site text about the break would be wrong.');
-  await scene('overview', 'route', () => union(fan.locator('.card'), page.locator('.flank')).then(async (u) => {
+  await scene('overview', 'route', () => union(page.locator('.frame h1'), fan.locator('.card'), page.locator('.flank')).then(async (u) => {
     const f = await box(fan);
     return { ...u, height: Math.min(u.height, f.y + f.height - u.y + 24) };
   }), async (f) => {

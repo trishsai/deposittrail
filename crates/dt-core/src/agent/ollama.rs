@@ -1,5 +1,5 @@
 //! Ollama over loopback only: found, started on demand, unloaded after use and stopped if
-//! this process started it. Owner: package F.
+//! this process started it.
 //!
 //! Nothing here contacts a non-loopback address: the URL is checked, proxies and redirects
 //! are off, and cloud-hosted models are never listed or used.

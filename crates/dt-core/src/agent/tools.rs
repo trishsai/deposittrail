@@ -1,5 +1,5 @@
 //! The only things an investigation can do: read the `v_*` views and call read-only core
-//! functions. Owner: package F.
+//! functions.
 //!
 //! View queries run on a separate read-only connection whose SQLite authorizer denies every
 //! table, pragma, write and attach that is not a read of an approved view. The business id is

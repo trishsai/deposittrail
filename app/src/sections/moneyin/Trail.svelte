@@ -4,7 +4,7 @@
   import { call } from '../../lib/api/client';
   import type { Decision, ExceptionSummary, RecordRef, RouteDetail } from '../../lib/api/types';
   import { openDrill, openRef } from '../../lib/evidence/open';
-  import { day, money, plural, stamp, unbroken } from '../../lib/format';
+  import { day, money, plural, stamp, unbroken, words } from '../../lib/format';
   import Investigate from '../../lib/investigate/Investigate.svelte';
   import SourceLinks from '../../lib/investigate/SourceLinks.svelte';
   import { app } from '../../lib/state/app.svelte';
@@ -59,10 +59,8 @@
   const suggesting = $derived(d?.status === 'proposed' || (d?.alternatives.length ?? 0) > 0);
   const slotted = $derived(!!d && (invoices.length > 0 || d.alternatives.length > 0) && d.status !== 'unmatched');
   const bankText = $derived(d?.bank_amount ? d.route.stages.find((s) => s.stage === 'bank')?.source_label : null);
-  const similar = query('transactions_list', () =>
-    bankText && d?.status === 'proposed'
-      ? { business_id, filter: { search: bankText, direction: 'in' }, page: { limit: 1 } }
-      : null,
+  const rule = query('match_preview', () =>
+    d?.status === 'proposed' && d.match_group_id ? { business_id, match_group_id: d.match_group_id } : null,
   );
   // A customer who pays straight to the bank has no payout: show only the stages that exist.
   const path = $derived.by(() => {
@@ -97,7 +95,7 @@
 
   async function approve(id: number) {
     busy = true;
-    const remember = learn;
+    const remember = learn && !!rule.data?.rule;
     const r = await matchDecision(
       business_id,
       () => call('match_approve', { business_id, match_group_id: id, learn: remember }),
@@ -154,14 +152,18 @@
       <div class="stack">
         {#if slotted}
           <Candidates {d} {busy} onchoose={approve} onreject={reject} />
-          {#if d.status === 'proposed'}
+          {#if d.status === 'proposed' && rule.data?.rule}
+            {const r = $derived(rule.data.rule)}
             <label class="learn well">
               <input type="checkbox" bind:checked={learn} />
               <span>
                 <b>Remember this</b>
-                Bank lines worded like “{bankText}” would be suggested the same way next time. Nothing is confirmed
-                without you.
-                {#if similar.data}<em>{plural(similar.data.total_count, 'bank line')} read like this today.</em>{/if}
+                {words(r.description)} Nothing is confirmed without you.
+                <em>
+                  {r.affected_count
+                    ? `${plural(r.affected_count, 'bank line')} waiting now would be read this way.`
+                    : 'No other bank line waits for this rule now.'}
+                </em>
               </span>
             </label>
           {/if}

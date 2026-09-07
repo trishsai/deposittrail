@@ -283,6 +283,8 @@ State Revenue Office,SR-2026DEC,1,,Sales tax prepayment,1,each,1,lb,1960.00,1960
 Bright Bean Coffee Roasters,BB-0951,1,COFFEE,Espresso blend,1,case,5,each,540.00,540.00,item
 Orchard Lane Produce,OL-4188,1,FRUIT,Seasonal fruit and vegetables,1,case,25,each,612.40,612.40,item
 Summit Packaging,SP-0366,1,BOXES,Pastry boxes and cups,1,case,100,each,388.00,388.00,item
-Cascade Flour Co.,CF-20988,1,BF-BREAD,Bread flour,45,bag,44,lb,28.50,1282.50,item
-Cascade Flour Co.,CF-20988,2,SUGAR,Cane sugar,18,bag,50,lb,56.00,1008.00,item
-Cascade Flour Co.,CF-20988,3,,Fuel surcharge,1,each,1,each,18.00,18.00,fuel_surcharge
+Cascade Flour Co.,CF-20988,1,BF-BREAD,Bread flour,44,bag,44,lb,28.50,1254.00,item
+Cascade Flour Co.,CF-20988,2,SUGAR,Cane sugar,11,bag,50,lb,34.50,379.50,item
+Cascade Flour Co.,CF-20988,3,WW-FLOUR,Whole wheat flour,10,bag,50,lb,31.60,316.00,item
+Cascade Flour Co.,CF-20988,4,RYE,Dark rye flour,11,bag,50,lb,31.00,341.00,item
+Cascade Flour Co.,CF-20988,5,,Fuel surcharge,1,each,1,each,18.00,18.00,fuel_surcharge

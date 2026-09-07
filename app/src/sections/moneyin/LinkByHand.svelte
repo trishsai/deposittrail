@@ -4,7 +4,7 @@
   import { call } from '../../lib/api/client';
   import { sheetShape } from '../../lib/stage/layers.svelte';
   import type { EvidenceRow, RecordRef, RouteDetail } from '../../lib/api/types';
-  import { count, day, money, plural } from '../../lib/format';
+  import { count, day, money, plural, words } from '../../lib/format';
   import { app } from '../../lib/state/app.svelte';
   import { query } from '../../lib/state/query.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -67,8 +67,33 @@
   const verdict = $derived(
     !target || !total ? null : total.minor === target.minor ? 'exact' : total.minor < target.minor ? 'short' : 'over',
   );
-  const payoutsOnly = $derived(chosen.length > 0 && chosen.every((c) => c.kind === 'payout'));
   const mixed = $derived(new Set(chosen.map((c) => c.kind)).size > 1);
+  // What the engine would make of it, before anything is saved.
+  const change = $derived.by(() =>
+    bank && chosen.length
+      ? fromPayout && startPayout
+        ? {
+            anchor: startPayout,
+            members: [{ ref: { kind: 'bank_transaction' as const, id: bank }, role: 'target' as const }],
+          }
+        : {
+            anchor: { kind: 'bank_transaction' as const, id: bank },
+            members: chosen.map((ref) => ({ ref: $state.snapshot(ref), role: 'source' as const })),
+          }
+      : null,
+  );
+  const preview = query('match_preview', () =>
+    change && !mixed
+      ? {
+          business_id,
+          match_group_id: d.status === 'proposed' ? d.match_group_id : null,
+          note: name.trim() || null,
+          ...change,
+        }
+      : null,
+  );
+  const rule = $derived(change && !mixed ? preview.data?.rule : null);
+  const payoutsOnly = $derived(chosen.length > 0 && chosen.every((c) => c.kind === 'payout'));
   const needsName = $derived(verdict === 'short' || (verdict === 'over' && payoutsOnly));
   const ready = $derived(!!bankRow && chosen.length > 0 && !mixed && !(needsName && !name.trim()));
 
@@ -78,27 +103,7 @@
     const note = name.trim() || null;
     const r = await matchDecision(
       business_id,
-      () =>
-        call(
-          'match_correct',
-          fromPayout && startPayout
-            ? {
-                business_id,
-                anchor: startPayout,
-                match_group_id: open,
-                members: [{ ref: { kind: 'bank_transaction', id: bank! }, role: 'target' }],
-                note,
-                learn,
-              }
-            : {
-                business_id,
-                anchor: { kind: 'bank_transaction', id: bank! },
-                match_group_id: open,
-                members: chosen.map((ref) => ({ ref: $state.snapshot(ref), role: 'source' as const })),
-                note,
-                learn,
-              },
-        ),
+      () => call('match_correct', { business_id, match_group_id: open, note, learn: learn && !!rule, ...change! }),
       'Records linked.',
     );
     busy = false;
@@ -198,7 +203,19 @@
           aria-label="Name the difference"
           placeholder="Name the difference, for example bank charge"
         />{/if}
-      <label class="learn"><input type="checkbox" bind:checked={learn} />Remember the bank wording for next time</label>
+      <label class="learn">
+        <input
+          type="checkbox"
+          disabled={!rule}
+          checked={learn && !!rule}
+          onchange={(e) => (learn = e.currentTarget.checked)}
+        />
+        <span>
+          Remember this for next time
+          {#if rule}<small>{words(rule.description)}</small>
+          {:else if change && preview.data?.no_rule_reason}<small>{preview.data.no_rule_reason}</small>{/if}
+        </span>
+      </label>
       <Button tone="dark" disabled={!ready} {busy} onclick={save}>Save match</Button>
     </div>
   </footer>

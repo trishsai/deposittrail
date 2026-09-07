@@ -1,4 +1,4 @@
--- Package E: payment-delay assumptions, indexes for the home screen and lists, full-text search.
+-- Payment-delay assumptions, indexes for the home screen and lists, full-text search.
 
 ALTER TABLE forecast_assumptions ADD COLUMN delay_days INTEGER;
 

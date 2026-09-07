@@ -47,6 +47,12 @@ const whole = new Intl.NumberFormat('en-US');
 export const count = (n: number) => whole.format(n);
 export const plural = (n: number, one: string, many = one + 's') => `${count(n)} ${n === 1 ? one : many}`;
 
+/** A moment is shown on the viewer's own calendar: 7:04 UTC on the 26th is still the 25th in Los Angeles. */
+const local = (iso: string) => {
+  if (iso.length <= 10) return iso;
+  const t = new Date(iso);
+  return new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString();
+};
 const parse = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z');
 /** A month and its day stay on one line: `Dec 14` never breaks before the 14. */
 export const together = (text: string) =>
@@ -55,8 +61,10 @@ const dateParts = (key: string) => (iso: string) => together(dates(key).format(p
 const short = dateParts('{"month":"short","day":"numeric"}'),
   long = dateParts('{"month":"short","day":"numeric","year":"numeric"}');
 /** `Dec 14`, or `Dec 14, 2025` when the year differs from the reference date. */
-export const day = (iso: string, asOf?: string) =>
-  asOf && asOf.slice(0, 4) !== iso.slice(0, 4) ? long(iso) : short(iso);
+export const day = (at: string, asOf?: string) => {
+  const iso = local(at);
+  return asOf && asOf.slice(0, 4) !== iso.slice(0, 4) ? long(iso) : short(iso);
+};
 export const weekday = dateParts('{"weekday":"long"}');
 export const monthName = dateParts('{"month":"long"}');
 export const days = (from: string, to: string) => Math.round((parse(to).getTime() - parse(from).getTime()) / 864e5);
@@ -88,12 +96,12 @@ export function figure(v: FigureValue): string {
 export const addDays = (iso: string, n: number) =>
   new Date(parse(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
 export const mondayOf = (iso: string) => addDays(iso, -((parse(iso).getUTCDay() + 6) % 7));
-/** A unit price in millionths of a major unit: 647727 is `$0.6477`. */
-export const unitPrice = (micro: number, currency = 'USD') =>
+/** A unit price in millionths of a major unit: 647727 is `$0.6477`. `digits` keeps prices that are compared alike. */
+export const unitPrice = (micro: number, currency = 'USD', digits = 2) =>
   new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
-    minimumFractionDigits: 2,
+    minimumFractionDigits: digits,
     maximumFractionDigits: 4,
   }).format(micro / 1e6);
 export const quantity = (micro: number) => (micro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 });

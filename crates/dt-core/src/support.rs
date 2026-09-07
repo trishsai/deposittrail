@@ -1,7 +1,5 @@
-//! Helpers shared by package D's modules: findings for the exception queue, evidence rows,
+//! Helpers shared by the money-out, receivables, fee and dispute modules: findings for the exception queue, evidence rows,
 //! paging, ratios, text normalisation and self-contained export documents.
-//!
-//! Owner: package D.
 
 use std::path::{Path, PathBuf};
 
@@ -17,7 +15,7 @@ use crate::dates::{add_days, days_between, iso, parse_iso};
 use crate::error::{ApiError, ApiResult};
 use crate::shared::{decode_cursor, encode_cursor, page_limit, resolve_period, source_refs};
 
-/// Something the exception queue should raise. Plain data: package C decides severity,
+/// Something the exception queue should raise. Plain data: `exceptions` decides severity,
 /// score and what to store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
@@ -34,7 +32,7 @@ pub struct Finding {
     pub due_on: Option<String>,
 }
 
-/// Every finding package D knows about. Package C's `regenerate` needs only this call.
+/// Every finding those modules know about. `exceptions::regenerate` needs only this call.
 pub fn findings(conn: &Connection, business_id: i64) -> ApiResult<Vec<Finding>> {
     let mut out = crate::payables::findings(conn, business_id)?;
     out.extend(crate::fees::findings(conn, business_id)?);
@@ -311,6 +309,7 @@ pub(crate) fn page(
         total_count: i64::try_from(rows.len()).unwrap_or(i64::MAX),
         total: Some(biz.money(sum)),
         next_cursor: (next < rows.len()).then(|| encode_cursor(&next)),
+        deposit_status: None,
     })
 }
 

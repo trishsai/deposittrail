@@ -29,8 +29,8 @@
   const criteria = (r: MatchRule) => (r.criteria ?? {}) as Criteria;
   const learned = (r: MatchRule) =>
     r.learned_from
-      ? `Learned from your decision on ${day((r.learned_from.decided_at ?? r.learned_from.created_at).slice(0, 10), app.business?.as_of_date ?? undefined)}`
-      : `Added ${day(r.created_at.slice(0, 10))}`;
+      ? `Learned from your decision on ${day(r.learned_from.decided_at ?? r.learned_from.created_at, app.business?.as_of_date ?? undefined)}`
+      : `Added ${day(r.created_at)}`;
   function edit(r: MatchRule) {
     editing = r.id;
     name = r.name;

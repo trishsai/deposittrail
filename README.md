@@ -1,25 +1,70 @@
 # DepositTrail
 
-A local-first desktop app for Mac and Windows that helps a small business follow money in,
-money out and cash timing, and see what needs attention.
+A desktop app for Mac and Windows that follows a small business's money from each sale to the
+bank, and shows what needs attention. It is for owners of local businesses who take cards,
+invoice customers and pay suppliers, and are not accountants. Your records stay on your
+computer.
 
-**Status: foundation only.** The schema, the API contract and the shell exist. Import, matching,
-analysis and the interface are not implemented yet; those operations return "not available".
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+  <img alt="The home screen with the sample business: cash available, money on its way, bills due and items to review" src="docs/images/overview-light.png">
+</picture>
 
-## Run it
+## What it answers
 
-Needs Rust (stable) and Node with npm.
+- How much cash do the latest bank records show?
+- Which sales, payouts and invoices have not reached the bank?
+- What makes up this deposit, to the cent?
+- What must be paid soon, and which weeks are tight?
+- What do the card processors really charge, and what changed?
+- Which bills look doubled, which prices rose and which subscriptions cost more?
+- What is missing to answer this card dispute?
+
+![The money trail of one deposit, from sales through fees to the bank](docs/images/money-trail.png)
+
+![Processor fees: effective rate, breakdown and changes](docs/images/fees.png)
+
+![The cash calendar and outlook, with a tight week](docs/images/cash.png)
+
+## Get it
+
+Download from the [Releases page](https://github.com/trishsai/deposittrail/releases): a `.dmg`
+for Mac (macOS 13 or later) or a setup `.exe` for Windows. Each has a `.sha256` file beside it.
+The installers are not signed, so your system warns you the first time.
+
+**Mac**
+
+1. Open the `.dmg` and drag DepositTrail to Applications.
+2. Open DepositTrail. macOS says it cannot check it. Close that message.
+3. Open System Settings, then Privacy & Security. Scroll to Security, click **Open Anyway**
+   beside DepositTrail and confirm.
+
+**Windows**
+
+1. Run the setup `.exe`.
+2. If "Windows protected your PC" appears, click **More info**, then **Run anyway**.
+3. Finish the setup and open DepositTrail from the Start menu.
+
+## Try the sample business
+
+On the welcome screen, choose the sample: a made-up bakery with a year of records and seventeen
+planted problems. It imports 47 files, so give it a few minutes on a slow computer. The tour
+shows where to look. More in [the sample business](docs/SAMPLE_BUSINESS.md).
+
+## Build from source
+
+Needs stable Rust (1.90 or later) and Node with npm.
 
 ```sh
-cd app && npm install
-
-# Desktop app
-npm run tauri dev
-
-# Or in a browser, with the development bridge
-cargo run -p dt-bridge -- --db target/bridge-data   # in one terminal, from the repository root
-npm run dev                                          # in another, from app/; open localhost:1420
+cd app
+npm ci
+npm run tauri dev      # run the app
+npm run tauri build    # build an installer for this computer
 ```
+
+To run the interface in a browser for development, start the bridge from the repository root
+with `cargo run -p dt-bridge -- --db target/bridge-data`, then `npm run dev` in `app/` and open
+`localhost:1420`. The bridge is not part of the app; do not use it with real records.
 
 ## Check it
 
@@ -27,13 +72,62 @@ npm run dev                                          # in another, from app/; op
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+python3 scripts/verify_sample.py
+python3 scripts/check_docs.py
 cd app && npm run check && npm run build
 ```
 
-## Read next
+See [testing](docs/TESTING.md).
 
-- [Architecture and module ownership](docs/ARCHITECTURE.md)
-- [Database schema](docs/SCHEMA.md)
-- [API and figure definitions](docs/API.md)
+## Feature status
 
-MIT licence.
+A summary of [the full list](docs/FEATURES.md).
+
+| Area | Status | What is missing or unchecked |
+|---|---|---|
+| Import (CSV and PDF) | Partial | Square and Stripe layouts not confirmed against real exports; Windows text recognition not tried. |
+| Home screen, brief and review queue | Partial | The brief is never worded by a model. |
+| Money in: trail, matching, approval, undo | Done | |
+| Processor fees and quotes | Done | |
+| Cash calendar, outlook and questions | Done | |
+| Customer invoices and reminders | Done | |
+| Supplier bills and prices | Partial | Some false price rises; no screen to mark a bill as a copy; reorder estimates need item sales. |
+| Recurring charges and disputes | Done | |
+| Investigations | Partial | Rules work; a real local model was not run for this list. |
+| Look, motion and accessibility | Partial | Not checked on screen for this list; no automated interface tests. |
+| Backup, export and deletion | Done | |
+| Installers | Partial | Unsigned; see [packaging](docs/PACKAGING.md). |
+
+## Privacy
+
+- No account, no server, no analytics, no update checks.
+- Records and imported files stay in your user folder. Account and card numbers are cut to the
+  last four digits.
+- A local model, if you install one, is reached only on this computer.
+- The working database is not encrypted: turn on FileVault or BitLocker.
+- Backups are encrypted with your passphrase; exports are not.
+
+Details in [privacy](docs/PRIVACY.md) and [security](SECURITY.md).
+
+## Limits
+
+- It is not accounting or tax software, and it does not move money or send email.
+- It reads files you export; it does not connect to banks or processors.
+- Figures are in the business's own currency; amounts in other currencies are not converted.
+- Spreadsheet (`.xlsx`) files must be saved as CSV first.
+- Forecasts and scenarios are estimates from stated assumptions.
+- A match it proposes is yours to decide.
+
+## Documentation
+
+- [Feature status](docs/FEATURES.md)
+- [Sample business](docs/SAMPLE_BUSINESS.md)
+- [Import formats](docs/IMPORT_FORMATS.md)
+- [Architecture](docs/ARCHITECTURE.md), [database schema](docs/SCHEMA.md), [API and figure definitions](docs/API.md)
+- [Testing](docs/TESTING.md), [packaging](docs/PACKAGING.md), [design notes](docs/DESIGN.md)
+- [Privacy](docs/PRIVACY.md), [security](SECURITY.md), [third-party software](THIRD_PARTY.md)
+- [Contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md)
+
+## Licence
+
+[MIT](LICENSE).

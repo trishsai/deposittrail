@@ -1,13 +1,13 @@
 //! Businesses, their accounts and locations, and the `as_of` date.
 //!
-//! Owner: architect (complete). `delete` and export live in `portability` (package F).
+//! `delete` and export live in `portability`.
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::json;
 
 use crate::api::types::{
     Account, AccountKind, AppInfo, Business, BusinessCreateReq, BusinessDetail, BusinessIdReq,
-    BusinessUpdateReq, DataPresence, Empty, Location, ProcessorInfo, RecordCount,
+    BusinessUpdateReq, DataPresence, DataSize, Empty, Location, ProcessorInfo, RecordCount,
 };
 use crate::audit::{self, NewAudit};
 use crate::context::Ctx;
@@ -46,8 +46,11 @@ pub fn as_of(conn: &Connection, id: i64) -> ApiResult<jiff::civil::Date> {
 }
 
 fn check(name: &str, currency: &str, zone: &str, as_of_date: Option<&str>) -> ApiResult<()> {
-    if name.trim().is_empty() || name.len() > 200 {
+    if name.trim().is_empty() {
         return Err(ApiError::invalid("enter a business name"));
+    }
+    if name.trim().chars().count() > 200 {
+        return Err(ApiError::invalid("a business name can be at most 200 characters"));
     }
     if currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_uppercase()) {
         return Err(ApiError::invalid("currency must be a three-letter code such as USD"));
@@ -195,7 +198,6 @@ pub fn detail(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<BusinessDetail> {
             })?
             .collect::<Result<_, _>>()?;
         let tables = [
-            ("source_files", "Imported files"),
             ("bank_transactions", "Bank transactions"),
             ("sales", "Sales"),
             ("payouts", "Payouts"),
@@ -204,7 +206,15 @@ pub fn detail(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<BusinessDetail> {
             ("inventory_snapshots", "Inventory counts"),
             ("chargebacks", "Chargebacks"),
         ];
-        let mut counts = Vec::with_capacity(tables.len());
+        let mut counts = Vec::with_capacity(tables.len() + 1);
+        // One meaning everywhere: files whose import stands. Attached papers are not imports.
+        let imported: i64 = c.query_row(
+            "SELECT count(DISTINCT source_file_id) FROM import_batches
+             WHERE business_id = ?1 AND status = 'committed'",
+            [id],
+            |r| r.get(0),
+        )?;
+        counts.push(RecordCount { label: "Imported files".into(), count: imported });
         for (table, label) in tables {
             counts.push(RecordCount { label: label.into(), count: count(c, table, id)? });
         }
@@ -218,6 +228,60 @@ pub fn detail(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<BusinessDetail> {
             inventory: has("inventory_snapshots")?,
         };
         Ok(BusinessDetail { business, accounts, locations, processors, counts, data })
+    })
+}
+
+/// Every file in a folder and its subfolders, as (how many, bytes).
+fn folder_size(dir: &std::path::Path) -> (i64, i64) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return (0, 0) };
+    entries.flatten().fold((0, 0), |(n, bytes), entry| match entry.metadata() {
+        Ok(m) if m.is_dir() => {
+            let (more, size) = folder_size(&entry.path());
+            (n + more, bytes + size)
+        }
+        Ok(m) if m.is_file() => (n + 1, bytes + i64::try_from(m.len()).unwrap_or(0)),
+        _ => (n, bytes),
+    })
+}
+
+/// Op `data_size`. What DepositTrail takes on disk, for every business together.
+pub fn data_size(ctx: &Ctx, _req: Empty) -> ApiResult<DataSize> {
+    let len = |p: &std::path::Path| {
+        std::fs::metadata(p).map_or(0, |m| i64::try_from(m.len()).unwrap_or(0))
+    };
+    let database_bytes = ["", "-wal", "-shm"]
+        .iter()
+        .map(|suffix| len(&ctx.data_dir.join(format!("{}{suffix}", crate::context::DB_FILE))))
+        .sum::<i64>();
+    let (files_count, files_bytes) = folder_size(&ctx.data_dir.join("files"));
+    // Backups this app wrote: the ones kept in its own folder, and any saved elsewhere that
+    // are still where they were saved.
+    let mut backups: std::collections::BTreeSet<std::path::PathBuf> =
+        std::fs::read_dir(ctx.data_dir.join("exports"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "dtbackup"))
+            .filter_map(|p| p.canonicalize().ok())
+            .collect();
+    let recorded: Vec<String> = ctx.db.read(|c| {
+        Ok(c.prepare(
+            "SELECT json_extract(detail_json, '$.path') FROM audit_events
+             WHERE action = 'backup.create' AND json_extract(detail_json, '$.path') IS NOT NULL",
+        )?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?)
+    })?;
+    backups.extend(recorded.iter().filter_map(|p| std::path::Path::new(p).canonicalize().ok()));
+    let backups_bytes = backups.iter().map(|p| len(p)).sum::<i64>();
+    Ok(DataSize {
+        database_bytes,
+        files_bytes,
+        files_count,
+        backups_bytes,
+        backups_count: i64::try_from(backups.len()).unwrap_or(0),
+        total_bytes: database_bytes + files_bytes + backups_bytes,
     })
 }
 

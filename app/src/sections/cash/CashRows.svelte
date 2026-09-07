@@ -1,19 +1,19 @@
 <script lang="ts">
   // Money in and out, item by item. Known amounts are solid; estimates are outlined and say so.
-  import type { CashItem } from '../../lib/api/types';
+  import type { CashItem, WeekDay } from '../../lib/api/types';
   import { openDrill, openRef } from '../../lib/evidence/open';
   import { day, money, plural, weekday, words } from '../../lib/format';
   import { payoutTitle } from '../../lib/ui/route';
   import Pill from '../../lib/ui/Pill.svelte';
-  let { items }: { items: CashItem[] } = $props();
+  let { items, days: totals = [] }: { items: CashItem[]; days?: WeekDay[] } = $props();
   const days = $derived.by(() => {
     const by = new Map<string, CashItem[]>();
     for (const i of items) by.set(i.date, [...(by.get(i.date) ?? []), i]);
     return [...by.entries()];
   });
   const solid = (list: CashItem[]) => list.filter((i) => i.certainty !== 'estimate');
-  // The estimates of one day fold into one dashed line each for money in and money out. The engine
-  // gives no total for them, so the line lists the amounts; it never adds them up.
+  // The estimates of one day fold into one dashed line each for money in and money out, with
+  // the engine's total where it gives one; without it the line lists the amounts.
   const guesses = (list: CashItem[]) => {
     const est = list.filter((i) => i.certainty === 'estimate');
     return [est.filter((i) => i.amount.minor >= 0), est.filter((i) => i.amount.minor < 0)].filter((g) => g.length);
@@ -21,6 +21,14 @@
   const named = (group: CashItem[]) => {
     if (group[0]!.amount.minor < 0) return 'Expected costs';
     return group.every((i) => i.kind === 'processor_payout') ? 'Expected card sales' : 'Expected money in';
+  };
+  const guessed = (date: string, group: CashItem[]) => {
+    const t = totals.find((x) => x.date === date);
+    if (!t) return group.map((i) => money(i.amount, { sign: true })).join(', ');
+    const out = group[0]!.amount.minor < 0;
+    return out
+      ? money({ ...t.estimated_outflows, minor: -t.estimated_outflows.minor })
+      : money(t.estimated_inflows, { sign: true });
   };
   function open(el: HTMLElement, i: CashItem) {
     if (i.ref && (i.ref.kind === 'vendor_bill' || i.ref.kind === 'invoice'))
@@ -56,7 +64,7 @@
             <details>
               <summary class="it estimate hov">
                 <span class="t"><b>{named(est)}, {plural(est.length, 'estimate')}</b></span>
-                <span class="a num">{est.map((i) => money(i.amount, { sign: true })).join(', ')}</span>
+                <span class="a num">{guessed(date, est)}</span>
               </summary>
               <ul>
                 {#each est as i, n (n)}<li>{@render item(i)}</li>{/each}

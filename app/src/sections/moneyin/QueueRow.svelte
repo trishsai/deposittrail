@@ -94,6 +94,7 @@
     font-weight: 560;
     font-size: var(--t-label);
     line-height: 1.25;
+    text-wrap: pretty;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;

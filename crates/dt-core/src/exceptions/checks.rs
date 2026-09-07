@@ -7,10 +7,58 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::Raise;
 use crate::api::types::{ExceptionKind, RecordRef, RefKind};
-use crate::dates::{add_days, iso, parse_iso};
+use crate::dates::{add_days, iso, parse_iso, spoken, spoken_iso};
 use crate::error::ApiResult;
 use crate::matching::{add_business_days, business_days_after};
 use crate::money::Money;
+
+struct Plain {
+    id: i64,
+    date: String,
+    amount: i64,
+    description: String,
+    identity: String,
+    choices: i64,
+}
+
+/// "FERNHILL HOSP GRP" as "Fernhill Hosp Grp".
+fn title_case(text: &str) -> String {
+    text.split_whitespace()
+        .map(|w| {
+            let mut chars = w.chars();
+            chars.next().map_or_else(String::new, |c| {
+                c.to_uppercase().chain(chars.flat_map(char::to_lowercase)).collect()
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The deposits a grouped payer item stands for. Empty for any other fingerprint.
+pub(super) fn payer_members(
+    conn: &Connection,
+    business_id: i64,
+    fingerprint: &str,
+) -> ApiResult<Vec<i64>> {
+    let Some(rest) = fingerprint.strip_prefix("money_in/payer/") else { return Ok(Vec::new()) };
+    let mut parts = rest.splitn(3, '/');
+    let (Some(state), Some(_), Some(payer)) = (parts.next(), parts.next(), parts.next()) else {
+        return Ok(Vec::new());
+    };
+    let state = if state == "s" { "suggested" } else { "unexplained" };
+    let rows: Vec<(i64, String)> = conn
+        .prepare(
+            "SELECT id, description_raw FROM v_deposit_status
+             WHERE business_id = ?1 AND state = ?2 ORDER BY posted_on DESC, id DESC",
+        )?
+        .query_map(params![business_id, state], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows
+        .into_iter()
+        .filter(|(_, d)| crate::matching::payer_text(d) == payer)
+        .map(|(id, _)| id)
+        .collect())
+}
 
 struct Found<'a> {
     conn: &'a Connection,
@@ -113,10 +161,9 @@ impl Found<'_> {
                     ExceptionKind::ProcessorBankMismatch,
                     format!("bank_differs/{key}/{external}"),
                     format!("{processor} payout of {amount_text} does not match the bank"),
-                    format!(
-                        "A deposit arrived around {expected} with a different amount. Compare \
+                    "A deposit arrived around the expected date with a different amount. Compare \
                          them and approve the match with its difference, or reject it."
-                    ),
+                        .to_string(),
                     (RefKind::Payout, id),
                     amount,
                     Some(expected),
@@ -128,8 +175,10 @@ impl Found<'_> {
                     format!("missing/{key}/{external}"),
                     format!("{processor} payout of {amount_text} has not arrived"),
                     format!(
-                        "It was expected on {expected} and the bank records through {day} do \
-                         not show it. Check the processor's dashboard and ask them to trace it."
+                        "It was expected on {} and the bank records through {} do not show \
+                         it. Check the processor's dashboard and ask them to trace it.",
+                        spoken(expected, self.as_of),
+                        spoken(day, self.as_of)
                     ),
                     (RefKind::Payout, id),
                     amount,
@@ -140,8 +189,9 @@ impl Found<'_> {
                     format!("delayed/{key}/{external}"),
                     format!("{processor} payout of {amount_text} is late"),
                     format!(
-                        "It was expected on {expected}. Payouts often arrive a day or two late; \
-                         import newer bank records to check again."
+                        "It was expected on {}. Payouts often arrive a day or two late; \
+                         import newer bank records to check again.",
+                        spoken(expected, self.as_of)
                     ),
                     (RefKind::Payout, id),
                     amount,
@@ -218,9 +268,10 @@ impl Found<'_> {
                 format!("difference/{key}"),
                 format!("{} of a matched amount is unexplained", self.money(gap)),
                 format!(
-                    "The bank line of {} on {date} and the records matched to it differ by {}. \
+                    "The bank line of {} on {} and the records matched to it differ by {}. \
                      Find the missing record or confirm the reason.",
                     self.money(amount.saturating_abs()),
+                    spoken_iso(&date, self.as_of),
                     self.money(gap)
                 ),
                 (RefKind::MatchGroup, id),
@@ -231,9 +282,8 @@ impl Found<'_> {
         Ok(())
     }
 
-    /// Deposits of the last 90 days that nothing confirmed explains.
+    /// Deposits that wait for a suggestion to be approved, and those nothing explains.
     fn open_deposits(&mut self) -> ApiResult<()> {
-        let since = iso(add_days(self.as_of, -89)?);
         let has_invoices: bool = self.conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM customer_invoices WHERE business_id = ?1)",
             [self.business_id],
@@ -262,24 +312,17 @@ impl Found<'_> {
         let rows: Vec<Row> = self
             .conn
             .prepare(
-                "SELECT t.id, t.account_id, t.posted_on, t.amount_minor, t.description_raw,
+                "SELECT v.id, v.account_id, v.posted_on, v.amount_minor, v.description_raw,
                         EXISTS (SELECT 1 FROM exception_cases e WHERE e.business_id = ?1
-                            AND e.subject_kind = 'bank_transaction' AND e.subject_id = t.id
+                            AND e.subject_kind = 'bank_transaction' AND e.subject_id = v.id
                             AND e.status IN ('open','snoozed')
                             AND substr(e.fingerprint, 1, 16) = 'money_in_search/')
-                 FROM bank_transactions t
-                 JOIN accounts a ON a.id = t.account_id
-                 LEFT JOIN categories c ON c.id = t.category_id
-                 WHERE t.business_id = ?1 AND t.posted_on >= ?2 AND t.posted_on <= ?3
-                   AND t.amount_minor > 0 AND a.kind IN ('checking','savings','cash')
-                   AND COALESCE(c.kind, '') != 'transfer'
-                   AND NOT EXISTS (SELECT 1 FROM match_members m
-                       JOIN match_groups g ON g.id = m.match_group_id
-                       WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
-                         AND g.status IN ('auto_confirmed','approved'))
-                 ORDER BY t.posted_on, t.id",
+                 FROM v_deposit_status v
+                 WHERE v.business_id = ?1 AND v.posted_on <= ?2
+                   AND v.state IN ('suggested','unexplained')
+                 ORDER BY v.posted_on, v.id",
             )?
-            .query_map(params![self.business_id, since, iso(self.as_of)], |r| {
+            .query_map(params![self.business_id, iso(self.as_of)], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
             })?
             .collect::<Result<_, _>>()?;
@@ -303,6 +346,8 @@ impl Found<'_> {
             let name: String = customer.query_row([invoice], |r| r.get(0))?;
             covers.entry(a.bank_transaction_id).or_insert((0, name)).0 += 1;
         }
+        // Deposits with nothing special to say, to be grouped by payer.
+        let mut plain: Vec<Plain> = Vec::new();
         for (id, account, date, amount, description, too_many) in rows {
             let posted = parse_iso(&date)?;
             let (choices, only_differs) = suggestions.get(&id).copied().unwrap_or((0, false));
@@ -327,8 +372,10 @@ impl Found<'_> {
                     format!("duplicate/{identity}"),
                     format!("A deposit of {text} appears twice"),
                     format!(
-                        "\"{description}\" posted on {first} and again on {date}, and only one \
-                         is explained. Ask your bank whether the second will be reversed."
+                        "\"{description}\" posted on {} and again on {}, and only one is \
+                         explained. Ask your bank whether the second will be reversed.",
+                        spoken_iso(&first, self.as_of),
+                        spoken_iso(&date, self.as_of)
                     ),
                     (RefKind::BankTransaction, id),
                     amount,
@@ -349,7 +396,41 @@ impl Found<'_> {
                     None,
                 );
             } else if !too_many {
-                let summary = match choices {
+                plain.push(Plain { id, date, amount, description, identity, choices });
+            }
+        }
+        self.payers(plain)
+    }
+
+    /// One item per payer and kind of decision, however many deposits it covers.
+    fn payers(&mut self, plain: Vec<Plain>) -> ApiResult<()> {
+        let dismissed: std::collections::HashSet<i64> = self
+            .conn
+            .prepare(
+                "SELECT subject_id FROM exception_cases WHERE business_id = ?1
+                     AND subject_kind = 'bank_transaction' AND status = 'dismissed'
+                     AND substr(fingerprint, 1, 19) = 'money_in/unmatched/'",
+            )?
+            .query_map([self.business_id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        let mut groups: Vec<((bool, String), Vec<Plain>)> = Vec::new();
+        for p in plain {
+            let payer = crate::matching::payer_text(&p.description);
+            // A deposit already set aside keeps its own item, so it stays set aside.
+            let key = if payer.is_empty() || dismissed.contains(&p.id) {
+                (p.choices > 0, format!("#{}", p.id))
+            } else {
+                (p.choices > 0, payer)
+            };
+            match groups.iter_mut().find(|g| g.0 == key) {
+                Some(g) => g.1.push(p),
+                None => groups.push((key, vec![p])),
+            }
+        }
+        for ((suggested, payer), members) in groups {
+            let today = self.as_of;
+            if let [one] = members.as_slice() {
+                let summary = match one.choices {
                     0 => "Nothing imported explains it. Import the matching records or choose \
                           them yourself."
                         .to_string(),
@@ -358,14 +439,53 @@ impl Found<'_> {
                 };
                 self.add(
                     ExceptionKind::UnmatchedTransfer,
-                    format!("unmatched/{identity}"),
-                    format!("Deposit of {text} needs a match"),
-                    format!("\"{description}\" on {date}. {summary}"),
-                    (RefKind::BankTransaction, id),
-                    amount,
+                    format!("unmatched/{}", one.identity),
+                    format!("Deposit of {} needs a match", self.money(one.amount)),
+                    format!(
+                        "\"{}\" on {}. {summary}",
+                        one.description,
+                        spoken_iso(&one.date, today)
+                    ),
+                    (RefKind::BankTransaction, one.id),
+                    one.amount,
                     None,
                 );
+                continue;
             }
+            let total = members.iter().fold(0i64, |a, m| a.saturating_add(m.amount));
+            let (Some(first), Some(last)) = (members.first(), members.last()) else { continue };
+            let n = members.len();
+            let name = title_case(&payer);
+            let range = format!(
+                "{} in all, from {} to {}.",
+                self.money(total),
+                spoken_iso(&first.date, today),
+                spoken_iso(&last.date, today)
+            );
+            let (title, rest) = if suggested {
+                (
+                    format!("{n} deposits from {name} wait for you"),
+                    "Each has a suggested match. Approve them from Money in; ticking \
+                     \"remember this\" records the payer's name for later imports.",
+                )
+            } else {
+                (
+                    format!("{n} deposits from {name} are not explained"),
+                    "Nothing imported explains them. Import the matching records or choose them \
+                     yourself.",
+                )
+            };
+            let state = if suggested { "s" } else { "u" };
+            let (date, id) = (last.date.clone(), last.id);
+            self.add(
+                ExceptionKind::UnmatchedTransfer,
+                format!("payer/{state}/{date}/{payer}"),
+                title,
+                format!("{range} {rest}"),
+                (RefKind::BankTransaction, id),
+                total,
+                None,
+            );
         }
         Ok(())
     }
@@ -399,8 +519,9 @@ impl Found<'_> {
                 format!("refund/{key}/{external}"),
                 format!("Refund of {} is not in any payout", self.money(amount)),
                 format!(
-                    "{processor} recorded the refund on {date}, but its activity shows no money \
-                     taken back. Check how the customer was refunded."
+                    "{processor} recorded the refund on {}, but its activity shows no money \
+                     taken back. Check how the customer was refunded.",
+                    spoken_iso(&date, self.as_of)
                 ),
                 (RefKind::Refund, id),
                 amount,

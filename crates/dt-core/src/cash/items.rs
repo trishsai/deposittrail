@@ -12,8 +12,9 @@ use crate::api::types::{
     Assumption, AssumptionKind, CashItemKind, Certainty, Drill, Provenance, RecordRef, RefKind,
     RowSet,
 };
-use crate::dates::{add_days, days_between, iso, parse_iso};
+use crate::dates::{add_days, counted, days_between, iso, parse_iso, short};
 use crate::error::{ApiError, ApiResult};
+use crate::receivables::days_phrase;
 
 /// Items are collected this far ahead; callers cut to their own horizon.
 pub const MAX_HORIZON_DAYS: i64 = 200;
@@ -155,12 +156,13 @@ fn payout_items(conn: &Connection, biz: &Biz, out: &mut Inputs) -> ApiResult<()>
     for p in open_payouts(conn, biz)? {
         if probably_landed(conn, p.id, biz.as_of)? {
             out.missing.push(format!(
-                "{} payout {} looks like it may already be in the bank; confirm the match",
-                p.processor, p.external_id
+                "The {} payout due {} may already be in the bank; confirm the match",
+                p.processor,
+                short(p.arrival_on, biz.as_of)
             ));
             continue;
         }
-        let label = format!("{} payout {}", p.processor, p.external_id);
+        let label = format!("{} payout, {}", p.processor, short(p.arrival_on, biz.as_of));
         let mut item = Item::new(CashItemKind::ProcessorPayout, label, p.arrival_on, p.amount);
         item.r#ref = record(RefKind::Payout, p.id);
         item.source_row_id = Some(p.source_row_id);
@@ -171,12 +173,13 @@ fn payout_items(conn: &Connection, biz: &Biz, out: &mut Inputs) -> ApiResult<()>
             item.date = add_business_days(biz.as_of, 1)?;
             item.basis = format!(
                 "Expected {} but not seen in the bank; assumed the next business day",
-                p.arrival_on
+                short(p.arrival_on, biz.as_of)
             );
         } else {
             out.missing.push(format!(
-                "{} payout {} was due {} and has not arrived, so it is not counted",
-                p.processor, p.external_id, p.arrival_on
+                "The {} payout due {} has not arrived, so it is not counted",
+                p.processor,
+                short(p.arrival_on, biz.as_of)
             ));
             continue;
         }
@@ -327,6 +330,19 @@ pub fn lateness(sorted: &[i64]) -> Option<(i64, i64)> {
     Some((median, p80))
 }
 
+/// "within 3 days of the due date", or "by the due date" when none of them ran late.
+fn by_phrase(days: i64) -> String {
+    if days <= 0 {
+        "by the due date".into()
+    } else {
+        format!("within {} of the due date", counted(days, "day", "days"))
+    }
+}
+
+fn undated(due_on: Date, today: Date) -> String {
+    format!("Due {}; not enough payment history yet", short(due_on, today))
+}
+
 /// Unpaid invoices (not void or disputed) with the date each is expected to be paid.
 /// `delays` are owner-set days after due, per customer.
 pub fn open_invoices(
@@ -367,19 +383,23 @@ pub fn open_invoices(
             None => add_days(parse_iso(&r.get::<_, String>(4)?)?, 30)?,
         };
         let (delay, mut basis) = match (delays.get(&customer_id), history.get(&customer_id)) {
-            (Some(&d), _) => (d, format!("Due {due_on}; you set {d} days after due")),
+            (Some(&d), _) => {
+                (d, format!("Due {}; you set payment {}", short(due_on, biz.as_of), days_phrase(d)))
+            }
             (None, Some(h)) => match lateness(h) {
                 Some((median, p80)) => (
                     median,
                     format!(
-                        "Due {due_on}; this customer usually pays {median} days after due (4 in \
-                         5 within {p80} days, from {} paid invoices)",
-                        h.len()
+                        "Due {}; this customer usually pays {} (4 in 5 were paid {}, from {})",
+                        short(due_on, biz.as_of),
+                        days_phrase(median),
+                        by_phrase(p80),
+                        counted(h.len() as i64, "paid invoice", "paid invoices")
                     ),
                 ),
-                None => (0, format!("Due {due_on}; not enough payment history yet")),
+                None => (0, undated(due_on, biz.as_of)),
             },
-            (None, None) => (0, format!("Due {due_on}; not enough payment history yet")),
+            (None, None) => (0, undated(due_on, biz.as_of)),
         };
         let mut expected_on = add_days(due_on, delay)?;
         let mut dated =
@@ -388,13 +408,14 @@ pub fn open_invoices(
             Some(&p) if p >= biz.as_of => {
                 dated = true;
                 expected_on = p;
-                basis = format!("The customer promised to pay on {p}");
+                basis = format!("The customer promised to pay on {}", short(p, biz.as_of));
             }
             _ if expected_on <= biz.as_of => {
                 expected_on = add_days(biz.as_of, 7)?;
                 basis = format!(
-                    "Due {due_on} and already later than usual; no date is known, so one week \
-                     from today is assumed"
+                    "Due {} and already later than usual; no date is known, so one week from \
+                     today is assumed",
+                    short(due_on, biz.as_of)
                 );
             }
             _ => {}
@@ -504,9 +525,9 @@ fn bill_items(biz: &Biz, bills: &[Bill], out: &mut Inputs) {
             Item::new(CashItemKind::VendorBill, b.label(), b.due_on.max(biz.as_of), -b.unpaid);
         item.certainty = Certainty::Confirmed;
         item.basis = if b.due_on < biz.as_of {
-            format!("Overdue since {}", b.due_on)
+            format!("Overdue since {}", short(b.due_on, biz.as_of))
         } else {
-            format!("Due {}", b.due_on)
+            format!("Due {}", short(b.due_on, biz.as_of))
         };
         if b.copies > 1 {
             item.basis.push_str(&format!("; imported {} times, counted once", b.copies));
@@ -761,7 +782,10 @@ fn recurring_items(
                 if days_between(date, biz.as_of) > 5 {
                     continue;
                 }
-                basis = format!("Expected {date} and not seen yet; amount of the latest charge");
+                basis = format!(
+                    "Expected {} and not seen yet; amount of the latest charge",
+                    short(date, biz.as_of)
+                );
                 date = biz.as_of;
             }
             if covered_by_bill(bills, vendor, &[&name, &merchant], amount, date, interval) {
@@ -770,8 +794,9 @@ fn recurring_items(
             if let Some(card) = card {
                 let pays = next_bank_day(payment_after(date, card.day)?)?;
                 basis = format!(
-                    "Charged to {} about {date}; leaves checking when the card is paid",
-                    card.name
+                    "Charged to {} about {}; leaves checking when the card is paid",
+                    card.name,
+                    short(date, biz.as_of)
                 );
                 date = pays;
             }
@@ -991,9 +1016,12 @@ fn sales_items(
                     certainty: Certainty::Estimate,
                     provenance: Provenance::History,
                     basis: format!(
-                        "Average after fees and refunds of {} {plural} from {start} to {last}; \
-                         arrives {lag} business days later",
-                        counts[i]
+                        "Average after fees and refunds of {} {plural} from {} to {}; arrives {} \
+                         later",
+                        counts[i],
+                        short(start, biz.as_of),
+                        short(last, biz.as_of),
+                        counted(lag, "business day", "business days")
                     ),
                     enabled: true,
                     drill: None,
@@ -1110,7 +1138,7 @@ pub fn collect(conn: &Connection, biz: &Biz) -> ApiResult<Inputs> {
         out.assumptions.push(Assumption {
             id: None,
             kind: AssumptionKind::PaymentDelay,
-            label: format!("{name} pays {median} days after the due date"),
+            label: format!("{name} pays {}", days_phrase(median)),
             amount: None,
             rate_ppm: None,
             cadence: None,
@@ -1122,8 +1150,9 @@ pub fn collect(conn: &Connection, biz: &Biz) -> ApiResult<Inputs> {
             certainty: Certainty::Estimate,
             provenance: Provenance::History,
             basis: format!(
-                "Median of {} paid invoices; 4 in 5 were paid within {p80} days of the due date",
-                h.len()
+                "Median of {}; 4 in 5 were paid {}",
+                counted(h.len() as i64, "paid invoice", "paid invoices"),
+                by_phrase(p80)
             ),
             enabled: true,
             drill: Some(Drill::rows(biz.id, RowSet::CustomerInvoices { customer_id: customer })),

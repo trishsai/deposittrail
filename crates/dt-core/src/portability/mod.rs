@@ -1,4 +1,4 @@
-//! Backup, export and deletion of local data. Owner: package F.
+//! Backup, export and deletion of local data.
 
 use std::path::{Component, Path, PathBuf};
 

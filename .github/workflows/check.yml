@@ -45,9 +45,16 @@ jobs:
       - name: Build interface
         run: npm run build
         working-directory: app
+      - name: Check the documents
+        if: runner.os == 'macOS'
+        run: python3 scripts/check_docs.py
       - name: Check Rust format
         run: cargo fmt --all --check
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --locked --no-fail-fast
+      - name: Check the third-party list
+        if: runner.os == 'macOS'
+        # Fetch first: the list covers Windows-only crates that a Mac build does not download.
+        run: cargo fetch --locked && python3 scripts/third_party.py --check

@@ -1,6 +1,5 @@
 //! Target fields and header synonyms for each source kind (Square, Stripe, bank, ...).
 //! Header names and where they were found are listed in docs/IMPORT_FORMATS.md.
-//! Owner: package A.
 
 use crate::api::types::SourceKind;
 

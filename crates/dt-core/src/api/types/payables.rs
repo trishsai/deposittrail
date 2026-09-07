@@ -1,4 +1,4 @@
-//! Vendor bills and supplier audit. Owner: package D.
+//! Vendor bills and supplier audit.
 
 use super::{
     CategoryTag, Decision, Drill, EvidenceRow, IsoDate, Money, PageReq, PdfField, RecordRef,
@@ -148,7 +148,24 @@ dto! {
         pub total_difference: Money,
     }
 
+    /// What one bill charged for something.
+    pub struct PricePoint {
+        pub bill: RecordRef,
+        pub date: IsoDate,
+        /// Price of one ordered unit (a bag, a case).
+        pub price: Money,
+        /// What was ordered: "bag", "case"; `null` when the bill does not say.
+        pub order_unit: Option<String>,
+        /// Base units in one ordered unit, in millionths.
+        pub pack_micro: Option<i64>,
+        pub base_unit: String,
+        /// Price per base unit, in millionths of a major unit.
+        pub unit_price_micro: i64,
+    }
+
     pub struct PriceChange {
+        /// What the bills behind the change add up to; what `drill` opens onto.
+        pub bills_total: Money,
         pub vendor: RecordRef,
         pub vendor_name: String,
         pub product: Option<RecordRef>,
@@ -161,15 +178,21 @@ dto! {
         pub current_pack_micro: Option<i64>,
         /// Total or case price looked the same while the pack shrank.
         pub hidden_by_pack_change: bool,
+        /// The last bill at the old price, and the first at the new one.
+        pub before: PricePoint,
+        pub after: PricePoint,
+        /// The last bill at the old price; `latest_bill` is always later.
         pub first_bill: RecordRef,
         pub latest_bill: RecordRef,
         pub monthly_impact: Option<Money>,
-        /// How the two unit prices and the change were worked out.
+        /// The two prices and the change in a sentence an owner can read.
         pub calculation: String,
         pub drill: Drill,
     }
 
     pub struct Surcharge {
+        /// Every time it was charged, added up; what `drill` opens onto.
+        pub charged_total: Money,
         pub vendor: RecordRef,
         pub vendor_name: String,
         pub name: String,

@@ -148,6 +148,36 @@ fn spending(accounts: Vec<AccountPosition>) -> (Vec<AccountPosition>, Vec<Accoun
     if spending.is_empty() { (reserve, spending) } else { (spending, reserve) }
 }
 
+/// "Checking", "Checking and savings": which accounts a cash figure adds up.
+pub fn label(kinds: impl IntoIterator<Item = AccountKind>) -> String {
+    let mut words = Vec::new();
+    let kinds: Vec<AccountKind> = kinds.into_iter().collect();
+    for (kind, word) in [
+        (AccountKind::Checking, "checking"),
+        (AccountKind::Savings, "savings"),
+        (AccountKind::Cash, "cash"),
+    ] {
+        if kinds.contains(&kind) {
+            words.push(word);
+        }
+    }
+    let text = match words.split_last() {
+        None => return "Balance you entered".into(),
+        Some((last, [])) => (*last).to_string(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    };
+    let mut chars = text.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+/// The accounts a projection starts from, named.
+pub fn opening_label(conn: &Connection, biz: &Biz) -> ApiResult<String> {
+    Ok(match position(conn, biz)? {
+        CashPosition::Stated { accounts, .. } => label(spending(accounts).0.iter().map(|a| a.kind)),
+        _ => label([]),
+    })
+}
+
 /// What a projection starts from, in words, when a reserve is left out.
 pub fn opening_note(conn: &Connection, biz: &Biz) -> ApiResult<Option<String>> {
     let CashPosition::Stated { accounts, .. } = position(conn, biz)? else { return Ok(None) };

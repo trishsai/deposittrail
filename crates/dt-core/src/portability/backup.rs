@@ -1,7 +1,5 @@
 //! Passphrase-encrypted backups (Argon2id + XChaCha20-Poly1305).
 //!
-//! Owner: package F.
-//!
 //! One file. A clear header (format, key-derivation cost, salt, nonce prefix) is followed by
 //! 1 MiB chunks, each sealed on its own with the header as associated data; the chunk counter
 //! and a "last" mark are part of the nonce, so chunks cannot be reordered, dropped or cut off
@@ -370,7 +368,9 @@ pub fn create(ctx: &Ctx, req: BackupCreateReq) -> ApiResult<ExportResult> {
                 actor: "owner",
                 action: "backup.create",
                 entity: None,
-                detail: json!({ "encrypted": !plain, "files": files }),
+                detail: json!({
+                    "encrypted": !plain, "files": files, "path": path.display().to_string(),
+                }),
             },
         )
     })?;

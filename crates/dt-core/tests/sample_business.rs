@@ -171,6 +171,7 @@ fn the_sample_business_matches_its_answer_key_and_survives_the_owner() {
     scenarios(&s);
     recurring(&s);
     home(&s);
+    one_truth(&s);
     forecast(&s);
     receivables_and_decisions(&s);
 }
@@ -323,7 +324,7 @@ fn scenarios(s: &Sample) {
     assert_eq!(found("subscription_increase", "Loafly"), 1);
     assert_eq!(found("subscription_increase", "Proofbox"), 1);
     // S12
-    assert_eq!(found("chargeback_deadline", "2026-12-22"), 1);
+    assert_eq!(found("chargeback_deadline", "due Dec 22"), 1);
     // S13: two invoices fit, so it stays a proposal.
     let (ambiguous, _) = s.suggestion(48_000, "2026-12-15");
     let route =
@@ -368,10 +369,9 @@ fn scenarios(s: &Sample) {
 fn recurring(s: &Sample) {
     let series = s.series();
     for want in list(&s.facts["recurring"]) {
-        // The app calls payroll and rent by what they are.
+        // The app calls payroll by what it is.
         let name = text(&want["name"]);
-        let shown = if name.ends_with(" rent") { "Rent" } else { name };
-        let shown = shown.to_lowercase();
+        let shown = name.to_lowercase();
         let got = series
             .iter()
             .find(|r| {
@@ -398,7 +398,7 @@ fn recurring(s: &Sample) {
     for variable in ["Bayline Gas", "City Light and Power", "State Revenue Office"] {
         assert!(series.iter().any(|r| r["name"] == variable), "{variable}");
     }
-    for wanted in ["Payroll", "Rent", "Bayline Gas"] {
+    for wanted in ["Payroll", "Harborview Properties rent", "Bayline Gas"] {
         assert!(series.iter().any(|r| r["name"] == wanted), "{wanted}");
     }
 }
@@ -426,6 +426,104 @@ fn home(s: &Sample) {
     assert!(words.trim_end_matches('.').contains("Start today here: "), "{words}");
     assert!(!words.contains("2026-") && !words.contains("2027-"), "{words}");
     assert!(!words.contains('\u{2014}'), "{words}");
+}
+
+/// Every op that states an unexplained or to-review figure states the same one.
+fn one_truth(s: &Sample) {
+    let dash = s.call("dashboard_get", json!({}));
+    let status = dash["deposit_status"].clone();
+    let n = |v: &Value, k: &str| int(&v[k]["count"]);
+    let amount = |v: &Value, k: &str| money(&v[k]["amount"]);
+
+    // The three states add up to all the money in.
+    let parts = ["confirmed", "suggested", "unexplained"];
+    assert_eq!(parts.iter().map(|k| amount(&status, k)).sum::<i64>(), money(&status["total"]));
+    assert_eq!(parts.iter().map(|k| n(&status, k)).sum::<i64>(), int(&status["total_count"]));
+
+    // Cash, interest and loan money is explained by what it is.
+    let queue = s.exceptions();
+    for row in s.all("unmatched_list", json!({ "side": "bank_deposits" })) {
+        let what = text(&row["description"]).to_uppercase();
+        assert!(!what.contains("CASH DEPOSIT") && !what.contains("INTEREST PAID"), "{what}");
+    }
+    assert!(!queue.iter().any(|e| text(&e["summary"]).contains("CASH DEPOSIT")));
+    let kinds: Vec<&str> =
+        list(&status["explained_by_kind"]).iter().map(|k| text(&k["kind"])).collect();
+    assert!(kinds.contains(&"cash_deposit") && kinds.contains(&"interest"), "{kinds:?}");
+
+    // Money in and its list.
+    let page = s.call("unmatched_list", json!({ "side": "bank_deposits" }));
+    assert_eq!(page["deposit_status"], status, "unmatched_list");
+    assert_eq!(int(&page["total_count"]), n(&status, "suggested") + n(&status, "unexplained"));
+    assert_eq!(
+        money(&page["total"]),
+        amount(&status, "suggested") + amount(&status, "unexplained")
+    );
+    assert_eq!(s.call("routes_list", json!({}))["deposit_status"], status, "routes_list");
+
+    // The route states agree with the list: the uncertain deposits are the suggested ones.
+    let mut uncertain = 0;
+    let mut missing = 0;
+    for r in s.all("routes_list", json!({})) {
+        if r["route"]["ref"]["kind"] == "bank_transaction" {
+            match text(&r["route"]["state"]) {
+                "uncertain" => uncertain += 1,
+                "missing" => missing += 1,
+                _ => {}
+            }
+        }
+    }
+    assert!(uncertain <= n(&status, "suggested"));
+    assert_eq!(missing, n(&status, "unexplained"));
+
+    // Home, its drill and the brief.
+    let data = &dash["unexplained"]["data"];
+    assert_eq!(int(&data["count"]), n(&status, "unexplained"));
+    assert_eq!(money(&data["amount"]), amount(&status, "unexplained"));
+    for k in parts {
+        let drill = &status[k]["drill"];
+        let rows = s.call("rows_query", drill["args"].clone());
+        assert_eq!(money(&rows["total"]), amount(&status, k), "drill of {k}");
+        assert_eq!(int(&rows["total_count"]), n(&status, k), "drill of {k}");
+    }
+    let brief = s.call("brief_get", json!({}));
+    for (code, state) in [("unexplained", "unexplained"), ("suggested", "suggested")] {
+        let fact = list(&brief["facts"]).iter().find(|f| f["code"] == code);
+        match fact {
+            Some(f) => assert_eq!(money(&f["amount"]), amount(&status, state), "brief {code}"),
+            None => assert_eq!(n(&status, state), 0, "brief says nothing of {state}"),
+        }
+    }
+
+    // This month's gauge counts the same deposits as open.
+    let gauge = &dash["explained_gauge"]["data"];
+    let month = s.call("routes_list", json!({ "period": { "kind": "month" } }));
+    let month = &month["deposit_status"];
+    assert_eq!(int(&gauge["open_count"]), n(month, "suggested") + n(month, "unexplained"));
+    let open = s.call("rows_query", gauge["drill"]["args"].clone());
+    assert_eq!(int(&open["total_count"]), int(&gauge["open_count"]));
+
+    // To review: Home's count is the queue's.
+    assert_eq!(int(&dash["open_exceptions_count"]), queue.len() as i64);
+    let listed = s.call("exceptions_list", json!({}));
+    assert_eq!(listed["total_count"], dash["open_exceptions_count"]);
+
+    // One payer, one item, with the count and the total; its evidence lists every deposit.
+    let fernhill: Vec<&Value> =
+        queue.iter().filter(|e| text(&e["title"]).contains("from Fernhill Hosp")).collect();
+    assert_eq!(fernhill.len(), 1, "{queue:#?}");
+    let detail = s.call("exception_get", json!({ "id": fernhill[0]["id"] }));
+    let waiting: Vec<Value> = s
+        .all("unmatched_list", json!({ "side": "bank_deposits" }))
+        .into_iter()
+        .filter(|r| text(&r["description"]).starts_with("FERNHILL"))
+        .collect();
+    for row in &waiting {
+        assert!(
+            list(&detail["evidence"]).iter().any(|e| e["ref"] == row["ref"]),
+            "{row} is not in the item"
+        );
+    }
 }
 
 fn forecast(s: &Sample) {

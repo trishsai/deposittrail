@@ -2,17 +2,19 @@
 //!
 //! Large sets are answered in SQL with keyset paging; sets built from a projection are small
 //! and paged in memory. Both report the total of the whole set, which is the figure drilled.
-//!
-//! Owner: package E.
+
+use std::fs::File;
+use std::io::{BufWriter, Write as _};
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use serde_json::Value as Json;
 
 use crate::api::types::{
-    Direction, EvidenceRow, Figure, Money, NumberStyle, PageReq, PeriodSelector, RecordRef,
-    RefKind, RowPage, RowSet, RowSort, RowsQueryReq, SearchGroup, SearchHit, SearchReq,
-    SearchResults, SortDir, SortKey, StageState, TransactionsListReq, TxnFilter,
+    Direction, EvidenceRow, ExportResult, Figure, Money, NumberStyle, PageReq, PeriodSelector,
+    RecordRef, RefKind, RowPage, RowSet, RowSort, RowsExportReq, RowsQueryReq, SearchGroup,
+    SearchHit, SearchReq, SearchResults, SortDir, SortKey, StageState, TransactionsListReq,
+    TxnFilter,
 };
 use crate::cash::{Biz, CASH_ACCOUNTS, CONFIRMED, INTERNAL_TRANSFER, Tags};
 use crate::context::Ctx;
@@ -61,6 +63,14 @@ pub fn state_label(state: StageState) -> &'static str {
     }
 }
 
+/// A payout that never came is not waiting for a match; it has not arrived.
+fn label_for(kind: RefKind, state: StageState) -> &'static str {
+    match (kind, state) {
+        (RefKind::Payout, StageState::Missing) => "Not arrived",
+        _ => state_label(state),
+    }
+}
+
 pub fn evidence(conn: &Connection, biz: &Biz, lines: Vec<Line>) -> ApiResult<Vec<EvidenceRow>> {
     let ids: Vec<i64> = lines.iter().filter_map(|l| l.source_row_id).collect();
     let sources = source_refs(conn, &ids)?;
@@ -75,7 +85,7 @@ pub fn evidence(conn: &Connection, biz: &Biz, lines: Vec<Line>) -> ApiResult<Vec
             amount: biz.money(l.amount),
             category: tags.get(conn, l.category_id)?,
             state: l.state,
-            state_label: l.state.map(|s| state_label(s).to_string()),
+            state_label: l.state.map(|s| label_for(l.r#ref.kind, s).to_string()),
             sources: l.source_row_id.and_then(|id| sources.get(&id)).cloned().into_iter().collect(),
             basis: l.basis,
             figures: l.figures,
@@ -125,6 +135,7 @@ pub fn page_lines(
         total_count: total_count as i64,
         total: Some(biz.money(total)),
         next_cursor: (next < total_count).then(|| encode_cursor(&next)),
+        deposit_status: None,
     })
 }
 
@@ -291,13 +302,18 @@ impl SqlRows {
             total_count,
             total: Some(biz.money(total)),
             next_cursor,
+            deposit_status: None,
         })
     }
 }
 
-/// Fill in the match state of the bank rows on a page.
+/// Fill in the match state of the bank rows on a page. Money in takes its state from
+/// `v_deposit_status`, the same as every figure about deposits.
 fn match_states(conn: &Connection, lines: &mut [Line]) -> ApiResult<()> {
-    let mut stmt = conn.prepare_cached(&format!(
+    let mut deposit = conn.prepare_cached(
+        "SELECT state, difference_minor, explained_by FROM v_deposit_status WHERE id = ?1",
+    )?;
+    let mut matched = conn.prepare_cached(&format!(
         "SELECT max(CASE WHEN g.status IN {CONFIRMED} AND g.difference_minor = 0 THEN 3
                          WHEN g.status IN {CONFIRMED} THEN 2
                          WHEN g.status = 'proposed' THEN 1 ELSE 0 END)
@@ -305,13 +321,31 @@ fn match_states(conn: &Connection, lines: &mut [Line]) -> ApiResult<()> {
          WHERE m.record_kind = 'bank_transaction' AND m.record_id = ?1"
     ))?;
     for line in lines.iter_mut().filter(|l| l.r#ref.kind == RefKind::BankTransaction) {
-        let best: Option<i64> = stmt.query_row([line.r#ref.id], |r| r.get(0))?;
-        line.state = match best {
-            Some(3) => Some(StageState::Matched),
-            Some(2) => Some(StageState::Partial),
-            Some(1) => Some(StageState::Uncertain),
-            // Only money in is expected to have a match.
-            _ => (line.amount > 0).then_some(StageState::Missing),
+        let found: Option<(String, i64, Option<String>)> = deposit
+            .query_row([line.r#ref.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        line.state = match found {
+            Some((state, difference, by)) => {
+                if let Some(kind) = by.filter(|k| k != "match") {
+                    line.basis = Some(format!(
+                        "{}: explained by what it is",
+                        crate::matching::status::kind_label(&kind)
+                    ));
+                }
+                Some(match state.as_str() {
+                    "suggested" => StageState::Uncertain,
+                    "unexplained" => StageState::Missing,
+                    _ if difference != 0 => StageState::Partial,
+                    _ => StageState::Matched,
+                })
+            }
+            // Money out, and moves between your own accounts.
+            None => match matched.query_row([line.r#ref.id], |r| r.get::<_, Option<i64>>(0))? {
+                Some(3) => Some(StageState::Matched),
+                Some(2) => Some(StageState::Partial),
+                Some(1) => Some(StageState::Uncertain),
+                _ => None,
+            },
         };
     }
     Ok(())
@@ -373,15 +407,28 @@ fn bank_rows(biz: &Biz, f: &TxnFilter) -> ApiResult<SqlRows> {
             )
         };
         let confirmed = format!("g.status IN {CONFIRMED}");
+        let deposit = |state: &str| {
+            format!(
+                "EXISTS (SELECT 1 FROM v_deposit_status v WHERE v.id = t.id AND v.state = '{state}')"
+            )
+        };
         let condition = match state {
-            StageState::Matched => group(&format!("{confirmed} AND g.difference_minor = 0")),
+            // Money in by the view; money out has no view, so by its matches.
+            StageState::Matched => format!(
+                "({} OR (NOT EXISTS (SELECT 1 FROM v_deposit_status v WHERE v.id = t.id) AND {}))",
+                "EXISTS (SELECT 1 FROM v_deposit_status v WHERE v.id = t.id
+                         AND v.state = 'confirmed' AND v.difference_minor = 0)",
+                group(&format!("{confirmed} AND g.difference_minor = 0"))
+            ),
             StageState::Partial => group(&format!("{confirmed} AND g.difference_minor <> 0")),
             StageState::Uncertain => {
                 format!("{} AND NOT {}", group("g.status = 'proposed'"), group(&confirmed))
             }
-            StageState::Missing => {
-                format!("NOT {}", group("g.status IN ('proposed','auto_confirmed','approved')"))
-            }
+            StageState::Missing => format!(
+                "({} OR (NOT EXISTS (SELECT 1 FROM v_deposit_status v WHERE v.id = t.id) AND NOT {}))",
+                deposit("unexplained"),
+                group("g.status IN ('proposed','auto_confirmed','approved')")
+            ),
             // A bank row has already landed.
             StageState::InTransit => "0".to_string(),
         };
@@ -477,9 +524,12 @@ fn record_lines(conn: &Connection, biz: &Biz, refs: &[RecordRef]) -> ApiResult<V
             }
             RefKind::Invoice => {
                 "SELECT i.due_on, 'Invoice ' || i.number, c.name,
-                        i.amount_minor - ifnull((SELECT sum(a.amount_minor)
-                            FROM invoice_allocations a WHERE a.invoice_id = i.id), 0),
-                        NULL, i.source_row_id
+                        coalesce(nullif(i.amount_minor - ifnull((SELECT sum(a.amount_minor)
+                            FROM invoice_allocations a WHERE a.invoice_id = i.id), 0), 0),
+                            i.amount_minor),
+                        NULL, i.source_row_id,
+                        i.amount_minor > 0 AND i.amount_minor = ifnull((SELECT sum(a.amount_minor)
+                            FROM invoice_allocations a WHERE a.invoice_id = i.id), 0)
                  FROM customer_invoices i JOIN customers c ON c.id = i.customer_id
                  WHERE i.id = ?1 AND i.business_id = ?2"
             }
@@ -506,9 +556,19 @@ fn record_lines(conn: &Connection, biz: &Biz, refs: &[RecordRef]) -> ApiResult<V
                         category_id, source_row_id
                  FROM forecast_assumptions WHERE id = ?1 AND business_id = ?2"
             }
+            RefKind::VendorCredit => {
+                "SELECT c.issued_on, trim('Vendor credit ' || ifnull(c.number, '')), v.name,
+                        c.amount_minor - c.applied_minor, NULL, c.source_row_id
+                 FROM vendor_credits c JOIN vendors v ON v.id = c.vendor_id
+                 WHERE c.id = ?1 AND c.business_id = ?2"
+            }
             RefKind::VendorBill => {
                 if let Some(b) = bills.iter().find(|b| b.id == r.id) {
-                    let mut line = Line::new(r.kind, r.id, b.label(), -b.unpaid);
+                    // What is still owed; a settled bill shows what it was for, marked paid.
+                    let paid = b.unpaid == 0;
+                    let owed = if paid { b.amount } else { b.unpaid };
+                    let mut line = Line::new(r.kind, r.id, b.label(), -owed);
+                    line.basis = paid.then(|| "Paid".into());
                     line.date = Some(b.due_on.to_string());
                     line.counterparty = Some(b.vendor.clone());
                     line.category_id = b.category_id;
@@ -527,6 +587,8 @@ fn record_lines(conn: &Connection, biz: &Biz, refs: &[RecordRef]) -> ApiResult<V
             line.counterparty = row.get(2)?;
             line.category_id = row.get(4)?;
             line.source_row_id = row.get(5)?;
+            // Only an invoice has a seventh column: whether it is settled.
+            line.basis = row.get::<_, bool>(6).unwrap_or(false).then(|| "Paid".into());
             Ok(line)
         };
         let line = if r.kind == RefKind::Account {
@@ -555,7 +617,7 @@ pub fn list(ctx: &Ctx, req: TransactionsListReq) -> ApiResult<RowPage> {
 }
 
 /// Op `rows_query`. The exact rows behind any figure (see RowSet). Each set is answered by
-/// the module that computes the figure; the remaining arms are package E's.
+/// the module that computes the figure; the remaining arms are here.
 pub fn rows_query(ctx: &Ctx, req: RowsQueryReq) -> ApiResult<RowPage> {
     use RowSet as S;
     ctx.db.read(|c| match &req.query {
@@ -565,14 +627,17 @@ pub fn rows_query(ctx: &Ctx, req: RowsQueryReq) -> ApiResult<RowPage> {
         S::ReceivablesBucket { .. } | S::CustomerInvoices { .. } => {
             crate::receivables::rows(c, &req)
         }
-        S::VendorBills { .. } => crate::payables::rows(c, &req),
+        S::VendorBills { .. } | S::Charges { .. } | S::Bills { .. } => crate::payables::rows(c, &req),
+        S::RouteInvoices { .. } => crate::matching::invoice_rows(c, &req),
         S::Recurring { .. } => crate::recurring::rows(c, &req),
         // The home-screen figures are computed in `dashboard`, so their rows are too.
         S::CashAvailable
         | S::ComingIn
         | S::DueSoon { .. }
         | S::Unexplained { .. }
-        | S::Explained { .. } => crate::dashboard::rows(c, &req),
+        | S::Explained { .. }
+        | S::Deposits { .. }
+        | S::OpenDeposits { .. } => crate::dashboard::rows(c, &req),
         S::CashMovement { start, end, direction } => {
             let biz = Biz::load(c, req.business_id)?;
             crate::dates::parse_iso(start)?;
@@ -637,7 +702,7 @@ pub fn rows_query(ctx: &Ctx, req: RowsQueryReq) -> ApiResult<RowPage> {
             }
             let q = crate::cash::bridge::step_rows(&biz, key, &p.start, &p.end)
                 .ok_or_else(|| ApiError::invalid("unknown bridge step"))?;
-            let title = format!("Cash bridge: {key}, {}", p.label);
+            let title = format!("Cash bridge: {}, {}", key.replace('_', " "), p.label);
             q.respond(c, &biz, &title, None, View::of(&req),)
         }
         S::Week { week_start } => {
@@ -656,7 +721,7 @@ pub fn rows_query(ctx: &Ctx, req: RowsQueryReq) -> ApiResult<RowPage> {
                     line
                 })
                 .collect();
-            page_lines(c, &biz, &format!("Week of {start}"), None, lines, &req)
+            page_lines(c, &biz, &format!("Week of {}", crate::dates::short(start, biz.as_of)), None, lines, &req)
         }
         S::Records { refs } => {
             if refs.len() > 20_000 {
@@ -667,6 +732,74 @@ pub fn rows_query(ctx: &Ctx, req: RowsQueryReq) -> ApiResult<RowPage> {
             page_lines(c, &biz, "Records", None, lines, &req)
         }
     })
+}
+
+/// Op `rows_export`. Writes the set a page at a time, so its size does not matter to memory.
+pub fn export(ctx: &Ctx, req: RowsExportReq) -> ApiResult<ExportResult> {
+    let ledger = matches!(req.query, RowSet::BankTransactions { .. });
+    let stem = if ledger { "transactions" } else { "records" };
+    let stamp = crate::dates::now_utc().replace([':', '-'], "");
+    let path =
+        crate::support::export_path(ctx, req.dest_path.as_deref(), &format!("{stem}-{stamp}.csv"))?;
+    let mut query = RowsQueryReq {
+        business_id: req.business_id,
+        query: req.query,
+        sort: req.sort,
+        search: req.search,
+        page: Some(PageReq { cursor: None, limit: Some(500) }),
+    };
+    let mut page = rows_query(ctx, query.clone())?;
+    // Written beside the target and moved into place, so a failure leaves no half file.
+    let partial = path.with_extension("csv.partial");
+    let written = (|| -> ApiResult<i64> {
+        let mut out = BufWriter::new(File::create(&partial)?);
+        out.write_all(
+            b"Date,Description,Counterparty,Amount,Currency,Category,State,Source file,Row\r\n",
+        )?;
+        let mut rows = 0_i64;
+        loop {
+            for row in &page.rows {
+                let source = row.sources.first();
+                let cells = [
+                    row.date.clone().unwrap_or_default(),
+                    row.description.clone(),
+                    row.counterparty.clone().unwrap_or_default(),
+                    row.amount.format_plain(),
+                    row.amount.currency.clone(),
+                    row.category.as_ref().map_or_else(String::new, |c| c.name.clone()),
+                    row.state_label.clone().unwrap_or_else(|| state_word(row.state).into()),
+                    source.map_or_else(String::new, |s| s.file_name.clone()),
+                    source.map_or_else(String::new, |s| s.row_number.to_string()),
+                ];
+                let line = cells.iter().map(|c| crate::support::csv_cell(c)).collect::<Vec<_>>();
+                let line = line.join(",") + "\r\n";
+                out.write_all(line.as_bytes())?;
+                rows += 1;
+            }
+            let Some(cursor) = page.next_cursor.take() else { break };
+            query.page = Some(PageReq { cursor: Some(cursor), limit: Some(500) });
+            page = rows_query(ctx, query.clone())?;
+        }
+        out.flush()?;
+        Ok(rows)
+    })();
+    let rows = written.inspect_err(|_| {
+        std::fs::remove_file(&partial).ok();
+    })?;
+    std::fs::rename(&partial, &path)?;
+    let bytes = i64::try_from(std::fs::metadata(&path)?.len()).unwrap_or(i64::MAX);
+    Ok(crate::support::export_result(&path, bytes, Some(rows)))
+}
+
+fn state_word(state: Option<StageState>) -> &'static str {
+    match state {
+        Some(StageState::Matched) => "Matched",
+        Some(StageState::Partial) => "Matched with a difference",
+        Some(StageState::Uncertain) => "Suggested",
+        Some(StageState::InTransit) => "On the way",
+        Some(StageState::Missing) => "Not matched",
+        None => "",
+    }
 }
 
 /// The part of a balance change no imported row accounts for: a single derived line.

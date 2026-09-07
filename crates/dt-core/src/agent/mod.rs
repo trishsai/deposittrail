@@ -1,6 +1,4 @@
 //! Local AI investigator. Tools are read-only; Rust computes money; changes need approval.
-//!
-//! Owner: package F.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -460,12 +458,12 @@ pub fn suggested_questions(
                 &["Has a transfer arrived that might pay this invoice?"]
             }
             RefKind::Processor | RefKind::ProcessorFee => &["Which fees changed this quarter?"],
-            RefKind::VendorBill | RefKind::Vendor => &[
-                "Are any supplier prices rising?",
-                "What bills could hurt next week's cash balance?",
-            ],
+            RefKind::VendorBill => {
+                &["Has this bill been paid?", "Are this supplier's prices rising?"]
+            }
+            RefKind::Vendor => &["Are this supplier's prices rising?"],
             RefKind::Chargeback => &["What documents are missing for this chargeback?"],
-            RefKind::RecurringSeries => &["Which subscriptions became more expensive?"],
+            RefKind::RecurringSeries => &["Has this charge gone up?"],
             RefKind::Exception => &["What happened here and what should I do?"],
             _ => &[],
         };

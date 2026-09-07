@@ -1,6 +1,6 @@
 //! Money: `i64` minor units plus an ISO 4217 code. No floating point, ever.
 //!
-//! Owner: architect (complete). Changes are additive only.
+//! Changes are additive only.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -181,13 +181,13 @@ impl Money {
 }
 
 impl std::fmt::Display for Money {
-    /// `$1,234.56` for USD, `1,234.56 EUR` otherwise.
+    /// `$1,234.56` for USD, `1,234.56 EUR` otherwise, with a real minus sign. For sentences.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let plain = self.format_plain();
         match (self.currency.as_str(), plain.strip_prefix('-')) {
-            ("USD", Some(abs)) => write!(f, "-${abs}"),
+            ("USD", Some(abs)) => write!(f, "\u{2212}${abs}"),
             ("USD", None) => write!(f, "${plain}"),
-            _ => write!(f, "{plain} {}", self.currency),
+            _ => write!(f, "{} {}", plain.replace('-', "\u{2212}"), self.currency),
         }
     }
 }
@@ -341,7 +341,7 @@ mod tests {
     #[test]
     fn formats() {
         assert_eq!(Money::new(123_456_789, "USD").to_string(), "$1,234,567.89");
-        assert_eq!(Money::new(-5, "USD").to_string(), "-$0.05");
+        assert_eq!(Money::new(-5, "USD").to_string(), "\u{2212}$0.05");
         assert_eq!(Money::new(1200, "JPY").to_string(), "1,200 JPY");
     }
 

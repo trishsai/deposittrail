@@ -1,6 +1,4 @@
 //! Cash calendar and collision weeks.
-//!
-//! Owner: package E.
 
 use jiff::civil::Date;
 use rusqlite::{Connection, params};
@@ -9,10 +7,10 @@ use super::items::Item;
 use super::{Biz, CASH_ACCOUNTS, INTERNAL_TRANSFER, Tags, balances, forecast};
 use crate::api::types::{
     CalendarDay, CashCalendar, CashCalendarReq, CashItem, CashItemKind, Certainty, Drill,
-    OutlookDay, RecordRef, RefKind, RowSet, WeekDetail, WeekGetReq, WeekSummary,
+    OutlookDay, RecordRef, RefKind, RowSet, WeekDay, WeekDetail, WeekGetReq, WeekSummary,
 };
 use crate::context::Ctx;
-use crate::dates::{add_days, days_between, iso, parse_iso, week_start};
+use crate::dates::{add_days, days_between, iso, parse_iso, short, week_start};
 use crate::error::{ApiError, ApiResult};
 use crate::shared::source_refs;
 
@@ -152,16 +150,22 @@ pub fn summarise(
         let causes: Vec<String> = obligations
             .iter()
             .take(3)
-            .map(|i| format!("{} {} on {}", i.label, biz.money(-i.amount), i.date))
+            .map(|i| {
+                format!("{} {} on {}", i.label, biz.money(-i.amount), short(i.date, biz.as_of))
+            })
             .collect();
+        let cushion = if biz.buffer > 0 {
+            format!(", below your {} cushion", biz.money(biz.buffer))
+        } else {
+            String::new()
+        };
         format!(
             "{} payments totalling {} fall due. Without estimated income the balance drops to \
-             {}, below your {} cushion. Income expected this week is {}, of which {} is an \
+             {}{cushion}. Income expected this week is {}, of which {} is an \
              estimate. Largest: {}.",
             obligations.len(),
             biz.money(outflows),
             biz.money(low),
-            biz.money(biz.buffer),
             biz.money(inflows),
             biz.money(estimated),
             causes.join("; "),
@@ -278,7 +282,27 @@ pub fn week_get(ctx: &Ctx, req: WeekGetReq) -> ApiResult<WeekDetail> {
         } else {
             p.day(&biz, add_days(start, -1)?).map(|d| d.expected.minor)
         };
+        let mut days = Vec::new();
+        for n in 0..7 {
+            let date = add_days(start, n)?;
+            let sum = |sign: i64, all: bool| -> i64 {
+                items
+                    .iter()
+                    .filter(|i| i.date == date && (all || i.certainty == Certainty::Estimate))
+                    .map(|i| i.amount)
+                    .filter(|a| a.signum() == sign)
+                    .sum()
+            };
+            days.push(WeekDay {
+                date: iso(date),
+                inflows: biz.money(sum(1, true)),
+                outflows: biz.money(-sum(-1, true)),
+                estimated_inflows: biz.money(sum(1, false)),
+                estimated_outflows: biz.money(-sum(-1, false)),
+            });
+        }
         Ok(WeekDetail {
+            days,
             summary,
             opening_balance: opening.map(|m| biz.money(m)),
             lowest_balance: lowest.map(|m| biz.money(m)),

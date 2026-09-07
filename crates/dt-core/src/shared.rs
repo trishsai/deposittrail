@@ -1,5 +1,5 @@
 //! Helpers every package needs so that figures, periods, paging and source links behave the
-//! same way everywhere. Owner: architect (complete; additive changes only).
+//! same way everywhere.
 
 use std::collections::HashMap;
 
@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use crate::api::types::{
     Drill, PageReq, Period, PeriodKind, PeriodSelector, Region, RowSet, RowsQueryReq, SourceRef,
 };
-use crate::dates::{add_days, iso, parse_iso};
+use crate::dates::{add_days, iso, parse_iso, span};
 use crate::error::{ApiError, ApiResult};
 
 impl Drill {
@@ -90,7 +90,7 @@ pub fn resolve_period(selector: Option<&PeriodSelector>, as_of: Date) -> ApiResu
             if a > b {
                 return Err(ApiError::invalid("the period ends before it starts"));
             }
-            (a, b, format!("{a} to {b}"))
+            (a, b, span(a, b))
         }
     };
     Ok(Period { start: iso(start), end: iso(end), label })

@@ -58,7 +58,7 @@ fn tour_lists_every_scenario_and_points_at_records_that_exist() {
     assert_eq!(by_id("S05")["ref"], Value::Null);
 }
 
-/// Runs the whole load. While the import package is not built the job must fail for exactly
+/// Runs the whole load. A load that cannot finish must fail for exactly
 /// that reason; once it is, every file must import and loading again must change nothing.
 #[test]
 fn load_sample_imports_through_the_owner_path() {

@@ -1,6 +1,4 @@
 //! Background work with progress, polled through `job_get`.
-//!
-//! Owner: architect (complete).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};

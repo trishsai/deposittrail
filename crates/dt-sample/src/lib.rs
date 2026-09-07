@@ -1,6 +1,6 @@
 //! Deterministic fictional sample business ("Juniper Street Bakehouse").
 //!
-//! Owner: package B. This crate deliberately does not depend on `dt-core`, so the facts it
+//! This crate deliberately does not depend on `dt-core`, so the facts it
 //! states are computed independently of the engine that is tested against them.
 
 use std::path::Path;

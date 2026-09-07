@@ -1,7 +1,7 @@
 //! The model's part of an investigation: it may look things up with the read-only tools, put
 //! the competing explanations in order and write the explanation. It cannot add findings,
 //! change amounts or propose changes, and every sentence it writes is checked against the
-//! tool results before the owner sees it. Owner: package F.
+//! tool results before the owner sees it.
 
 use serde_json::{Value, json};
 

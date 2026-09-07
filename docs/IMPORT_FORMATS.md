@@ -146,7 +146,7 @@ suggested with a lower confidence.
 | Field | Required | Headers recognised |
 |---|---|---|
 | `deposit_date` | yes | deposit date, transfer date, sent date, date |
-| `arrival_date` |  | arrival date, expected deposit date, estimated arrival |
+| `arrival_date` |  | arrival date, expected deposit date, estimated arrival, estimated arrival date |
 | `deposit_id` | yes | deposit id, transfer id |
 | `transaction_id` |  | transaction id, payment id |
 | `type` |  | type |

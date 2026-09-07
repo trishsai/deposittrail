@@ -1,6 +1,4 @@
 //! Key/value settings, global (`business_id` absent) or per business.
-//!
-//! Owner: architect (complete).
 
 use std::collections::BTreeMap;
 

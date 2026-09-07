@@ -14,12 +14,13 @@ use super::text::{add_business_days, business_days_after, late_cutoff};
 use crate::api::types::{
     ArithmeticLine, Decision, Drill, LineKind, MatchCandidate, MatchMember, MatchReason,
     MatchStatus, MemberRole, MissingLink, Money, PageReq, RecordRef, RefKind, Route, RouteDetail,
-    RouteGetReq, RouteLink, RouteList, RouteStage, RouteSummary, RoutesListReq, RowSet, SourceRef,
-    StageKind, StageState, StateCount, TimelineEvent,
+    RouteGetReq, RouteLink, RouteList, RouteStage, RouteSummary, RoutesListReq, RowPage, RowSet,
+    RowsQueryReq, SourceRef, StageKind, StageState, StateCount, TimelineEvent,
 };
 use crate::business;
+use crate::cash::Biz;
 use crate::context::Ctx;
-use crate::dates::{iso, parse_iso};
+use crate::dates::{iso, parse_iso, short_iso};
 use crate::error::{ApiError, ApiResult};
 use crate::shared::{decode_cursor, encode_cursor, page_limit, resolve_period, source_refs};
 
@@ -555,7 +556,7 @@ fn lines(trail: &Trail) -> ApiResult<Vec<Line>> {
             || trail.components.iter().any(|c| c.0 == p.id);
         if !detailed {
             let record = RecordRef { kind: RefKind::Payout, id: p.id };
-            let label = format!("{} payout {}", p.processor, p.external);
+            let label = format!("{} payout", p.processor);
             singles.push(single(label, p.amount, LineKind::Payout, record, Some(p.source)));
         }
     }
@@ -704,11 +705,22 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
     let late = expected.map_or(0, |e| business_days_after(e, checked_to));
     let difference = sum(trail.groups.iter().filter(|g| g.confirmed()).map(|g| g.difference))?;
 
+    // What the deposit's own kind says when no match does: cash, interest, a loan advance.
+    let by_kind: Option<String> = match trail.banks.first() {
+        Some(b) if selected.is_none() => conn
+            .query_row("SELECT explained_by FROM v_deposit_status WHERE id = ?1", [b.id], |r| {
+                r.get::<_, Option<String>>(0)
+            })
+            .optional()?
+            .flatten(),
+        _ => None,
+    };
     let bank_state = match (selected, confirmed) {
         (Some(_), true) if difference == 0 => StageState::Matched,
         (Some(_), true) => StageState::Partial,
         (Some(g), false) if g.status == "proposed" => StageState::Uncertain,
-        _ if !trail.banks.is_empty() => StageState::Uncertain,
+        _ if by_kind.is_some() => StageState::Matched,
+        _ if !trail.banks.is_empty() => StageState::Missing,
         _ if late >= 3 => StageState::Missing,
         _ => StageState::InTransit,
     };
@@ -784,8 +796,6 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
         } else {
             format!("{n} invoices")
         };
-        let refs =
-            trail.invoices.iter().map(|i| RecordRef { kind: RefKind::Invoice, id: i.id }).collect();
         stage(
             StageKind::Sale,
             title,
@@ -793,7 +803,7 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
             trail.invoices.iter().map(|i| i.issued.clone()).min(),
             "Customer invoices",
             (n == 1).then(|| RecordRef { kind: RefKind::Invoice, id: trail.invoices[0].id }),
-            Some(Drill::rows(business_id, RowSet::Records { refs })),
+            Some(Drill::rows(business_id, RowSet::RouteInvoices { anchor: subject })),
             bank_state,
             None,
         )
@@ -936,14 +946,24 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
             Some(RecordRef { kind: RefKind::BankTransaction, id: b.id }),
             None,
             bank_state,
-            (bank_state == StageState::Uncertain && selected.is_some())
-                .then(|| "Suggested, waiting for you".into()),
+            match (&by_kind, bank_state) {
+                (Some(kind), _) => {
+                    Some(format!("{}: explained by what it is", super::status::kind_label(kind)))
+                }
+                (None, StageState::Uncertain) => Some("Suggested, waiting for you".into()),
+                (None, StageState::Missing) => Some("Nothing imported explains it".into()),
+                _ => None,
+            },
         )
     } else {
         let expected_text = expected.map(iso);
         let note = match (&expected_text, late) {
-            (Some(d), 0) => Some(format!("Expected {d}")),
-            (Some(d), n) => Some(format!("Expected {d}, {n} business days ago")),
+            (Some(d), 0) => Some(format!("Expected {}", short_iso(d, as_of))),
+            (Some(d), n) => Some(format!(
+                "Expected {}, {} ago",
+                short_iso(d, as_of),
+                crate::dates::counted(n, "business day", "business days")
+            )),
             _ => None,
         };
         if !trail.payouts.is_empty() {
@@ -965,6 +985,7 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
         )
     };
     if !trail.banks.is_empty()
+        && by_kind.is_none()
         && trail.payouts.is_empty()
         && trail.invoices.is_empty()
         && trail.entries.is_empty()
@@ -1019,12 +1040,18 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
         bank_state,
         money(third_gap),
         match bank_state {
+            StageState::Matched if by_kind.is_some() => {
+                "No match is needed for this kind of money.".into()
+            }
             StageState::Matched => "The bank received exactly this amount.".into(),
             StageState::Partial => {
                 format!("The bank amount differs by {}.", money(third_gap.saturating_abs()))
             }
             StageState::Uncertain => "Possible match, not yet confirmed.".into(),
             StageState::InTransit => "On its way to the bank.".into(),
+            StageState::Missing if !trail.banks.is_empty() => {
+                "Nothing imported explains this deposit.".into()
+            }
             StageState::Missing => "This money has not arrived.".into(),
         },
     );
@@ -1208,6 +1235,35 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
         subject
     };
     let unexplained = gap;
+    // A route has only the stages that exist for it. A customer who pays by transfer goes
+    // from invoice to bank, and money explained by what it is has nothing before the bank.
+    let invoiced = !trail.invoices.is_empty() && trail.payouts.is_empty();
+    let bank_only = by_kind.is_some()
+        && !trail.banks.is_empty()
+        && trail.payouts.is_empty()
+        && trail.entries.is_empty()
+        && trail.invoices.is_empty()
+        && trail.others.is_empty();
+    let (stages, links) = if invoiced {
+        let explanation = match bank_state {
+            StageState::Matched => "The customer paid this into your bank.".into(),
+            StageState::Partial => format!(
+                "The bank amount differs from the invoices by {}.",
+                money(third_gap.saturating_abs())
+            ),
+            StageState::Uncertain => "Possible match, not yet confirmed.".into(),
+            _ => "No bank transfer pays this yet.".into(),
+        };
+        let invoice = RouteStage { state: StageState::Matched, ..sale_stage };
+        (vec![invoice, bank_stage], vec![link(bank_state, money(third_gap), explanation)])
+    } else if bank_only {
+        (vec![bank_stage], Vec::new())
+    } else {
+        (
+            vec![sale_stage, processor_stage, payout_stage, bank_stage],
+            vec![first_link, second_link, third_link],
+        )
+    };
     let route = Route {
         r#ref: anchor_ref,
         title,
@@ -1215,8 +1271,8 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
         amount: money(target),
         date,
         state: route_state,
-        stages: vec![sale_stage, processor_stage, payout_stage, bank_stage],
-        links: vec![first_link, second_link, third_link],
+        stages,
+        links,
     };
     Ok(Built {
         processor_label,
@@ -1258,7 +1314,13 @@ fn candidate(
                 _ => MemberRole::Component,
             },
             amount: Money::new(m.amount, currency),
-            label: row.description,
+            // A payout is named by its processor; the date stands beside it.
+            label: match row.description.split_once(" payout ") {
+                Some((processor, _)) if record.kind == RefKind::Payout => {
+                    format!("{processor} payout")
+                }
+                _ => row.description,
+            },
             date: row.date,
             sources: row.sources,
         });
@@ -1272,6 +1334,33 @@ fn candidate(
         difference: Money::new(g.difference, currency),
         reasons: g.reasons.clone(),
     })
+}
+
+/// The invoices on one route, each at the part this money paid.
+pub fn invoice_rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
+    let RowSet::RouteInvoices { anchor } = &req.query else {
+        return Err(ApiError::invalid("that row set does not belong to a money route"));
+    };
+    let biz = Biz::load(conn, req.business_id)?;
+    let lines = resolve(conn, req.business_id, *anchor)?
+        .invoices
+        .iter()
+        .map(|i| {
+            let mut line = crate::transactions::Line::new(
+                RefKind::Invoice,
+                i.id,
+                format!("Invoice {}", i.number),
+                i.applied,
+            );
+            line.date = Some(i.issued.clone());
+            line.counterparty = Some(i.customer.clone());
+            line.source_row_id = Some(i.source);
+            line.basis =
+                (i.applied < i.face).then(|| format!("Part payment of {}", biz.money(i.face)));
+            line
+        })
+        .collect();
+    crate::transactions::page_lines(conn, &biz, "Invoices paid", None, lines, req)
 }
 
 /// Op `route_get`. Full trail for one payout, deposit, sale or match group.
@@ -1301,21 +1390,17 @@ WITH routes AS (
      WHERE p.business_id = ?1 AND p.status NOT IN ('failed','canceled')
     UNION ALL
     SELECT 'bank_transaction', t.id, t.posted_on, NULL, t.description_raw,
-           CASE
-             WHEN EXISTS (SELECT 1 FROM match_members m JOIN match_groups g ON g.id = m.match_group_id
-                    WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
-                      AND g.status IN ('auto_confirmed','approved') AND g.difference_minor = 0) THEN 'matched'
-             WHEN EXISTS (SELECT 1 FROM match_members m JOIN match_groups g ON g.id = m.match_group_id
-                    WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
-                      AND g.status IN ('auto_confirmed','approved')) THEN 'partial'
-             ELSE 'uncertain' END
-      FROM bank_transactions t JOIN accounts a ON a.id = t.account_id
-     WHERE t.business_id = ?1 AND t.amount_minor > 0 AND a.kind IN ('checking','savings','cash')
+           CASE t.state
+             WHEN 'suggested' THEN 'uncertain'
+             WHEN 'unexplained' THEN 'missing'
+             ELSE CASE WHEN t.difference_minor = 0 THEN 'matched' ELSE 'partial' END END
+      FROM v_deposit_status t
+     WHERE t.business_id = ?1
        AND NOT EXISTS (SELECT 1 FROM match_members m JOIN match_groups g ON g.id = m.match_group_id
             WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
               AND g.status IN ('proposed','auto_confirmed','approved')
-              AND (g.kind = 'transfer' OR EXISTS (SELECT 1 FROM match_members p
-                    WHERE p.match_group_id = g.id AND p.record_kind = 'payout')))
+              AND EXISTS (SELECT 1 FROM match_members p
+                    WHERE p.match_group_id = g.id AND p.record_kind = 'payout'))
 )";
 
 const FILTER: &str = "(?3 IS NULL OR processor_id = ?3) AND (?4 IS NULL OR day BETWEEN ?4 AND ?5)
@@ -1401,7 +1486,12 @@ fn list(conn: &Connection, req: &RoutesListReq) -> ApiResult<RouteList> {
             confidence_ppm: built.detail.confidence_ppm,
         });
     }
-    Ok(RouteList { rows: out, counts, total_count, next_cursor })
+    let deposits = match &req.period {
+        Some(p) => Some(resolve_period(Some(p), as_of)?),
+        None => None,
+    };
+    let deposit_status = super::status::status(conn, business_id, deposits.as_ref())?;
+    Ok(RouteList { rows: out, counts, total_count, next_cursor, deposit_status })
 }
 
 trait Unzip3 {
@@ -1438,7 +1528,9 @@ pub fn home(conn: &Connection, business_id: i64, limit: usize) -> ApiResult<Vec<
         .prepare(&format!(
             "{ROUTES}, ranked AS (
                 SELECT kind, id, day, CASE
-                    WHEN state = 'missing' AND day >= ?3 THEN 0
+                    WHEN state = 'missing' AND kind = 'payout' AND day >= ?3 THEN 0
+                    WHEN state IN ('uncertain','partial','missing') AND kind = 'bank_transaction'
+                         AND day >= ?4 THEN 1
                     WHEN state IN ('uncertain','partial') AND day >= ?4 THEN 1
                     WHEN state = 'in_transit' AND day < ?5 THEN 2
                     WHEN state = 'in_transit' THEN 3

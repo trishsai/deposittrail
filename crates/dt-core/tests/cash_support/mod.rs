@@ -1,4 +1,4 @@
-//! Minimal rows for package E tests, inserted directly so no other package is needed.
+//! Minimal rows for the cash tests, inserted directly so no import is needed.
 
 #![allow(dead_code)]
 

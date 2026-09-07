@@ -3,7 +3,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::{Value, json};
 
-use super::{explain, wire};
+use super::{explain, why, wire};
 use crate::api::types::{
     CategoryTag, ExceptionDetail, ExceptionEvent, ExceptionKind, ExceptionList, ExceptionStatus,
     ExceptionSummary, ExceptionsListReq, Figure, FigureValue, IdReq, Money, NoteReq, RecordRef,
@@ -76,6 +76,18 @@ fn one(conn: &Connection, business_id: i64, id: i64) -> ApiResult<ExceptionSumma
     .ok_or_else(|| ApiError::not_found("that item"))
 }
 
+/// Open items in the queue, the same count `exceptions_list` reports.
+pub fn open_count(conn: &Connection, business_id: i64) -> ApiResult<i64> {
+    let as_of = iso(business::as_of(conn, business_id)?);
+    Ok(conn.query_row(
+        &format!(
+            "SELECT count(*) FROM exception_cases e WHERE e.business_id = ?1 AND {STATUS} = 'open'"
+        ),
+        params![business_id, as_of],
+        |r| r.get(0),
+    )?)
+}
+
 /// Op `exceptions_list`. Exception queue, ranked by score. Open items unless asked otherwise.
 pub fn list(ctx: &Ctx, req: ExceptionsListReq) -> ApiResult<ExceptionList> {
     ctx.db.read(|c| {
@@ -144,6 +156,16 @@ pub fn get(ctx: &Ctx, req: IdReq) -> ApiResult<ExceptionDetail> {
 
         // The subject, then the records its suggestions would link it to.
         let mut records = vec![subject];
+        let fingerprint: String =
+            c.query_row("SELECT fingerprint FROM exception_cases WHERE id = ?1", [req.id], |r| {
+                r.get(0)
+            })?;
+        for id in super::checks::payer_members(c, business_id, &fingerprint)? {
+            let record = RecordRef { kind: RefKind::BankTransaction, id };
+            if !records.contains(&record) && records.len() < 50 {
+                records.push(record);
+            }
+        }
         let kind = wire(&subject.kind);
         let groups: Vec<(i64, String, u32)> = c
             .prepare(
@@ -233,7 +255,13 @@ pub fn get(ctx: &Ctx, req: IdReq) -> ApiResult<ExceptionDetail> {
         let currency = business::get(c, business_id)?.currency;
         Ok(ExceptionDetail {
             explanation: found.summary.clone(),
-            score_explanation: explain(found.severity, found.score, &inputs, &currency),
+            score_explanation: why(
+                found.severity,
+                inputs["days_until_due"].as_i64(),
+                found.cash_impact.as_ref().map(|m| m.minor),
+                inputs["cash_available_minor"].as_i64(),
+            ),
+            score_detail: explain(found.severity, found.score, &inputs, &currency),
             summary: found,
             subject,
             figures,

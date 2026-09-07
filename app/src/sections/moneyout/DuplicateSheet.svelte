@@ -4,9 +4,11 @@
   import type { BillDetail, DuplicateGroup } from '../../lib/api/types';
   import { openRef } from '../../lib/evidence/open';
   import { day, money, percent, plural } from '../../lib/format';
-  import { app } from '../../lib/state/app.svelte';
+  import { app, changed } from '../../lib/state/app.svelte';
+  import { problem, say } from '../../lib/state/toast.svelte';
+  import Button from '../../lib/ui/Button.svelte';
+  import Pill from '../../lib/ui/Pill.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
-  import { problem } from '../../lib/state/toast.svelte';
   import DocPage from './DocPage.svelte';
   let { group }: { group: DuplicateGroup; close?: () => void } = $props();
   const business_id = app.business!.id;
@@ -39,6 +41,36 @@
       };
     }),
   );
+  // The owner keeps one bill; the others stay on file as copies of it and count in no total.
+  const copyOf = (id: number) => bills[id]?.summary.duplicate_of?.id;
+  const kept = $derived(group.members.map((m) => copyOf(m.ref.id)).find((id) => id != null));
+  const paid = (id: number) => (bills[id]?.summary.paid.minor ?? 0) > 0;
+  let busy = $state(false);
+  async function keep(id: number | null, quiet = false) {
+    busy = true;
+    const ids = group.members.map((m) => m.ref.id);
+    try {
+      if (id == null) {
+        for (const bill_id of ids.filter((x) => copyOf(x) != null))
+          await call('bill_unmark_duplicate', { business_id, bill_id });
+      } else {
+        for (const bill_id of ids.filter((x) => x !== id))
+          await call('bill_mark_duplicate', { business_id, bill_id, duplicate_of: id, note: null });
+      }
+      if (!quiet)
+        say(
+          id == null
+            ? 'Every bill counts again.'
+            : `Kept one bill. ${plural(ids.length - 1, 'copy', 'copies')} no longer counted.`,
+          { undo: id == null ? undefined : () => keep(null, true) },
+        );
+    } catch (e) {
+      problem(e);
+    } finally {
+      changed();
+      busy = false;
+    }
+  }
   // Compared without spacing or punctuation, the way an invoice number is read.
   const bare = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   const same = (row: number) =>
@@ -53,14 +85,24 @@
   );
 </script>
 
+{#snippet decided()}
+  <Button {busy} onclick={() => keep(null)}>They are different bills</Button>
+  <Button
+    tone="dark"
+    onclick={(e) => openRef(e.currentTarget, group.members.find((m) => m.ref.id === kept)!.ref, 'The bill you kept')}
+  >
+    Open the one you kept
+  </Button>
+{/snippet}
+
 <SheetFrame
-  {title}
+  title={kept == null ? title : `One bill kept, ${plural(cols.length - 1, 'copy', 'copies')} set aside`}
+  footer={kept == null ? undefined : decided}
   ready={Object.keys(bills).length > 0 || group.members.every((m) => m.ref.kind !== 'vendor_bill')}
-  figure={money(group.exposure)}
-  sub="At risk of being paid twice. {group.reasons.join(' ')} How sure: {percent(
-    group.confidence_ppm,
-    0,
-  )}, a ranking aid and not a certainty."
+  figure={kept == null ? money(group.exposure) : undefined}
+  sub={kept != null
+    ? 'You kept one of these. The others stay on file as copies and count in no total.'
+    : `At risk of being paid twice. ${group.reasons.join(' ')} How sure: ${percent(group.confidence_ppm, 0)}, a ranking aid and not a certainty.`}
 >
   <div class="well">
     <div class="grid" style:--n={cols.length}>
@@ -80,6 +122,22 @@
             {c.values[row]}
           </span>{/each}
       {/each}
+      {#if group.kind === 'bill' && cols.length > 1}
+        <span class="k">Your decision</span>
+        {#each cols as c, i (c.m.ref.kind + c.m.ref.id)}<div class="call">
+            {#if kept == null}<Button
+                size="s"
+                {busy}
+                disabled={cols.some((o) => o !== c && paid(o.m.ref.id))}
+                aria-label="Keep bill {i + 1}"
+                onclick={() => keep(c.m.ref.id)}
+              >
+                Keep this one
+              </Button>
+            {:else if kept === c.m.ref.id}<Pill tone="ok" icon="check" label="Kept" />
+            {:else}<Pill tone="wait" icon="copy" label="Copy, not counted" />{/if}
+          </div>{/each}
+      {/if}
     </div>
   </div>
   {#if cols.some((c) => c.pdf)}
@@ -96,7 +154,14 @@
         </div>{/each}
     </div>
   {/if}
-  <p class="dim tip">Open a column to approve the one you will pay. Leave the others unapproved and tell the vendor.</p>
+  <p class="dim tip">
+    {#if group.kind !== 'bill'}Open a column to see the record behind it. If you paid twice, ask the vendor for a
+      credit.
+    {:else if kept != null}Approve the one you kept before you pay it, and tell the vendor about the copies.
+    {:else if cols.filter((c) => paid(c.m.ref.id)).length > 1}More than one of these is already paid. Ask the vendor for
+      a credit.
+    {:else}Keep the one you will pay. Nothing is deleted, and you can undo it.{/if}
+  </p>
 </SheetFrame>
 
 <style>
@@ -151,6 +216,13 @@
     box-shadow: inset 0 0 0 1px var(--line);
     font-size: var(--t-label);
     overflow-wrap: anywhere;
+  }
+  .call {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    padding-top: 6px;
   }
   .joined {
     margin: 3px 0;

@@ -1,0 +1,62 @@
+# Packaging
+
+Settings are in `app/src-tauri/tauri.conf.json`, with Windows window settings in
+`tauri.windows.conf.json`. [The installer workflow](../.github/workflows/build.yml) runs when
+started by hand or when a tag beginning with `v` is pushed.
+
+## How each installer is built
+
+| | macOS | Windows |
+|---|---|---|
+| File | disk image (`.dmg`) | NSIS setup program (`.exe`) |
+| Command, from `app/` | `npm run tauri -- build --target universal-apple-darwin --bundles dmg` | `npm run tauri -- build --bundles nsis` |
+| Built on | `macos-15` | `windows-2025` |
+| Processors | Apple silicon and Intel, in one app | 64-bit x86 |
+| Oldest system set | macOS 13.0 | not set by the project |
+| Web view | the system's WebKit | Microsoft Edge WebView2; if it is missing, the setup program downloads it |
+| Installs | by dragging into Applications | for the current user, under `%LOCALAPPDATA%\DepositTrail` |
+
+Building needs stable Rust (1.90 or later) and Node with npm. A universal Mac build also needs
+`rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+
+The workflow writes a SHA-256 file beside each installer. It then installs and opens the app on
+the build machine, checks that the data file appears and takes a picture of the screen.
+
+## What is in an installer
+
+The app itself (the Rust engine with SQLite, and the sample generator), the built interface with
+its two fonts and background pictures, and the icons. It does not contain the development
+bridge, the command line tool, a language model or Ollama. See
+[third-party software](../THIRD_PARTY.md). The installers do not yet carry the third-party
+licence texts themselves.
+
+## Where data lives, and uninstalling
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/app.deposittrail.desktop` |
+| Windows | `%APPDATA%\app.deposittrail.desktop` |
+
+The system web view keeps its own cache elsewhere in your user folder.
+
+Removing the app leaves your data. On a Mac, dragging the app to the Trash removes only the
+app; delete the folder above to remove the records. On Windows, the uninstaller has a
+"Delete the application data" box that is not ticked; tick it, or delete the folder, to remove
+the records. Exports and backups you saved elsewhere are never removed.
+
+## Signing
+
+Neither installer is signed with a publisher's certificate, and the Mac app is not notarised. It
+is signed "ad hoc", which lets it run on Apple silicon but does not say who built it. Both
+systems warn on first open; the steps are in the [README](../README.md#get-it).
+
+## What was built and where it ran
+
+"A real computer" means a person installed and used it on their own machine. "GitHub's machine"
+means the workflow's build and its open-the-app check. The second does not replace the first.
+
+| Platform | Installer built | Ran on a real computer | Ran only on GitHub's machines |
+|---|---|---|---|
+| macOS, Apple silicon | pending | pending | pending |
+| macOS, Intel | pending | pending | pending |
+| Windows x64 | pending | pending | pending |

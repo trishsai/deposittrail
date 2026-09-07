@@ -3,13 +3,14 @@
 //! A rule never confirms anything by itself that is not exact and unique: `payer_alias` and
 //! `vendor_alias` teach who a bank text means, `description_link` teaches which processor it
 //! means, and `amount_tolerance` only ranks a near miss higher, with the owner's stated reason.
-//!
-//! Owner: package C.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
-use crate::api::types::{BusinessIdReq, MatchRule, MatchRuleDisableReq, MatchRuleUpdateReq};
+use crate::api::types::{
+    BusinessIdReq, MatchRule, MatchRuleDisableReq, MatchRuleUpdateReq, RecordRef, RefKind,
+    RulePreview,
+};
 use crate::audit::{self, NewAudit};
 use crate::context::Ctx;
 use crate::dates::now_utc;
@@ -193,40 +194,81 @@ fn describe(conn: &Connection, kind: &str, criteria: &Value, currency: &str) -> 
     })
 }
 
-/// The bank lines without a confirmed match that the rule would read differently.
-fn preview(
-    conn: &Connection,
-    business_id: i64,
-    criteria: &Value,
-    currency: &str,
-) -> ApiResult<(i64, Vec<String>)> {
+/// The bank lines without a confirmed match that the rule would read differently, newest
+/// first.
+fn reads(conn: &Connection, business_id: i64, criteria: &Value) -> ApiResult<Vec<i64>> {
     let text = criteria["payer_text"].as_str().unwrap_or_default();
     if text.is_empty() {
-        return Ok((0, Vec::new()));
+        return Ok(Vec::new());
     }
     let phrase = normalize(text);
     let mut stmt = conn.prepare(
-        "SELECT t.posted_on, t.description_raw, t.amount_minor FROM bank_transactions t
+        "SELECT t.id, t.description_raw FROM bank_transactions t
          WHERE t.business_id = ?1 AND NOT EXISTS (
              SELECT 1 FROM match_members m JOIN match_groups g ON g.id = m.match_group_id
              WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
                AND g.status IN ('auto_confirmed','approved'))
          ORDER BY t.posted_on DESC, t.id DESC",
     )?;
-    let rows = stmt.query_map([business_id], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
-    })?;
-    let (mut count, mut lines) = (0, Vec::new());
+    let rows =
+        stmt.query_map([business_id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+    let mut ids = Vec::new();
     for row in rows {
-        let (date, description, amount) = row?;
+        let (id, description) = row?;
         if normalize(&description).contains(&phrase) {
-            count += 1;
-            if lines.len() < 5 {
-                lines.push(format!("{date} {description} {}", Money::new(amount, currency)));
-            }
+            ids.push(id);
         }
     }
-    Ok((count, lines))
+    Ok(ids)
+}
+
+fn preview(
+    conn: &Connection,
+    business_id: i64,
+    criteria: &Value,
+    currency: &str,
+) -> ApiResult<(i64, Vec<String>)> {
+    let ids = reads(conn, business_id, criteria)?;
+    let mut lines = Vec::new();
+    for id in ids.iter().take(5) {
+        lines.push(conn.query_row(
+            "SELECT posted_on, description_raw, amount_minor FROM bank_transactions WHERE id = ?1",
+            [id],
+            |r| {
+                Ok(format!(
+                    "{} {} {}",
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    Money::new(r.get(2)?, currency)
+                ))
+            },
+        )?);
+    }
+    Ok((i64::try_from(ids.len()).unwrap_or(i64::MAX), lines))
+}
+
+/// A rule as it would be saved, with up to fifty of the lines it would read.
+pub(crate) fn would_affect(
+    conn: &Connection,
+    business_id: i64,
+    rule_id: i64,
+) -> ApiResult<RulePreview> {
+    let saved = rule(conn, business_id, rule_id)?;
+    let ids = reads(conn, business_id, &saved.criteria)?;
+    let affected = ids
+        .iter()
+        .take(50)
+        .map(|&id| {
+            let record = RecordRef { kind: RefKind::BankTransaction, id };
+            crate::matching::figures_evidence(conn, business_id, record)
+        })
+        .collect::<ApiResult<Vec<_>>>()?;
+    Ok(RulePreview {
+        name: saved.name,
+        description: saved.description,
+        affected_count: saved.preview_count,
+        affected,
+    })
 }
 
 fn rule(conn: &Connection, business_id: i64, id: i64) -> ApiResult<MatchRule> {

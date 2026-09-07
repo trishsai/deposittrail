@@ -1,8 +1,8 @@
-//! Home screen and morning brief. Owner: package E.
+//! Home screen and morning brief.
 
 use super::{
-    Avail, CategorySpend, CategoryTag, Drill, ExceptionKind, Figure, IsoDate, Money, Period,
-    PeriodSelector, RecordRef, Route, Section, Severity,
+    Avail, CategorySpend, CategoryTag, DepositStatus, Drill, ExceptionKind, Figure, IsoDate, Money,
+    Period, PeriodSelector, RecordRef, Route, Section, Severity,
 };
 
 dto! {
@@ -47,6 +47,8 @@ dto! {
     }
 
     pub struct CashAvailable {
+        /// Which accounts `amount` adds up, such as "Checking and savings".
+        pub accounts_label: String,
         pub r#ref: Option<RecordRef>,
         pub amount: Money,
         pub as_of: IsoDate,
@@ -89,6 +91,8 @@ dto! {
     }
 
     pub struct ExplainedGauge {
+        /// `total` less `explained`; what `drill` opens onto.
+        pub open: Money,
         pub value_ppm: i64,
         pub explained: Money,
         pub total: Money,
@@ -136,13 +140,18 @@ dto! {
         pub severity: Severity,
         pub reason: String,
         pub score: i64,
+        /// Why it ranks here, in words.
         pub score_explanation: String,
+        /// The arithmetic behind the score.
+        pub score_detail: String,
         pub category: Option<CategoryTag>,
         pub action_label: String,
         pub section: Section,
     }
 
     pub struct CollisionWeek {
+        /// `expected_in` less `obligations`; what `drill` opens onto.
+        pub net: Money,
         pub week_start: IsoDate,
         pub week_end: IsoDate,
         pub obligations: Money,
@@ -168,7 +177,12 @@ dto! {
         pub cash_movement: Avail<CashMovement>,
         pub money_out_by_category: Avail<Vec<CategorySpend>>,
         /// Ranked by effect on near-term cash, highest first.
+        /// The first few open items; `open_exceptions_count` is how many there are in all.
         pub priority_items: Vec<PriorityItem>,
+        /// Open items in the queue; equals `exceptions_list.total_count`.
+        pub open_exceptions_count: i64,
+        /// Every imported deposit by state. `null` until a bank statement is imported.
+        pub deposit_status: Option<DepositStatus>,
         pub collision_week: Option<CollisionWeek>,
     }
 

@@ -1014,6 +1014,7 @@ dependencies = [
  "dt-sample",
  "rusqlite",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
