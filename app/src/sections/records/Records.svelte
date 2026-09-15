@@ -288,7 +288,7 @@
               <button onclick={(e) => templateSheet(surface(e, '.panel'), t.id)}>{breakable(clip(t.name, 30))}</button>
             </li>{/each}
         </ul>
-      {:else}<p>Save a layout while importing, and the next file like it is recognised.</p>{/if}
+      {:else}<p>Save a layout while importing, and the next file like it is recognized.</p>{/if}
     </Panel>
     <div class="kn">
       <Orb size={50} tone="dark" label="Open templates" onclick={(e: MouseEvent) => templateSheet(surface(e))} />
@@ -562,7 +562,6 @@
   .nest :global(.tpls) {
     height: 100%;
     padding: 18px 20px;
-    overflow: hidden;
   }
   .nest h2 {
     font-size: var(--t-title);

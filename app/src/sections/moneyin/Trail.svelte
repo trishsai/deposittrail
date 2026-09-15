@@ -15,7 +15,7 @@
   import Panel from '../../lib/ui/Panel.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import State from '../../lib/ui/State.svelte';
-  import { broken, stageLook } from '../../lib/ui/route';
+  import { broken, stageLook, stateName } from '../../lib/ui/route';
   import Candidates from './Candidates.svelte';
   import CaseTools from './CaseTools.svelte';
   import { matchDecision, undoDecision } from './decisions';
@@ -286,7 +286,7 @@
 
 {#snippet decisions()}
   {#if d}
-    <span class="state"><State state={d.route.state} /></span>
+    <span class="state"><State state={d.route.state} label={stateName(d.route)} /></span>
     {#if canSplit}<Button onclick={() => (splitting = !splitting)} aria-pressed={splitting}>Split</Button>{/if}
     {#if canLink}<Button onclick={() => (mode = 'hand')}>Link by hand</Button>{/if}
     {#if d.match_group_id && !slotted && (d.status === 'proposed' || d.status === 'auto_confirmed')}

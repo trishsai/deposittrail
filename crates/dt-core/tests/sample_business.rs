@@ -141,7 +141,7 @@ fn text(v: &Value) -> &str {
 /// The answer key's name for a category.
 fn category_key(name: &str) -> String {
     match name {
-        "Processor and bank fees" => "fees".into(),
+        "Card and bank fees" => "fees".into(),
         "Equipment and repairs" => "equipment".into(),
         "Other spending" => "other".into(),
         other => other.to_lowercase(),

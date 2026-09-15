@@ -109,7 +109,7 @@ impl Ledger {
         to: &str,
     ) -> ApiResult<Self> {
         let processors: BTreeMap<i64, ProcessorInfo> = conn
-            .prepare("SELECT id, key, name FROM processors WHERE business_id = ?1")?
+            .prepare("SELECT id, key, name FROM processors WHERE business_id = ?1 ORDER BY id")?
             .query_map([biz.id], |r| {
                 Ok((r.get(0)?, ProcessorInfo { id: r.get(0)?, key: r.get(1)?, name: r.get(2)? }))
             })?
@@ -1043,7 +1043,7 @@ fn build_comparison(
         None => {
             let ids: Vec<i64> = conn
                 .prepare(
-                    "SELECT DISTINCT processor_id FROM processor_contracts WHERE business_id = ?1",
+                    "SELECT DISTINCT processor_id FROM processor_contracts WHERE business_id = ?1 ORDER BY processor_id",
                 )?
                 .query_map([biz.id], |r| r.get(0))?
                 .collect::<Result<_, _>>()?;

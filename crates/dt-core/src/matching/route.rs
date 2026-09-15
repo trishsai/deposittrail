@@ -994,7 +994,7 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
         missing.push(gap_link(
             StageKind::Payout,
             "Nothing imported explains this deposit.",
-            Some("Processor payout exports or a customer invoice list".into()),
+            Some("processor payout exports or a customer invoice list".into()),
         ));
     }
 
@@ -1202,7 +1202,7 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
             }
         }
         let ids: Vec<i64> = conn
-            .prepare_cached("SELECT match_group_id FROM match_members WHERE record_kind = ?1 AND record_id = ?2")?
+            .prepare_cached("SELECT match_group_id FROM match_members WHERE record_kind = ?1 AND record_id = ?2 ORDER BY match_group_id")?
             .query_map(params![kind, id], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
         decision_groups.extend(ids);
@@ -1216,7 +1216,7 @@ fn build(conn: &Connection, business_id: i64, subject: RecordRef) -> ApiResult<B
     let mut decisions: Vec<Decision> = Vec::new();
     let mut find = conn.prepare_cached(
         "SELECT id FROM approval_decisions WHERE business_id = ?1 AND subject_kind = 'match_group'
-             AND subject_id = ?2",
+             AND subject_id = ?2 ORDER BY id",
     )?;
     for id in decision_groups {
         let ids: Vec<i64> =

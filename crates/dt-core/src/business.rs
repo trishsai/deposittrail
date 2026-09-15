@@ -70,7 +70,7 @@ pub const DEFAULT_CATEGORIES: &[(&str, &str, &str, &str)] = &[
     ("software", "Software", "expense", "software"),
     ("marketing", "Marketing", "expense", "marketing"),
     ("utilities", "Utilities", "expense", "utilities"),
-    ("fees", "Processor and bank fees", "expense", "fees"),
+    ("fees", "Card and bank fees", "expense", "fees"),
     ("taxes", "Taxes", "expense", "taxes"),
     ("insurance", "Insurance", "expense", "insurance"),
     ("equipment", "Equipment and repairs", "expense", "equipment"),
@@ -283,6 +283,14 @@ pub fn data_size(ctx: &Ctx, _req: Empty) -> ApiResult<DataSize> {
         backups_count: i64::try_from(backups.len()).unwrap_or(0),
         total_bytes: database_bytes + files_bytes + backups_bytes,
     })
+}
+
+/// Written by `scripts/third_party.py`; the installers carry the same file.
+const LICENCES: &str = include_str!("../../../app/src-tauri/resources/THIRD_PARTY_LICENSES.txt");
+
+/// Op `licences_text`. The notices and licence texts of everything shipped in the app.
+pub fn licences_text(_ctx: &Ctx, _req: Empty) -> ApiResult<String> {
+    Ok(LICENCES.to_string())
 }
 
 /// Op `app_info`.

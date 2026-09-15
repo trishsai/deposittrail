@@ -6,7 +6,8 @@ result, or `{"code","message"}` with status 400, 404, 409, 500, 501 or 503.
 
 Money is `{minor, currency}`; in sentences a negative amount uses the minus sign U+2212, in
 exported files `-`. Sentences and titles write dates in words; machine fields use `YYYY-MM-DD`.
-Rates and shares are parts per million (29,000 ppm = 2.9%). The command line tool runs the same
+Rates and shares are parts per million (29,000 ppm = 2.9%).
+The same data gives the same answer every time: source links are listed in source row order. The command line tool runs the same
 operations: `dt-cli call <data folder> <op> [json]`.
 
 ## Computed figures
@@ -170,6 +171,7 @@ below zero and a rate outside 0% to 100%.
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `app_info` | `Empty` | `AppInfo` | Version, schema version, data directory and platform. |
+| `licences_text` | `Empty` | `String` | Notices and licence texts of the crates, npm packages and fonts shipped in the app. |
 | `business_list` | `Empty` | `Vec<Business>` | All businesses. |
 | `business_create` | `BusinessCreateReq` | `Business` | Create a business and seed its default categories. |
 | `business_update` | `BusinessUpdateReq` | `Business` | Rename, change time zone or fix/clear the as-of date. |
@@ -200,7 +202,7 @@ below zero and a rate outside 0% to 100%.
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
-| `delete_business_data` | `DeleteBusinessReq` | `Ok` | Delete the business, its rows and its stored files; needs the exact name. |
+| `delete_business_data` | `DeleteBusinessReq` | `Ok` | Delete the business, its rows and its stored files; needs the exact name. Deleting the last sample business also removes the generated `sample/` folder. |
 
 ### `portability::export`
 
@@ -262,7 +264,7 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
-| `brief_get` | `BriefReq` | `Brief` | Morning brief facts and rule text. The AI wording fields are always empty. |
+| `brief_get` | `BriefReq` | `Brief` | Morning brief facts and rule text. With `use_model: true`, `ai_text` is three to five sentences by the local model, or null with `ai_note` saying why. A sentence is dropped if it has an amount, date, rate, count or name that is not in the facts, or advice that is not in them; fewer than two left means no `ai_text`. Waits at most 60 s and changes nothing. |
 
 ### `matching`
 

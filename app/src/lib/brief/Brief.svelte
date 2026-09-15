@@ -12,11 +12,15 @@
   import Button from '../ui/Button.svelte';
   import { edges } from '../design/edges';
 
-  // The rule-worded letter comes first; a model's wording replaces it if one answers.
-  const ask = (use_model: boolean) => () => (app.business ? { business_id: app.business.id, use_model } : null);
-  const q = query('brief_get', ask(false));
-  const worded = query('brief_get', ask(true));
-  const b = $derived(worded.data?.ai_text ? worded.data : q.data);
+  const q = query('brief_get', () => (app.business ? { business_id: app.business.id } : null));
+  const b = $derived(q.data);
+  // A model on this computer writes the brief out only when asked: it can take a minute.
+  const agent = query('agent_status', () => ({}));
+  const model = $derived(agent.data?.engine === 'model' ? agent.data.selected_model : null);
+  let asked = $state(false);
+  const worded = query('brief_get', () =>
+    asked && app.business ? { business_id: app.business.id, use_model: true } : null,
+  );
   const dash = query('dashboard_get', () => (app.business ? { business_id: app.business.id } : null));
   const queue = query('exceptions_list', () =>
     app.business ? { business_id: app.business.id, status: 'open', page: { limit: 5 } } : null,
@@ -59,6 +63,7 @@
       ? [
           `Morning brief, ${app.business?.name}, ${date}`,
           dash.data?.headline.text ?? '',
+          worded.data?.ai_text ?? '',
           figures.map((f) => `${f.label}: ${f.value}`).join('\n'),
           actions.length
             ? 'What to do today:\n' +
@@ -128,12 +133,26 @@
         </ol>
       {:else}<p>Nothing needs a decision today.</p>{/if}
     </section>
+    {#if model || worded.data?.ai_text}
+      <section class="well prose" aria-live="polite">
+        <h2>In a few sentences</h2>
+        {#if worded.data?.ai_text}
+          <p>{worded.data.ai_text}</p>
+          <p class="quiet">
+            Written by {worded.data.ai_model ?? 'a model'} on this computer. Each sentence was checked against the figures
+            here.
+          </p>
+        {:else if asked && !worded.settled}
+          <p class="quiet">Writing on this computer. This can take up to a minute.</p>
+        {:else if asked}
+          <p>{worded.data?.ai_note ?? worded.error?.message}</p>
+        {:else}
+          <Button size="s" onclick={() => (asked = true)}>Write it out</Button>
+        {/if}
+      </section>
+    {/if}
     <details>
       <summary>More</summary>
-      {#if b?.ai_text}
-        <p>{b.ai_text}</p>
-        <p class="quiet">Worded by a model running on this computer{b.ai_model ? `, ${b.ai_model}` : ''}.</p>
-      {/if}
       {#each rest as f (f.code)}
         <p>
           {words(f.text, asOf)}
@@ -250,6 +269,16 @@
     font-weight: 600;
     white-space: nowrap;
     text-align: right;
+  }
+  .prose {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .prose p {
+    max-width: 62ch;
+    text-wrap: pretty;
   }
   details {
     margin: 14px 6px 0;

@@ -110,6 +110,46 @@ impl Grounding {
         }
     }
 
+    /// Add the amounts, dates, rates and numbers in a sentence the app itself wrote. Never
+    /// for text that carries words from an imported file. Dates written without a year are
+    /// taken as the one nearest `as_of`.
+    pub fn app_sentence(&mut self, text: &str, as_of: Date) {
+        let w = words(text);
+        for (i, word) in w.iter().enumerate() {
+            let number = word.trim_start_matches(['$', '€', '£', '-', '−']);
+            if let Some(rate) = number.strip_suffix('%') {
+                let (whole, frac) = rate.split_once('.').unwrap_or((rate, ""));
+                if let Ok(scaled) = format!("{whole}{frac}").replace(',', "").parse::<i64>()
+                    && frac.len() <= 4
+                {
+                    self.ppm(scaled * 10_i64.pow(4 - frac.len() as u32));
+                }
+            } else if is_plain_number(number) {
+                let looks_like_money = word.starts_with(['$', '€', '£', '−'])
+                    || number.split_once('.').is_some_and(|p| p.1.len() == 2);
+                match decimal_cents(number).filter(|_| looks_like_money) {
+                    Some(cents) => self.money(cents),
+                    None => self.number(number),
+                }
+            } else if let Some(month) = month_of(word) {
+                let day = w.get(i + 1).and_then(|d| day_of(d));
+                let year = w.get(i + 2).and_then(|y| year_of(y));
+                let Some(day) = day else { continue };
+                let years = year.map_or_else(
+                    || vec![as_of.year() - 1, as_of.year(), as_of.year() + 1],
+                    |y| vec![y],
+                );
+                let nearest = years
+                    .into_iter()
+                    .filter_map(|y| Date::new(y, month, day).ok())
+                    .min_by_key(|d| as_of.until(*d).map_or(i32::MAX, |s| s.get_days().abs()));
+                if let Some(date) = nearest {
+                    self.date(date);
+                }
+            }
+        }
+    }
+
     /// Add what a tool result contains, deciding by field name what each value is.
     pub fn absorb(&mut self, key: &str, value: &Value) {
         match value {
@@ -567,12 +607,12 @@ pub fn check_action(
             let r: CategoryAssignReq = parse(op, args)?;
             exists(conn, "categories", business_id, r.category_id)?;
             let Some(first) = r.refs.first() else {
-                return Err(ApiError::invalid("nothing to categorise"));
+                return Err(ApiError::invalid("nothing to categorize"));
             };
             for x in &r.refs {
                 if x.kind != crate::api::types::RefKind::BankTransaction {
                     return Err(ApiError::invalid(
-                        "only bank transactions can be categorised here",
+                        "only bank transactions can be categorized here",
                     ));
                 }
                 exists(conn, "bank_transactions", business_id, x.id)?;

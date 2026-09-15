@@ -36,7 +36,7 @@ pub fn label(kind: SourceKind) -> &'static str {
         K::PdfStatement => "processor statement PDF",
         K::PdfContract => "processor contract PDF",
         K::Generic => "sales or batch export from another system",
-        K::Unknown => "unrecognised file",
+        K::Unknown => "unrecognized file",
     }
 }
 

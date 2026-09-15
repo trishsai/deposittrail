@@ -19,6 +19,10 @@ export function centres(count: number, links: RouteLink[], cw: number): number[]
   return x.map((v) => v - mid);
 }
 
+/** What is missing: a payout that never came, or a deposit nothing accounts for. */
+export const stateName = (r: Route): string | undefined =>
+  r.state !== 'missing' ? undefined : r.ref.kind === 'payout' ? 'Not arrived' : 'Unexplained';
+
 /** What the opening between two cards says. */
 export function gapLabel(link: RouteLink, next: RouteStage | undefined): string {
   const diff = link.difference.minor ? money({ ...link.difference, minor: Math.abs(link.difference.minor) }) : '';

@@ -561,7 +561,6 @@
   .nest :global(.last) {
     height: 100%;
     padding: 18px 20px;
-    overflow: hidden;
   }
   .nest p {
     margin-top: 6px;

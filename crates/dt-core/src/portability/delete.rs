@@ -2,7 +2,8 @@
 //!
 //! Removes the business's rows and stored originals, then rewrites the database so the old
 //! text is not left in free pages or the write-ahead log. Generated pages, exports and safety
-//! copies inside the data folder may contain the business, so they are removed too. Files the
+//! copies inside the data folder may contain the business, so they are removed too, and so are
+//! the generated sample files once no sample business is left. Files the
 //! owner saved elsewhere (backups, exports) are theirs and are not touched.
 
 use std::collections::HashSet;
@@ -67,6 +68,17 @@ fn empty_dir(dir: &Path) -> std::io::Result<()> {
     Result::Ok(())
 }
 
+/// A renamed sample can be loaded a second time; both read the same generated files.
+fn another_sample(ctx: &Ctx) -> ApiResult<bool> {
+    ctx.db.read(|c| {
+        Result::Ok(c.query_row(
+            "SELECT EXISTS (SELECT 1 FROM businesses WHERE is_sample = 1)",
+            [],
+            |r| r.get(0),
+        )?)
+    })
+}
+
 /// Op `delete_business_data`. Delete the business, its rows and its stored files; needs the exact name.
 pub fn delete_business(ctx: &Ctx, req: DeleteBusinessReq) -> ApiResult<Ok> {
     let id = req.business_id;
@@ -129,6 +141,13 @@ pub fn delete_business(ctx: &Ctx, req: DeleteBusinessReq) -> ApiResult<Ok> {
     }
     for dir in ["pages", "exports", "safety", "restore-staging", "files.old"] {
         empty_dir(&ctx.data_dir.join(dir))?;
+    }
+    if business.is_sample && !another_sample(ctx)? {
+        // `remove_dir_all` never follows a link, so nothing outside the data folder can go.
+        match std::fs::remove_dir_all(ctx.data_dir.join("sample")) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
     }
     ctx.db.close_readers();
     scrub(ctx.db.path())?;

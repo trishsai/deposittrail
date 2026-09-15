@@ -112,6 +112,8 @@
     const rest = pdf ? [] : (info?.columns.slice(raw.length) ?? []);
     return [...raw, ...rest.map((field) => ({ field, value: '' }))];
   });
+  /** Why the row is where it is. A decision of the owner's is told in its own line. */
+  const why = $derived(refused.get(id) ?? (selected?.correction ? [] : (selected?.reasons ?? [])));
   const fixing = $derived(draft?.id === id ? draft : null);
   const edits = $derived(
     fixing
@@ -330,7 +332,7 @@
         <h2>Row {count(selected.source.row_number)}</h2>
         <Outcome outcome={selected.outcome} />
       </div>
-      {#each refused.get(id) ?? selected.reasons as r}<p class="why" role={refused.has(id) ? 'alert' : undefined}>
+      {#each why as r}<p class="why" role={refused.has(id) ? 'alert' : undefined}>
           {r.message}
         </p>{/each}
       {#if selected.correction}{const c = $derived(selected.correction)}

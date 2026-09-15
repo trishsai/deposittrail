@@ -34,7 +34,7 @@ fn spending_counts_fees_and_refunds_and_skips_transfers() {
     // 3,200.00 + 7,940.00 + 50.00 + 25.00.
     assert_eq!(cents(&data["total"]), 1_121_500);
     assert_eq!(cents(&data["uncategorised"]), 5_000);
-    assert_eq!(cents(&spend(data, "Processor and bank fees")["amount"]), 2_500);
+    assert_eq!(cents(&spend(data, "Card and bank fees")["amount"]), 2_500);
     let rent = spend(data, "Rent");
     assert_eq!(cents(&rent["amount"]), 320_000);
     // 200.00 more than November's 3,000.00.

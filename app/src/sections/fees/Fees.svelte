@@ -452,7 +452,7 @@
     flex-direction: column;
   }
   .nest h2 {
-    font-size: var(--t-lead);
+    font-size: var(--t-title);
   }
   .who {
     color: var(--ink-3);

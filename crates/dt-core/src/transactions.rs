@@ -53,21 +53,17 @@ impl Line {
     }
 }
 
-pub fn state_label(state: StageState) -> &'static str {
-    match state {
-        StageState::Matched => "Matched",
-        StageState::InTransit => "In transit",
-        StageState::Missing => "Not matched",
-        StageState::Uncertain => "Needs your decision",
-        StageState::Partial => "Matched with a difference",
-    }
-}
-
-/// A payout that never came is not waiting for a match; it has not arrived.
-fn label_for(kind: RefKind, state: StageState) -> &'static str {
-    match (kind, state) {
-        (RefKind::Payout, StageState::Missing) => "Not arrived",
-        _ => state_label(state),
+/// The words an owner sees for a state, the same on every screen and in every export. A payout that
+/// never came has not arrived; a deposit nothing accounts for is unexplained.
+fn state_label(kind: RefKind, state: StageState) -> &'static str {
+    match (state, kind) {
+        (StageState::Matched, _) => "Matched",
+        (StageState::InTransit, _) => "On the way",
+        (StageState::Missing, RefKind::Payout) => "Not arrived",
+        (StageState::Missing, RefKind::BankTransaction) => "Unexplained",
+        (StageState::Missing, _) => "Not matched",
+        (StageState::Uncertain, _) => "Needs your call",
+        (StageState::Partial, _) => "Partly explained",
     }
 }
 
@@ -85,7 +81,7 @@ pub fn evidence(conn: &Connection, biz: &Biz, lines: Vec<Line>) -> ApiResult<Vec
             amount: biz.money(l.amount),
             category: tags.get(conn, l.category_id)?,
             state: l.state,
-            state_label: l.state.map(|s| label_for(l.r#ref.kind, s).to_string()),
+            state_label: l.state.map(|s| state_label(l.r#ref.kind, s).to_string()),
             sources: l.source_row_id.and_then(|id| sources.get(&id)).cloned().into_iter().collect(),
             basis: l.basis,
             figures: l.figures,
@@ -767,7 +763,7 @@ pub fn export(ctx: &Ctx, req: RowsExportReq) -> ApiResult<ExportResult> {
                     row.amount.format_plain(),
                     row.amount.currency.clone(),
                     row.category.as_ref().map_or_else(String::new, |c| c.name.clone()),
-                    row.state_label.clone().unwrap_or_else(|| state_word(row.state).into()),
+                    row.state_label.clone().unwrap_or_default(),
                     source.map_or_else(String::new, |s| s.file_name.clone()),
                     source.map_or_else(String::new, |s| s.row_number.to_string()),
                 ];
@@ -789,17 +785,6 @@ pub fn export(ctx: &Ctx, req: RowsExportReq) -> ApiResult<ExportResult> {
     std::fs::rename(&partial, &path)?;
     let bytes = i64::try_from(std::fs::metadata(&path)?.len()).unwrap_or(i64::MAX);
     Ok(crate::support::export_result(&path, bytes, Some(rows)))
-}
-
-fn state_word(state: Option<StageState>) -> &'static str {
-    match state {
-        Some(StageState::Matched) => "Matched",
-        Some(StageState::Partial) => "Matched with a difference",
-        Some(StageState::Uncertain) => "Suggested",
-        Some(StageState::InTransit) => "On the way",
-        Some(StageState::Missing) => "Not matched",
-        None => "",
-    }
 }
 
 /// The part of a balance change no imported row accounts for: a single derived line.

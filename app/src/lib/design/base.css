@@ -125,7 +125,9 @@ small {
   min-width: 0;
   display: grid;
   gap: 18px;
-  padding: 4px 8px 4px 0;
+  /* Wide enough on every side for a panel's ring, which a scrolling column would otherwise cut. */
+  margin: -5px 0 -5px -10px;
+  padding: 9px 8px 9px 10px;
   position: relative;
   z-index: 3;
 }

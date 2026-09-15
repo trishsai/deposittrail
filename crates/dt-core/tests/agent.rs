@@ -73,7 +73,7 @@ fn explains_a_shortfall_from_sales_fees_and_a_missing_payout() {
     assert!(cited["sources"][0]["source_row_id"].as_i64().unwrap() > 0);
 
     let missing = investigate(&f, "Is a payout missing?", Value::Null, false);
-    assert_eq!(answer(&missing).split('.').next().unwrap(), "1 payout totalling $340");
+    assert_eq!(answer(&missing).split('.').next().unwrap(), "1 payout of $340");
     assert!(missing["answer"].as_str().unwrap().contains("$340.45"));
     assert!(!has(&missing, "$97.25"), "the deposited payout is not missing");
 }
@@ -217,7 +217,7 @@ fn lists_what_falls_due_and_counts_a_duplicate_once() {
     let i = investigate(&f, "What bills could hurt next week's cash balance?", Value::Null, false);
     check_completed(&i);
     assert!(
-        answer(&i).starts_with("1 payment totalling $1,846.00 fall due by Dec 27."),
+        answer(&i).starts_with("1 payment of $1,846.00 falls due by Dec 27."),
         "{}",
         answer(&i)
     );

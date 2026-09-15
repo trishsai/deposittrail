@@ -25,7 +25,7 @@ export const kinds: Record<SourceKind, string> = {
   pdf_statement: 'Processor statement PDF',
   pdf_contract: 'Processor contract PDF',
   generic: 'Other sales export',
-  unknown: 'Not recognised',
+  unknown: 'Not recognized',
 };
 
 export const isPdfKind = (k: SourceKind) => k.startsWith('pdf_');

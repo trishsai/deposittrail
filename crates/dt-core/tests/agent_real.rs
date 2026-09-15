@@ -82,6 +82,13 @@ fn with_a_real_local_model() {
         assert_eq!(i["proposed_action"], Value::Null);
     }
     assert_eq!(own_server().len(), 1, "the app started the server itself");
+
+    let start = Instant::now();
+    let b = dispatch(&f.ctx, "brief_get", json!({ "business_id": f.business, "use_model": true }))
+        .unwrap();
+    println!("\n== brief ({:.1?})\n{}\n{}", start.elapsed(), b["ai_text"], b["ai_note"]);
+    assert!(b["ai_text"].is_string() || b["ai_note"].is_string());
+    assert!(!b["ai_text"].as_str().unwrap_or_default().contains("1,000,000"));
     let lookups: Vec<String> = f
         .ctx
         .db

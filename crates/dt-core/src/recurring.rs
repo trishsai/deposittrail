@@ -409,7 +409,7 @@ pub fn detect(conn: &Connection, business_id: i64) -> ApiResult<usize> {
     let stale: Vec<i64> = conn
         .prepare(
             "SELECT id FROM recurring_series WHERE business_id = ?1
-             AND classification = 'unreviewed' AND contract_renews_on IS NULL AND note IS NULL",
+             AND classification = 'unreviewed' AND contract_renews_on IS NULL AND note IS NULL ORDER BY id",
         )?
         .query_map([biz.id], |r| r.get(0))?
         .collect::<Result<Vec<i64>, _>>()?

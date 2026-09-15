@@ -495,7 +495,8 @@ impl<'a> Engine<'a> {
 
     fn grouped_payouts(&mut self) {
         let m = self.m;
-        let mut by_processor: HashMap<i64, Vec<&Payout>> = HashMap::new();
+        // In processor order: each may claim deposits the next one could have taken.
+        let mut by_processor: BTreeMap<i64, Vec<&Payout>> = BTreeMap::new();
         for p in self.unpaired_payouts() {
             by_processor.entry(p.processor_id).or_default().push(p);
         }

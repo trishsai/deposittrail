@@ -22,7 +22,9 @@ pub const BASE_URL: &str = "http://127.0.0.1:11434";
 pub const KEEP_ALIVE: &str = "60s";
 /// After this much idle time the model is unloaded and a server we started is stopped.
 const IDLE: Duration = Duration::from_secs(90);
-const START_WAIT: Duration = Duration::from_secs(20);
+/// Ollama looks for a graphics processor before it answers, which takes up to 30 seconds on a
+/// busy computer.
+const START_WAIT: Duration = Duration::from_secs(60);
 const REQUEST_LIMIT: Duration = Duration::from_secs(240);
 
 #[derive(Default)]
@@ -184,13 +186,10 @@ pub fn choose(models: &[ModelInfo], wanted: Option<&str>) -> Option<String> {
     chat().find(|m| m.name.starts_with("qwen")).or_else(|| chat().next()).map(|m| m.name.clone())
 }
 
-/// Make sure a server answers at `base`, starting our own if allowed.
-pub fn ensure_running(base: &str, may_start: bool) -> ApiResult<()> {
+/// Make sure a server answers at `base`, starting our own if there is none.
+pub fn ensure_running(base: &str, cancel: &dyn Fn() -> bool) -> ApiResult<()> {
     if is_running(base) {
         return Ok(());
-    }
-    if !may_start {
-        return Err(unavailable("is not running"));
     }
     let program = binary().ok_or_else(|| unavailable("is not installed"))?;
     let mut guard = state();
@@ -200,23 +199,27 @@ pub fn ensure_running(base: &str, may_start: bool) -> ApiResult<()> {
     }
     if guard.child.is_none() {
         let host = base.trim_start_matches("http://");
-        let child = Command::new(program)
+        let mut serve = Command::new(program);
+        serve
             .arg("serve")
             .env("OLLAMA_HOST", host)
             .env("OLLAMA_KEEP_ALIVE", KEEP_ALIVE)
             .env("OLLAMA_NO_CLOUD", "1")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| unavailable("could not be started"))?;
-        guard.child = Some(child);
+            .stderr(Stdio::null());
+        on_its_own(&mut serve);
+        guard.child = Some(serve.spawn().map_err(|_| unavailable("could not be started"))?);
     }
     drop(guard);
     let start = Instant::now();
     while start.elapsed() < START_WAIT {
         if is_running(base) {
             return Ok(());
+        }
+        if cancel() {
+            stop_child();
+            return Err(ApiError::Conflict("the investigation was stopped".into()));
         }
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -337,18 +340,54 @@ impl Drop for InUse {
     }
 }
 
+/// Ollama runs each model in a process of its own. In a group of theirs, all of them can be
+/// stopped together, and on Windows none opens a console window.
+fn on_its_own(serve: &mut Command) {
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(serve, 0);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(serve, NO_WINDOW);
+    #[cfg(not(any(unix, windows)))]
+    let _ = serve;
+}
+
+#[cfg(windows)]
+const NO_WINDOW: u32 = 0x0800_0000;
+
 fn stop_child() -> bool {
     let Some(mut child) = state().child.take() else { return false };
-    // Ask first so Ollama can stop its own model processes.
     #[cfg(unix)]
     {
-        let _ = Command::new("/bin/kill").args(["-TERM", &child.id().to_string()]).status();
+        let group = format!("-{}", child.id());
+        let signal = |name: &str| {
+            let _ = Command::new("/bin/kill")
+                .args([name, "--", &group])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        };
+        // Ask first, so Ollama can finish; then end whatever is left of the group.
+        signal("-TERM");
         for _ in 0..50 {
             if child.try_wait().ok().flatten().is_some() {
-                return true;
+                break;
             }
             std::thread::sleep(Duration::from_millis(100));
         }
+        signal("-KILL");
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let _ = Command::new(PathBuf::from(root).join("System32").join("taskkill.exe"))
+            .args(["/PID", &child.id().to_string(), "/T", "/F"])
+            .creation_flags(NO_WINDOW)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
     }
     let _ = child.kill();
     let _ = child.wait();

@@ -121,7 +121,11 @@ export type Brief = { as_of: string, freshness: Freshness, facts: Array<BriefFac
 /**
  * Present only when a local model was available and its wording passed validation.
  */
-ai_text: string | null, ai_model: string | null, };
+ai_text: string | null, ai_model: string | null, 
+/**
+ * Why there is no `ai_text` although wording was asked for; null when nothing was.
+ */
+ai_note: string | null, };
 
 export type BriefFact = { code: string, text: string, amount: Money | null, drill: Drill | null, };
 
@@ -259,7 +263,12 @@ export type ColumnAlternative = { column: string, confidence_ppm: number, };
 
 export type ColumnAssignment = { field: string, column?: string | null, };
 
-export type ComingIn = { amount: Money, count: number, next_date: string | null, drill: Drill, sparkline: Array<SparkPoint>, };
+export type ComingIn = { amount: Money, count: number, next_date: string | null, 
+/**
+ * The part that should have arrived by now: payouts the bank records pass over and
+ * invoices past their due date.
+ */
+late: Money, drill: Drill, sparkline: Array<SparkPoint>, };
 
 export type CompareLine = { label: string, expected: Money, observed: Money, difference: Money, calculation: string, certainty: Certainty, drill: Drill, };
 
@@ -1212,6 +1221,7 @@ outflows_exceed_expected: boolean, };
 export interface Ops {
   app_info: { args: Empty; result: AppInfo };
   data_size: { args: Empty; result: DataSize };
+  licences_text: { args: Empty; result: string };
   business_list: { args: Empty; result: Array<Business> };
   business_create: { args: BusinessCreateReq; result: Business };
   business_update: { args: BusinessUpdateReq; result: Business };

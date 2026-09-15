@@ -22,7 +22,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::shared::source_refs;
 use crate::support::{self, Biz, Finding, Row};
 
-const DISCLAIMER: &str = "This packet organises the records you hold for you to submit to the \
+const DISCLAIMER: &str = "This packet organizes the records you hold for you to submit to the \
 processor yourself. It does not promise any outcome: the processor and card issuer decide.";
 
 const MAX_ATTACHMENT: usize = 25 * 1024 * 1024;
@@ -217,7 +217,7 @@ fn document_items(conn: &Connection, biz: &Biz, keys: &[String]) -> ApiResult<Ve
     let files: Vec<(i64, String)> = conn
         .prepare(
             "SELECT id, name FROM source_files WHERE business_id = ?1
-               AND (media_type = 'application/pdf' OR media_type LIKE 'image/%')",
+               AND (media_type = 'application/pdf' OR media_type LIKE 'image/%') ORDER BY name, id",
         )?
         .query_map([biz.id], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;

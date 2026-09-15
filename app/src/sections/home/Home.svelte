@@ -80,6 +80,12 @@
   const recv = query('receivables_overview', () => (app.business ? { business_id: app.business.id } : null));
   const overdue = $derived(recv.data?.state === 'ok' ? recv.data.data : null);
   const open = $derived(d?.open_exceptions_count);
+  // The first items in the queue, most pressing first. The tile draws one tick for each.
+  const queue = query('exceptions_list', () =>
+    app.business && open ? { business_id: app.business.id, status: 'open', page: { limit: 20 } } : null,
+  );
+  const ticks = $derived(queue.data?.rows.map((r) => r.severity) ?? []);
+  const urgent = $derived(ticks.filter((t) => t === 'urgent').length);
 
   // One category at a time tints the workspace.
   let picked = $state<number | null>(null),
@@ -139,6 +145,8 @@
         ? {
             label: 'On the way',
             value: whole(way.data.amount),
+            note: way.data.late.minor ? `${whole(way.data.late)} late` : undefined,
+            title: 'Payouts and card sales not yet in the bank, and open invoices',
             spark: { values: spark(way.data.sparkline), on: recent(way.data.sparkline) },
             onopen: (el) => openDrill(el, way.data.drill, 'On the way'),
           }
@@ -304,18 +312,23 @@
       </Panel>
       <Panel class="mini" r={28} lift>
         <h3>To review</h3>
+        <p>{urgent ? `${urgent} urgent` : open === 0 ? 'Nothing open' : '\u00a0'}</p>
         <div class="mb">
-          <b class="big num">{open ?? ' '}</b><Orb
-            label="Open the review queue"
-            onclick={() => goto('in', { queue: true })}
-          />
+          <b class="big num">{open ?? ' '}</b>
+          <i class="ticks" aria-hidden="true">
+            {#each ticks as t, i (i)}<i class={t}></i>{/each}
+          </i>
+          <Orb label="Open the review queue" onclick={() => goto('in', { queue: true })} />
         </div>
       </Panel>
       <Panel class="mini" r={28} lift>
         {#if d.collision_week}{const w = $derived(d.collision_week)}
           <h3>Tight week</h3>
           <p>{span(w.week_start, w.week_end)}</p>
-          <div class="mo">
+          <div class="mb">
+            {#if w.lowest_balance}<div class="low">
+                <span>Lowest balance</span><b class="num">{whole(w.lowest_balance)}</b>
+              </div>{/if}
             <Orb label="Open the tight week: {w.summary}" onclick={() => goto('cash', { week: w.week_start })} />
           </div>
         {:else}<h3>No tight weeks</h3>
@@ -645,6 +658,51 @@
     font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 0.95;
+  }
+  /* One fine tick for each open item. The more pressing it is, the taller and darker. */
+  .ticks {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    gap: 1.6px;
+    min-width: 0;
+    height: 24px;
+    margin: 0 8px 2px 10px;
+    overflow: hidden;
+  }
+  .ticks i {
+    flex: none;
+    width: 1.5px;
+    height: 7px;
+    border-radius: 0.5px;
+    background: var(--bar);
+  }
+  .ticks .soon {
+    height: 14px;
+    background: var(--bar-on);
+    opacity: 0.6;
+  }
+  .ticks .urgent {
+    height: 24px;
+    background: var(--bar-on);
+  }
+  .mb :global(.orb),
+  .mo {
+    margin-left: auto;
+  }
+  .low {
+    display: grid;
+    margin-bottom: -1px;
+  }
+  .low span {
+    font-size: var(--t-micro);
+    color: var(--ink-3);
+  }
+  .low b {
+    font-size: var(--t-figure);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
   }
   .mo {
     margin-top: auto;

@@ -167,9 +167,9 @@
         <select class="field" aria-label="Matching state" bind:value={f.state}>
           <option value="">Any state</option>
           <option value="matched">Matched</option>
-          <option value="partial">Matched with a difference</option>
-          <option value="uncertain">Needs your decision</option>
-          <option value="missing">Not matched</option>
+          <option value="partial">Partly explained</option>
+          <option value="uncertain">Needs your call</option>
+          <option value="missing">Unexplained</option>
         </select>
         <span class="range" role="group" aria-label="Date range">
           <DateField bare hint="Any date" aria-label="From date" bind:value={f.from} />

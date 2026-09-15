@@ -275,7 +275,7 @@
             <label class="field">
               Type
               <select value={item.kind} onchange={(e) => reread({ kind: e.currentTarget.value as SourceKind })}>
-                {#if item.kind === 'unknown'}<option value="unknown">Not recognised</option>{/if}
+                {#if item.kind === 'unknown'}<option value="unknown">Not recognized</option>{/if}
                 {#each kindList as k (k)}<option value={k}>{kinds[k]}</option>{/each}
               </select>
             </label>

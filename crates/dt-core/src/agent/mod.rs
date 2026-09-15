@@ -41,13 +41,13 @@ fn from_code<T: DeserializeOwned>(code: &str) -> Option<T> {
 }
 
 /// The AI settings that matter here.
-struct AiSettings {
-    enabled: bool,
-    url: String,
-    model: Option<String>,
+pub(crate) struct AiSettings {
+    pub(crate) enabled: bool,
+    pub(crate) url: String,
+    pub(crate) model: Option<String>,
 }
 
-fn ai_settings(ctx: &Ctx, business_id: Option<i64>) -> ApiResult<AiSettings> {
+pub(crate) fn ai_settings(ctx: &Ctx, business_id: Option<i64>) -> ApiResult<AiSettings> {
     let all = ctx.db.read(|c| crate::settings::all(c, business_id))?;
     let text =
         |k: &str| all.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
@@ -188,6 +188,27 @@ fn run(ctx: &Ctx, id: i64, request: &InvestigationStartReq, job: &JobHandle) -> 
     save(ctx, request.business_id, id, &draft, used_model.as_deref())
 }
 
+/// One model run at a time: two would double the memory use.
+pub(crate) static MODEL_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A server that answers and a model on it, starting the server only if there is something
+/// for it to run. The caller holds an [`ollama::InUse`], so both are released afterwards.
+pub(crate) fn ready_model(
+    url: &str,
+    wanted: Option<&str>,
+    cancel: &dyn Fn() -> bool,
+) -> ApiResult<String> {
+    let no_model = || ApiError::Unavailable("no local model is installed".into());
+    if !ollama::is_running(url)
+        && ollama::binary().is_some()
+        && ollama::choose(&ollama::models_on_disk(), wanted).is_none()
+    {
+        return Err(no_model());
+    }
+    ollama::ensure_running(url, cancel)?;
+    ollama::choose(&ollama::models(url)?, wanted).ok_or_else(no_model)
+}
+
 fn ask_model(
     ctx: &Ctx,
     request: &InvestigationStartReq,
@@ -195,25 +216,13 @@ fn ask_model(
     draft: &mut rules::Draft,
     cancel: &dyn Fn() -> bool,
 ) -> ApiResult<Option<String>> {
-    // One model run at a time: two would double the memory use.
     // With nothing found there is nothing to explain, so no model is loaded.
     if draft.findings.is_empty() {
         return Ok(None);
     }
-    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let _turn = MODEL_TURN.lock().unwrap_or_else(|e| e.into_inner());
     let _in_use = ollama::InUse::begin();
-    let no_model = || ApiError::Unavailable("no local model is installed".into());
-    if !ollama::is_running(&settings.url)
-        && ollama::binary().is_some()
-        && ollama::choose(&ollama::models_on_disk(), settings.model.as_deref()).is_none()
-    {
-        // Nothing to run, so do not start a server.
-        return Err(no_model());
-    }
-    ollama::ensure_running(&settings.url, true)?;
-    let model = ollama::choose(&ollama::models(&settings.url)?, settings.model.as_deref())
-        .ok_or_else(no_model)?;
+    let model = ready_model(&settings.url, settings.model.as_deref(), cancel)?;
     let used = model::explain(
         ctx,
         request.business_id,

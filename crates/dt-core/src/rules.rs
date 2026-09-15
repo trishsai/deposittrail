@@ -92,7 +92,7 @@ pub fn learn(
             "payout_deposit" => (
                 "SELECT c.id, c.name FROM match_members m
                  JOIN payouts p ON p.id = m.record_id JOIN processors c ON c.id = p.processor_id
-                 WHERE m.match_group_id = ?1 AND m.record_kind = 'payout'",
+                 WHERE m.match_group_id = ?1 AND m.record_kind = 'payout' ORDER BY c.id",
                 "description_link",
                 "processor_id",
             ),

@@ -63,6 +63,9 @@ dto! {
         pub amount: Money,
         pub count: i64,
         pub next_date: Option<IsoDate>,
+        /// The part that should have arrived by now: payouts the bank records pass over and
+        /// invoices past their due date.
+        pub late: Money,
         pub drill: Drill,
         pub sparkline: Vec<SparkPoint>,
     }
@@ -204,5 +207,7 @@ dto! {
         /// Present only when a local model was available and its wording passed validation.
         pub ai_text: Option<String>,
         pub ai_model: Option<String>,
+        /// Why there is no `ai_text` although wording was asked for; null when nothing was.
+        pub ai_note: Option<String>,
     }
 }

@@ -706,7 +706,7 @@ fn payouts(case: &mut Case<'_>) -> ApiResult<Vec<Payout>> {
     )?;
     let members = case.rows("Read match members", "v_match_members", vec![], None)?;
     let confirmed: HashSet<i64> = groups.iter().map(|g| int(g, "id")).collect();
-    let mut by_group: HashMap<i64, (Vec<i64>, Vec<i64>)> = HashMap::new();
+    let mut by_group: BTreeMap<i64, (Vec<i64>, Vec<i64>)> = BTreeMap::new();
     for m in &members {
         let g = int(m, "match_group_id");
         if !confirmed.contains(&g) {
@@ -928,7 +928,10 @@ fn payouts_missing(case: &mut Case<'_>) -> ApiResult<()> {
     case.draft.headline = if wanted.is_some() {
         case.draft.findings[0].statement.clone()
     } else {
-        format!("{n} totalling {total} should have arrived and cannot be seen in the bank.")
+        format!(
+            "{n} {} {total} should have arrived and cannot be seen in the bank.",
+            if open.len() == 1 { "of" } else { "totaling" }
+        )
     };
     Ok(())
 }
@@ -1981,7 +1984,11 @@ fn bills_ahead(case: &mut Case<'_>) -> ApiResult<()> {
 
     let total = case.money(soon_total);
     let n = case.count(soon.len(), "payment", "payments");
-    case.draft.headline = format!("{n} totalling {total} fall due by {end_text}.");
+    case.draft.headline = if soon.len() == 1 {
+        format!("{n} of {total} falls due by {end_text}.")
+    } else {
+        format!("{n} totaling {total} fall due by {end_text}.")
+    };
     match &low_note {
         Some((low, l, on)) if *low < 0 => {
             case.draft.headline.push_str(&format!(" Cash could fall to {l} on {on}."));
@@ -2265,7 +2272,7 @@ fn chargeback_docs(case: &mut Case<'_>) -> ApiResult<()> {
         }
         let reason = text(c, "reason").to_lowercase().replace('_', " ");
         if reason.contains("not received") {
-            case.alternative("The order was delivered and the customer does not recognise it", "Signed delivery notes, pickup records or a message from the customer would show this.".into());
+            case.alternative("The order was delivered and the customer does not recognize it", "Signed delivery notes, pickup records or a message from the customer would show this.".into());
             case.alternative("The order really did not arrive", "If there is no proof it was delivered, accepting the dispute may cost less than contesting it.".into());
         }
         if case.draft.proposed.is_none()

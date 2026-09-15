@@ -134,7 +134,7 @@ fn remaining(conn: &Connection, business_id: i64, member: &Member, keep: &[i64])
     let mut stmt = conn.prepare(&format!(
         "SELECT l.match_group_id, l.amount_minor FROM {links} l
          LEFT JOIN match_groups g ON g.id = l.match_group_id
-         WHERE l.{column} = ?1 AND COALESCE(g.status, 'approved') = 'approved'"
+         WHERE l.{column} = ?1 AND COALESCE(g.status, 'approved') = 'approved' ORDER BY l.match_group_id"
     ))?;
     let rows = stmt.query_map([member.id], |r| Ok((r.get::<_, Option<i64>>(0)?, r.get(1)?)))?;
     let mut left = amount;
@@ -726,7 +726,7 @@ pub fn undo(ctx: &Ctx, req: DecisionUndoReq) -> ApiResult<DecisionResult> {
             let confirmed: Vec<i64> = tx
                 .prepare(
                     "SELECT id FROM match_groups WHERE match_rule_id = ?1
-                         AND status = 'auto_confirmed'",
+                         AND status = 'auto_confirmed' ORDER BY id",
                 )?
                 .query_map([rule], |r| r.get(0))?
                 .collect::<Result<_, _>>()?;

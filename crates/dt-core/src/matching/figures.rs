@@ -325,8 +325,8 @@ fn unmatched_deposits(conn: &Connection, req: &UnmatchedReq) -> ApiResult<RowPag
         .filter_map(|d| {
             let state = match d.state {
                 DepositState::Confirmed => return None,
-                DepositState::Suggested => (StageState::Uncertain, "Suggested, waiting for you"),
-                DepositState::Unexplained => (StageState::Missing, "Nothing explains it"),
+                DepositState::Suggested => (StageState::Uncertain, "Needs your call"),
+                DepositState::Unexplained => (StageState::Missing, "Unexplained"),
             };
             Some(Entry {
                 record: bank_ref(d.id),

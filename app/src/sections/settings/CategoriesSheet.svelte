@@ -24,7 +24,7 @@
     try {
       await call('category_update', { business_id: id, id: c.id, ...patch });
       changed();
-      say(patch.name ? `Renamed to ${patch.name}.` : `New colour for ${c.name}.`);
+      say(patch.name ? `Renamed to ${patch.name}.` : `New color for ${c.name}.`);
     } catch (e) {
       problem(e);
     }
@@ -57,13 +57,13 @@
   size="medium"
   ready={!!list.data || !!list.error}
   title="Categories"
-  sub="Names and colours used wherever money out is grouped."
+  sub="Names and colors used wherever money out is grouped."
 >
   <form class="well fields add" onsubmit={add}>
     <label>
       New spending category<input bind:value={name} maxlength="60" autocomplete="off" aria-invalid={!!taken(name)} />
     </label>
-    <Swatches label="Colour of the new category" value={colour} pick={(c) => (colour = c)} />
+    <Swatches label="Color of the new category" value={colour} pick={(c) => (colour = c)} />
     <div class="actions">
       <Button type="submit" tone="dark" {busy} disabled={!name.trim() || !!taken(name)}>Add category</Button>
     </div>
@@ -75,7 +75,7 @@
       <li>
         <button
           class="dot hov"
-          aria-label="Change colour of {c.name}"
+          aria-label="Change color of {c.name}"
           aria-expanded={open === c.id}
           onclick={() => (open = open === c.id ? 0 : c.id)}
         >
@@ -92,7 +92,7 @@
         {#if open === c.id}
           <div class="pick">
             <Swatches
-              label="Colour of {c.name}"
+              label="Color of {c.name}"
               value={c.custom_colour ? '' : c.colour_key}
               pick={(k) => update(c, { colour_key: k, custom_colour: '' })}
             />

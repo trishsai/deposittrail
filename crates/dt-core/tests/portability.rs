@@ -296,3 +296,48 @@ fn deleting_a_business_leaves_no_trace_of_it_in_the_data_folder() {
     // The file the owner saved elsewhere is theirs.
     assert!(Path::new(&path).is_file());
 }
+
+/// The generated sample files are the app's own copy, so they go with the sample business.
+#[test]
+fn deleting_the_sample_removes_its_generated_files_and_nothing_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = dt_core::Ctx::open(dir.path()).unwrap();
+    let insert = |id: i64, name: &str, sample: bool| {
+        ctx.db
+            .write(|tx| {
+                tx.execute(
+                    "INSERT INTO businesses (id, name, currency, timezone, is_sample, created_at, updated_at)
+                     VALUES (?1, ?2, 'USD', 'America/Los_Angeles', ?3, 'x', 'x')",
+                    rusqlite::params![id, name, sample],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+    };
+    let delete = |id: i64, name: &str| {
+        dispatch(&ctx, "delete_business_data", json!({ "business_id": id, "confirm_name": name }))
+            .unwrap();
+    };
+    insert(1, "Sample", true);
+    insert(2, "Mine", false);
+    let generated = dir.path().join("sample/7/bank");
+    std::fs::create_dir_all(&generated).unwrap();
+    std::fs::write(generated.join("a.csv"), "x").unwrap();
+
+    delete(2, "Mine");
+    assert!(generated.join("a.csv").is_file(), "another business leaves the sample alone");
+    delete(1, "Sample");
+    assert!(!dir.path().join("sample").exists());
+
+    // A link in place of the folder is removed, never followed.
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::create_dir(outside.path().join("7")).unwrap();
+        std::fs::write(outside.path().join("7/keep.csv"), "x").unwrap();
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("sample")).unwrap();
+        insert(3, "Sample", true);
+        delete(3, "Sample");
+        assert!(outside.path().join("7/keep.csv").is_file());
+    }
+}

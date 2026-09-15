@@ -249,7 +249,7 @@ fn load_payments(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Payment>> {
         "SELECT p.bank_transaction_id, p.bill_id FROM vendor_bill_payments p
          LEFT JOIN match_groups g ON g.id = p.match_group_id
          WHERE p.business_id = ?1
-           AND (p.match_group_id IS NULL OR g.status IN ('auto_confirmed','approved'))",
+           AND (p.match_group_id IS NULL OR g.status IN ('auto_confirmed','approved')) ORDER BY p.id",
     )?;
     let mut rows = stmt.query([biz.id])?;
     while let Some(r) = rows.next()? {
@@ -354,7 +354,7 @@ impl Book {
         let mut names: HashMap<i64, Vec<String>> = HashMap::new();
         let mut stmt = conn.prepare(
             "SELECT id, name FROM vendors WHERE business_id = ?1
-             UNION ALL SELECT vendor_id, alias FROM vendor_aliases WHERE business_id = ?1",
+             UNION ALL SELECT vendor_id, alias FROM vendor_aliases WHERE business_id = ?1 ORDER BY 1, 2",
         )?;
         let mut rows = stmt.query([biz.id])?;
         while let Some(r) = rows.next()? {
@@ -580,7 +580,7 @@ fn outstanding_credits(conn: &Connection, biz: &Biz, book: &Book) -> ApiResult<V
     let refunds: Vec<(Date, i64, String)> = {
         let mut stmt = conn.prepare(
             "SELECT posted_on, amount_minor, description_raw FROM bank_transactions
-             WHERE business_id = ?1 AND amount_minor > 0",
+             WHERE business_id = ?1 AND amount_minor > 0 ORDER BY posted_on, id",
         )?;
         let mut rows = stmt.query([biz.id])?;
         let mut out = Vec::new();
@@ -1240,7 +1240,7 @@ impl Flags {
         let unconfirmed_files = conn
             .prepare(
                 "SELECT DISTINCT source_file_id FROM pdf_fields
-                 WHERE business_id = ?1 AND status = 'unconfirmed' AND affects IS NOT NULL",
+                 WHERE business_id = ?1 AND status = 'unconfirmed' AND affects IS NOT NULL ORDER BY source_file_id",
             )?
             .query_map([biz.id], |r| r.get(0))?
             .collect::<Result<_, _>>()?;

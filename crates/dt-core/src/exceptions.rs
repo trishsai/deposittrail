@@ -344,7 +344,7 @@ pub fn clear_stale(
         .prepare(
             "SELECT id, fingerprint FROM exception_cases
              WHERE business_id = ?1 AND status IN ('open','snoozed')
-               AND substr(fingerprint, 1, length(?2)) = ?2",
+               AND substr(fingerprint, 1, length(?2)) = ?2 ORDER BY id",
         )?
         .query_map(params![business_id, prefix], |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
@@ -371,7 +371,7 @@ fn rescore(conn: &Connection, business_id: i64, scale: &Scale) -> ApiResult<()> 
     let rows: Vec<Row> = conn
         .prepare(
             "SELECT id, cash_impact_minor, due_on, priority_inputs_json, priority_score
-             FROM exception_cases WHERE business_id = ?1 AND status != 'resolved'",
+             FROM exception_cases WHERE business_id = ?1 AND status != 'resolved' ORDER BY id",
         )?
         .query_map([business_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
         .collect::<Result<_, _>>()?;

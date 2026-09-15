@@ -95,7 +95,7 @@ fn load(conn: &Connection, biz: &Biz, customer: Option<i64>) -> ApiResult<Vec<In
          LEFT JOIN bank_transactions t ON t.id = a.bank_transaction_id
          LEFT JOIN match_groups g ON g.id = a.match_group_id
          WHERE a.business_id = ?1
-           AND (a.match_group_id IS NULL OR g.status IN ('auto_confirmed','approved'))",
+           AND (a.match_group_id IS NULL OR g.status IN ('auto_confirmed','approved')) ORDER BY a.id",
     )?;
     let mut rows = stmt.query([biz.id])?;
     while let Some(r) = rows.next()? {
@@ -433,7 +433,7 @@ fn customer_summaries(
         by.entry(i.customer).or_default().push(i);
     }
     let names: Vec<(i64, String)> = conn
-        .prepare("SELECT id, name FROM customers WHERE business_id = ?1")?
+        .prepare("SELECT id, name FROM customers WHERE business_id = ?1 ORDER BY id")?
         .query_map([biz.id], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
     let mut out: Vec<CustomerSummary> = names

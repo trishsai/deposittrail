@@ -7,8 +7,8 @@ Every feature asked for in the product brief.
 - **Partial**: part of it is missing, or part of it could not be checked.
 - **Not built**: it is not there.
 
-The check on the sample used the development bridge on macOS. The screens themselves were not
-opened for this list, so anything that can only be judged by looking is partial. Test names are
+The check on the sample used the development bridge on macOS. Screens were opened in WebKit and
+Chromium with the sample loaded, at 1440 by 900 and 980 by 640, in both themes. Test names are
 functions in the file given.
 
 ## Desktop app
@@ -31,6 +31,7 @@ functions in the file given.
 | Detect, preview, map, correct, then import | Done | An unfamiliar file was inspected, mapped by hand, previewed and committed. | `crates/dt-core/tests/ingest.rs` `preview_matches_commit_and_saves_nothing` |
 | Encodings, delimiters, date and number formats | Done | Unclear day and month order waits for the owner. | `crates/dt-core/tests/ingest.rs` `savings_export_semicolons_windows_1252_day_first` |
 | Accepted, rejected and to-review rows shown | Done | Each rejected row carries a reason. | `app/src/lib/files/ReviewSheet.svelte` |
+| Fix, use or leave out a row that did not get in | Done | Any column can be typed, also those a short row lacks. The file's own text stays beside the correction, and each decision can be undone. | `crates/dt-core/tests/ingest.rs` `a_rejected_or_held_row_can_be_fixed_skipped_taken_and_undone` |
 | Duplicates, safe re-import and undo | Done | The same file is refused; undo removes only that import. | `crates/dt-core/tests/ingest.rs` `same_file_is_refused_and_overlapping_exports_do_not_double_count` |
 | Reusable template for a local bank or POS export | Done | The sample's kiosk terminal is mapped once and reused. | `crates/dt-core/tests/ingest.rs` `an_unfamiliar_layout_imports_through_a_saved_template` |
 | Bank, invoice, bill, credit, order, receiving, product and stock files | Done | All are in the sample and import. | `crates/dt-core/tests/ingest.rs` `payables_stock_and_receivables_import` |
@@ -46,7 +47,7 @@ functions in the file given.
 | Cash available, money coming, bills due, unexplained money, what to review first | Done | Each figure opens the rows that add up to it. | `crates/dt-core/tests/dashboard.rs` `every_figure_matches_hand_work_and_its_rows` |
 | One priority order; resolve, dismiss, snooze, note, reopen | Done | The score states its three parts. | `app/src/sections/moneyin/ExceptionSheet.svelte` |
 | Morning brief from the records | Done | Facts and wording are written by rules. | `crates/dt-core/tests/dashboard.rs` `brief_states_the_same_facts_with_rows` |
-| Brief worded by the local model when there is one | Not built | The brief's AI text is always empty. | `crates/dt-core/src/brief.rs` |
+| Brief worded by the local model when there is one | Done | Three to five sentences, each checked against the brief's facts, else the rule wording and why. Run with Ollama and `qwen3.5:4b` on a Mac. | `crates/dt-core/tests/agent_real.rs` |
 | Missing data is said, not shown as zero | Done | | `crates/dt-core/tests/dashboard.rs` `empty_business_shows_unavailable_states` |
 
 ## Money in
@@ -95,9 +96,9 @@ functions in the file given.
 |---|---|---|---|
 | Bills from receipt to approval to bank payment | Done | Approving never pays. | `crates/dt-core/tests/payables.rs` `approval_is_recorded_reversible_and_does_not_pay` |
 | Find duplicate bills, double payments, double card charges and unused credits | Done | | `crates/dt-core/tests/payables.rs` `s07a_one_invoice_in_three_files_is_one_duplicate_group` |
-| Mark a bill as a copy so it stops counting | Partial | The engine does it; no screen offers it. | `crates/dt-core/tests/payables.rs` `a_bill_marked_as_a_copy_stops_counting_until_the_mark_is_undone` |
+| Mark a bill as a copy so it stops counting | Done | The duplicate view keeps one bill and marks the others as copies; it can be undone. | `crates/dt-core/tests/payables.rs` `a_bill_marked_as_a_copy_stops_counting_until_the_mark_is_undone` |
 | Purchase order, receiving and bill compared | Done | | `crates/dt-core/tests/payables.rs` `s15_three_way_difference_is_two_bags` |
-| Unit price per base unit, pack-size changes and new surcharges | Partial | The planted flour and surcharge cases are found, but lines billed per case and per item are also reported as large rises that did not happen. | `crates/dt-core/src/payables.rs` |
+| Unit price per base unit, pack-size changes and new surcharges | Done | On the sample only the planted flour rise is reported, and the new fuel surcharge is found. | `crates/dt-core/tests/engine_corrections.rs` `the_screens_say_only_what_the_records_support` |
 | Supplier price changes on the products affected | Partial | Shown per purchased item; there is no link to what the bakery sells. | `app/src/sections/moneyout/StockSheet.svelte` |
 | Reorder cash view from stock and sales history | Partial | Stock is shown; with the sample no item has sales, so no usage or cost is estimated. | `crates/dt-core/tests/payables.rs` `reorder_view_uses_only_counted_stock_and_item_sales` |
 
@@ -117,16 +118,16 @@ functions in the file given.
 | Evidence-led answers by built-in rules, with amounts, sources and a next step | Done | The brief's example questions were all answered without a model. | `crates/dt-core/tests/agent.rs` |
 | Says what data is missing | Done | | `crates/dt-core/tests/agent.rs` `empty_data_says_what_to_import_instead_of_zero` |
 | Read-only tools; a change needs approval and is logged | Done | | `crates/dt-core/tests/agent.rs` `tools_can_read_views_and_nothing_else` |
-| Free local model on demand, checked against the records, then unloaded | Partial | Tested against a stand-in runtime. No real model was run for this list. | `crates/dt-core/tests/agent_model.rs` |
+| Free local model on demand, checked against the records, then unloaded | Done | Run with Ollama and `qwen3.5:4b` on a Mac: started for the question, stopped mid-answer, started again and unloaded. Not run on Windows. | `crates/dt-core/tests/agent_real.rs` |
 
 ## Look and interaction
 
 | Feature | Status | Note | Proof |
 |---|---|---|---|
-| Visual style and motion of the reference video | Partial | Judged by eye; not checked for this list. | [design notes](DESIGN.md) |
-| Shared-element transitions from figure to evidence | Partial | In the interface code; not checked on screen here. | `app/src/lib/design/motion.ts` |
-| Category colour carried through screens, and customisable | Partial | A custom colour saves; the on-screen tint was not checked here. | `app/src/sections/settings/CategoriesSheet.svelte` |
-| Light and dark, reduced motion, keyboard use, resizing | Partial | Styles and key handling exist; not checked on screen here. | `app/src/lib/design/keyboard.ts` |
+| Visual style and motion of the reference video | Done | Judged by eye, side by side with stills from the film. | [design notes](DESIGN.md) |
+| Shared-element transitions from figure to evidence | Done | A sheet grows from the figure, card or row that opened it and returns to it. Stepped through frame by frame in WebKit. | `app/src/lib/design/motion.ts` |
+| Category colour carried through screens, and customisable | Done | Opening a category tints its chart, panel and rail marker in both themes. Status colours stay their own. | `app/src/sections/settings/CategoriesSheet.svelte` |
+| Light and dark, reduced motion, keyboard use, resizing | Done | Every section and sheet was opened by keyboard; with reduced motion nothing travels; the smallest window scrolls as one column. | `app/src/lib/design/keyboard.ts` |
 | Automated interface tests | Not built | | `app/package.json` |
 
 ## Data safety, sample, website

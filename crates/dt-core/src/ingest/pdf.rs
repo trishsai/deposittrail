@@ -1165,7 +1165,7 @@ fn known_names(conn: &Connection, business: i64) -> ApiResult<Vec<String>> {
     let names = conn
         .prepare(
             "SELECT name FROM vendors WHERE business_id = ?1 UNION SELECT name FROM processors WHERE business_id = ?1
-             UNION SELECT name FROM businesses WHERE id = ?1",
+             UNION SELECT name FROM businesses WHERE id = ?1 ORDER BY 1",
         )?
         .query_map([business], |r| r.get::<_, String>(0))?
         .map(|n| n.map(|n| norm_header(&n)))

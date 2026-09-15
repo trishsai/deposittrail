@@ -30,7 +30,8 @@ view keeps its own cache elsewhere in your user folder.
 Asking a question works without any model. If [Ollama](https://ollama.com) and a model are
 installed, the app can use them on this computer to explain the findings. It sends the question,
 the findings and the rows the model asks to see to Ollama at a loopback address, so they do not
-leave the computer. Models run by a cloud service are never listed or used. You download models
+leave the computer. When the morning brief is worded by the model, the brief's sentences are sent
+the same way, and nothing is saved. Models run by a cloud service are never listed or used. You download models
 yourself, with Ollama. The model is unloaded after a short idle time. The `ai.enabled` setting
 turns it off.
 
@@ -49,8 +50,8 @@ Only what you take out yourself:
 Deleting a business asks you to type its exact name. It removes the business's records, its
 imported files and its activity log, and empties `pages/`, `exports/` and `safety/`, including
 exports and safety copies of other businesses. It then rewrites the database so the deleted
-text does not remain in it. Removing the whole data folder removes everything the app keeps.
-It leaves `sample/`, which holds only the made-up sample files.
+text does not remain in it. Deleting the sample business also removes `sample/`, which holds only
+the made-up sample files. Removing the whole data folder removes everything the app keeps.
 
 Uninstalling the app leaves the data folder, unless you tick "Delete the application data" in
 the Windows uninstaller. See [SECURITY.md](../SECURITY.md) for what deletion cannot reach.

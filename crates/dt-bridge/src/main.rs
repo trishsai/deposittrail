@@ -6,7 +6,7 @@
 //! `POST /call {"op": "...", "args": {...}}` returns the result, or an `ErrorBody` with a 4xx/5xx
 //! status. `GET /file/<relative path>` serves page images and exports from the data directory.
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -16,7 +16,7 @@ use dt_core::error::ErrorCode;
 use dt_core::{ApiError, ApiResult, Ctx};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tiny_http::{Header, Method, Request, Response, Server};
+use tiny_http::{Method, Request, Server, StatusCode};
 
 const MAX_BODY: u64 = 64 * 1024 * 1024;
 const WORKERS: usize = 4;
@@ -73,27 +73,32 @@ fn ensure_sample(ctx: &Ctx) -> ApiResult<()> {
     }
 }
 
-fn header(name: &str, value: &str) -> Option<Header> {
-    Header::from_bytes(name.as_bytes(), value.as_bytes()).ok()
-}
-
 fn value_of<'a>(req: &'a Request, name: &'static str) -> Option<&'a str> {
     req.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
 }
 
+/// Written by hand so that every answer ends its connection. `tiny_http` can give a new connection
+/// to a thread that already holds another; kept alive, that one would hold the new one up for good.
 fn respond(req: Request, status: u16, content_type: &str, body: Vec<u8>, origin: Option<&str>) {
-    let mut response = Response::from_data(body).with_status_code(status);
-    let mut headers = vec![header("Content-Type", content_type), header("Vary", "Origin")];
+    let mut head = format!(
+        "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\
+         Vary: Origin\r\nConnection: close\r\n",
+        StatusCode(status).default_reason_phrase(),
+        body.len()
+    );
     if let Some(o) = origin {
-        headers.push(header("Access-Control-Allow-Origin", o));
-        headers.push(header("Access-Control-Allow-Headers", "Content-Type"));
-        headers.push(header("Access-Control-Allow-Methods", "GET, POST, OPTIONS"));
+        head.push_str(&format!(
+            "Access-Control-Allow-Origin: {o}\r\nAccess-Control-Allow-Headers: Content-Type\r\n\
+             Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+        ));
     }
-    for h in headers.into_iter().flatten() {
-        response.add_header(h);
-    }
+    head.push_str("\r\n");
+    let mut out = req.into_writer();
     // The client may already have gone away.
-    let _ = req.respond(response);
+    let _ = out
+        .write_all(head.as_bytes())
+        .and_then(|()| out.write_all(&body))
+        .and_then(|()| out.flush());
 }
 
 fn error_response(e: &ApiError) -> (u16, Vec<u8>) {

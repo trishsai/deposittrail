@@ -439,7 +439,6 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    overflow: hidden;
   }
   .nest h2 {
     min-height: 44px;

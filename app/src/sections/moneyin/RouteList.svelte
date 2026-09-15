@@ -8,7 +8,7 @@
   import State from '../../lib/ui/State.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
   import VirtualList from '../../lib/ui/VirtualList.svelte';
-  import { routeTitle } from '../../lib/ui/route';
+  import { routeTitle, stateName } from '../../lib/ui/route';
   import MiniRoute from './MiniRoute.svelte';
   import { untrack } from 'svelte';
 
@@ -21,7 +21,7 @@
 
   const names: Record<StageState, string> = {
     uncertain: 'Needs your call',
-    missing: 'Missing',
+    missing: 'Unmatched',
     in_transit: 'On the way',
     partial: 'Partly explained',
     matched: 'Matched',
@@ -173,14 +173,16 @@
               <small>{day(r.route.date, asOf)}, {direct(r) ? 'customer payment' : r.processor_label}</small>
             </span>
             <span class="st">
-              {#if r.route.state !== 'matched'}<State state={r.route.state} />{:else}<span class="vh">
+              {#if r.route.state !== 'matched'}<State state={r.route.state} label={stateName(r.route)} />{:else}<span
+                  class="vh"
+                >
                   Matched
                 </span>{/if}
             </span>
             <span class="amt">
               <b class="num">{money(r.route.amount)}</b>
-              {#if r.difference.minor}<small class="num">
-                  {r.difference.minor === r.route.amount.minor ? '' : money(r.difference)} unexplained
+              {#if r.difference.minor && r.difference.minor !== r.route.amount.minor}<small class="num">
+                  {money(r.difference)} unexplained
                 </small>{/if}
             </span>
           </div>
@@ -230,7 +232,7 @@
   }
   .rt {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) 114px 118px;
+    grid-template-columns: 72px minmax(0, 1fr) 128px 118px;
     align-items: center;
     gap: 10px;
     height: 100%;

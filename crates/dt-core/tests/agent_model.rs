@@ -5,79 +5,11 @@
 #[path = "agent_fixture.rs"]
 mod fixture;
 
-use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use dt_core::api::dispatch;
 use fixture::*;
 use serde_json::{Value, json};
-use tiny_http::{Response, Server};
-
-enum Chat {
-    /// A complete reply: the assistant message of one request.
-    Say(Value),
-    /// The stream ends before the reply is finished, as when the runtime dies.
-    Die,
-    /// Nothing arrives for this long.
-    Stall(Duration),
-}
-
-struct Fake {
-    url: String,
-    server: Arc<Server>,
-    /// Bodies of the chat requests received.
-    requests: Arc<Mutex<Vec<Value>>>,
-}
-
-impl Drop for Fake {
-    fn drop(&mut self) {
-        self.server.unblock();
-    }
-}
-
-fn fake(models: Value, script: Vec<Chat>) -> Fake {
-    let server = Arc::new(Server::http("127.0.0.1:0").unwrap());
-    let url = format!("http://127.0.0.1:{}", server.server_addr().to_ip().unwrap().port());
-    let requests = Arc::new(Mutex::new(Vec::new()));
-    let (served, seen) = (server.clone(), requests.clone());
-    std::thread::spawn(move || {
-        let mut script: VecDeque<Chat> = script.into();
-        for mut request in served.incoming_requests() {
-            let reply = match request.url() {
-                "/api/version" => json!({ "version": "test" }).to_string(),
-                "/api/tags" => json!({ "models": models }).to_string(),
-                "/api/chat" => {
-                    let body: Value = serde_json::from_reader(request.as_reader()).unwrap();
-                    seen.lock().unwrap().push(body);
-                    match script.pop_front() {
-                        Some(Chat::Say(message)) => {
-                            format!("{}\n", json!({ "message": message, "done": true }))
-                        }
-                        Some(Chat::Stall(time)) => {
-                            std::thread::sleep(time);
-                            String::new()
-                        }
-                        Some(Chat::Die) | None => {
-                            format!("{}\n", json!({ "message": { "content": "{\"expl" } }))
-                        }
-                    }
-                }
-                _ => "{}".to_string(),
-            };
-            let _ = request.respond(Response::from_string(reply));
-        }
-    });
-    Fake { url, server, requests }
-}
-
-fn qwen() -> Value {
-    json!([{ "name": "qwen3.5:4b", "size": 3_400_000_000_i64 }])
-}
-
-fn say(text: &str) -> Chat {
-    Chat::Say(json!({ "role": "assistant", "content": text }))
-}
 
 fn answer_json(explanation: &str, notes: Value) -> Chat {
     say(&json!({ "explanation": explanation, "notes": notes, "order": [2, 1] }).to_string())

@@ -705,8 +705,9 @@ fn assumption_items(biz: &Biz, stored: &[Assumption], bills: &[Bill], out: &mut 
 // ---------------------------------------------------------------- recurring charges
 
 fn category_keys(conn: &Connection, biz: &Biz) -> ApiResult<HashMap<i64, String>> {
-    let mut stmt =
-        conn.prepare("SELECT id, key FROM categories WHERE business_id = ?1 AND key IS NOT NULL")?;
+    let mut stmt = conn.prepare(
+        "SELECT id, key FROM categories WHERE business_id = ?1 AND key IS NOT NULL ORDER BY id",
+    )?;
     let rows =
         stmt.query_map([biz.id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     Ok(rows)
@@ -883,7 +884,7 @@ fn card_cycles(conn: &Connection, biz: &Biz) -> ApiResult<Vec<CardCycle>> {
             .prepare(
                 "SELECT DISTINCT o.series_id FROM recurring_occurrences o
                  JOIN bank_transactions t ON t.id = o.bank_transaction_id
-                 WHERE t.account_id = ?1",
+                 WHERE t.account_id = ?1 ORDER BY o.series_id",
             )?
             .query_map([account], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
@@ -984,7 +985,7 @@ fn sales_items(
                AND occurred_date BETWEEN ?4 AND ?5
                AND entry_type IN ('charge','refund','fee','adjustment','dispute',
                                   'dispute_reversal')
-             GROUP BY occurred_date",
+             GROUP BY occurred_date ORDER BY occurred_date",
         )?;
         let mut rows =
             stmt.query(params![biz.id, processor_id, biz.currency, iso(start), iso(last)])?;
@@ -1099,10 +1100,14 @@ pub fn collect(conn: &Connection, biz: &Biz) -> ApiResult<Inputs> {
         out.items.push(item);
     }
     if undated > 0 {
-        out.missing.push(format!(
-            "{undated} overdue invoices totalling {} are not counted until they have a date",
-            biz.money(undated_total)
-        ));
+        let total = biz.money(undated_total);
+        out.missing.push(if undated == 1 {
+            format!("One overdue invoice of {total} is not counted until it has a date")
+        } else {
+            format!(
+                "{undated} overdue invoices totaling {total} are not counted until they have a date"
+            )
+        });
     }
     bill_items(biz, &bills, &mut out);
     recurring_items(conn, biz, &bills, &stored, &mut out)?;

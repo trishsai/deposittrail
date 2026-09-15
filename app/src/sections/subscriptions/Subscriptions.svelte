@@ -266,7 +266,7 @@
 
     <div class="nest" style:width="{stage.nestW - 14}px" style:height="{stage.nestH - 14}px">
       <Panel class="month" shape="knob-tr" r={34} ring={9} fill="var(--well)" edge="none">
-        <h2>Every<br />month</h2>
+        <h2>Every month</h2>
         <button
           class="total num"
           onclick={(e) => openDrill(surface(e, '.panel'), list.data!.monthly_drill, 'Subscriptions')}

@@ -1,15 +1,22 @@
 //! Morning brief: the home-screen facts as sentences, each linked to its rows.
 //!
-//! The wording is produced by rules. `ai_text` stays empty: the local model's validated
-//! wording belongs to the investigator, which does not expose it here yet.
+//! The wording is produced by rules. When asked, a local model words the same facts and
+//! `brief/wording.rs` keeps only what they support.
 
 use crate::api::types::{
-    Avail, Brief, BriefFact, BriefReq, Dashboard, DashboardReq, Drill, Money, RowSet,
+    AccountBalance, Avail, Brief, BriefFact, BriefReq, CashAvailable, Dashboard, DashboardReq,
+    Drill, Money, RowSet,
 };
 use crate::context::Ctx;
 use crate::dates::parse_iso;
 use crate::error::ApiResult;
 use jiff::civil::Date;
+use std::time::Duration;
+
+mod wording;
+
+/// The longest a brief waits for the local model, starting it included.
+const MODEL_LIMIT: Duration = Duration::from_secs(60);
 
 /// Lowercases a leading article, so "A bank statement" can follow "import".
 fn decapital(need: &str) -> String {
@@ -78,12 +85,25 @@ fn today_fact(d: &Dashboard) -> Option<BriefFact> {
     ))
 }
 
+/// Accounts are rarely exported on the same day, so a total of them has no single date.
+fn available(cash: &CashAvailable) -> String {
+    let on = |a: &AccountBalance| spoken_iso(&a.as_of);
+    match cash.accounts.as_slice() {
+        [a, rest @ ..] if rest.iter().any(|b| b.as_of != a.as_of) => {
+            let each =
+                cash.accounts.iter().map(|a| format!("{} in {} on {}", a.amount, a.name, on(a)));
+            format!("{} is available: {}.", cash.amount, each.collect::<Vec<_>>().join("; "))
+        }
+        _ => format!("You had {} available on {}.", cash.amount, spoken_iso(&cash.as_of)),
+    }
+}
+
 fn facts(d: &Dashboard) -> Vec<BriefFact> {
     let mut out: Vec<BriefFact> = freshness_fact(d).into_iter().collect();
     if let Avail::Ok { data } = &d.cash_available {
         out.push(fact(
             "cash_available",
-            format!("You had {} available on {}.", data.amount, spoken_iso(&data.as_of)),
+            available(data),
             Some(data.amount.clone()),
             Some(data.drill.clone()),
         ));
@@ -105,12 +125,17 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
             .next_date
             .as_deref()
             .map_or_else(String::new, |n| format!(" The next is expected {}.", spoken_iso(n)));
-        out.push(fact(
-            "coming_in",
-            format!("{} is on its way to you.{next}", data.amount),
-            Some(data.amount.clone()),
-            Some(data.drill.clone()),
-        ));
+        let text = if data.late.minor == 0 {
+            format!("{} is on its way to you.{next}", data.amount)
+        } else if data.late == data.amount {
+            format!("You are owed {}. It is late.{next}", data.amount)
+        } else {
+            format!(
+                "{} is owed to you or on its way. {} of it is late.{next}",
+                data.amount, data.late
+            )
+        };
+        out.push(fact("coming_in", text, Some(data.amount.clone()), Some(data.drill.clone())));
     }
     if let Avail::Ok { data } = &d.due_soon {
         out.push(fact(
@@ -131,7 +156,7 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
             )
         } else {
             format!(
-                "{n} deposits totalling {} have suggested matches waiting for you.",
+                "{n} deposits totaling {} have suggested matches waiting for you.",
                 status.suggested.amount
             )
         };
@@ -178,6 +203,11 @@ fn facts(d: &Dashboard) -> Vec<BriefFact> {
 
 /// Op `brief_get`. Morning brief facts and rule text; optional validated AI wording.
 pub fn get(ctx: &Ctx, req: BriefReq) -> ApiResult<Brief> {
+    get_within(ctx, req, MODEL_LIMIT)
+}
+
+/// [`get`] with another limit on the model, so tests need not wait a minute.
+pub fn get_within(ctx: &Ctx, req: BriefReq, limit: Duration) -> ApiResult<Brief> {
     let dashboard = crate::dashboard::get(
         ctx,
         DashboardReq { business_id: req.business_id, period: None, route_ref: None },
@@ -189,12 +219,20 @@ pub fn get(ctx: &Ctx, req: BriefReq) -> ApiResult<Brief> {
     let mut sentences: Vec<String> = facts[..lead].iter().map(|f| f.text.clone()).collect();
     sentences.push(format!("{}.", dashboard.headline.text));
     sentences.extend(facts[lead..].iter().map(|f| f.text.clone()));
+    let (mut ai_text, mut ai_model, mut ai_note) = (None, None, None);
+    if req.use_model == Some(true) {
+        match wording::word(ctx, &dashboard, &facts, limit)? {
+            Ok((text, model)) => (ai_text, ai_model) = (Some(text), Some(model)),
+            Err(why) => ai_note = Some(why),
+        }
+    }
     Ok(Brief {
         as_of: dashboard.as_of,
         freshness: dashboard.freshness,
         rule_text: sentences.join(" "),
         facts,
-        ai_text: None,
-        ai_model: None,
+        ai_text,
+        ai_model,
+        ai_note,
     })
 }

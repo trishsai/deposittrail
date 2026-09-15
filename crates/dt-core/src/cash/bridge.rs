@@ -33,9 +33,9 @@ const STEPS: &[(&str, &str, &str)] = &[
          money is still with the processor",
     ),
     ("refunds", "Refunds", "Money returned to customers"),
-    ("fees", "Processor and bank fees", "Fees kept by processors or charged by the bank"),
+    ("fees", "Card and bank fees", "Fees kept by processors or charged by the bank"),
     ("inventory", "Inventory purchases", "Paid from the bank for stock"),
-    ("bills", "Bills and regular costs", "Payroll, rent, vendors and other categorised spending"),
+    ("bills", "Bills and regular costs", "Payroll, rent, vendors and other categorized spending"),
     ("other", "Other money in and out", "Deposits and payments with no other place"),
     (
         "transfers",

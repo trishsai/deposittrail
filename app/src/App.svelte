@@ -107,17 +107,23 @@
     .main {
       grid-template: 'hero' 780px 'aside' max-content / minmax(0, 1fr);
       row-gap: 18px;
+      margin: -9px;
+      padding: 9px;
+      height: calc(100% + 18px);
       overflow-y: auto;
       overscroll-behavior: contain;
-      border-radius: 46px;
+      border-radius: 55px;
       scrollbar-width: none;
     }
   }
   @container room (min-width:1090.1px) and (max-height:700px) {
     .main {
       grid-template-rows: 700px;
+      margin: -9px;
+      padding: 9px;
+      height: calc(100% + 18px);
       overflow-y: auto;
-      border-radius: 46px;
+      border-radius: 55px;
       scrollbar-width: none;
     }
   }

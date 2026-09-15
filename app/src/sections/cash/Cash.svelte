@@ -160,7 +160,7 @@
             onopen: (el) => openDay(shownOutlook.lowest_expected.date, el),
           },
           {
-            label: `${shownOutlook.accounts_label || 'In the bank'}, ${day(shownOutlook.as_of)}`,
+            label: `${base?.accounts_label || 'In the bank'}, ${day(shownOutlook.as_of)}`,
             value: money(shownOutlook.opening, { whole: true }),
             onopen: (el) => openDay(shownOutlook.as_of, el),
           },

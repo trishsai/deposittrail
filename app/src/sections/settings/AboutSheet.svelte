@@ -1,15 +1,27 @@
 <script lang="ts">
+  import { surface } from '../../lib/evidence/open';
+  import { openLayer } from '../../lib/stage/layers.svelte';
   import { query } from '../../lib/state/query.svelte';
+  import { problem } from '../../lib/state/toast.svelte';
+  import Button from '../../lib/ui/Button.svelte';
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   const info = query('app_info', () => ({}));
   const parts = [
-    ['DepositTrail', 'MIT licence'],
+    ['DepositTrail', 'MIT license'],
     ['Tauri', 'MIT or Apache 2.0'],
-    ['Svelte', 'MIT licence'],
+    ['Svelte', 'MIT license'],
     ['SQLite', 'Public domain'],
     ['Instrument Sans', 'SIL Open Font Licence 1.1'],
     ['Fraunces', 'SIL Open Font Licence 1.1'],
   ];
+  async function licences(e: Event) {
+    const from = surface(e);
+    try {
+      openLayer(from, (await import('./LicencesSheet.svelte')).default, {}, 'Licence texts');
+    } catch (err) {
+      problem(err);
+    }
+  }
 </script>
 
 <SheetFrame
@@ -28,11 +40,12 @@
     </p>
   {/if}
   <section class="well">
-    <h2>Licences</h2>
+    <h2>Licenses</h2>
     <ul>
       {#each parts as [name, licence] (name)}<li><span>{name}</span><span>{licence}</span></li>{/each}
     </ul>
   </section>
+  {#snippet footer()}<Button onclick={licences}>All license texts</Button>{/snippet}
 </SheetFrame>
 
 <style>

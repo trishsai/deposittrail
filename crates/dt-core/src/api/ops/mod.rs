@@ -49,6 +49,7 @@ ops! {
     // business
     app_info => crate::business::app_info, Empty => AppInfo;
     data_size => crate::business::data_size, Empty => DataSize;
+    licences_text => crate::business::licences_text, Empty => String;
     business_list => crate::business::list, Empty => Vec<Business>;
     business_create => crate::business::create, BusinessCreateReq => Business;
     business_update => crate::business::update, BusinessUpdateReq => Business;

@@ -209,7 +209,7 @@ fn cash_lines(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Line>> {
                  WHERE business_id = ?1 AND posted_on > ?2 AND posted_on <= ?3
                    AND currency = ?4
                    AND account_id IN (SELECT id FROM accounts WHERE kind IN {CASH_ACCOUNTS}
-                                      AND is_active = 1)"
+                                      AND is_active = 1) ORDER BY posted_on, id"
             ))?;
             let mut rows =
                 stmt.query(params![biz.id, iso(opening_date), iso(biz.as_of), biz.currency])?;
@@ -226,8 +226,10 @@ fn cash_lines(conn: &Connection, biz: &Biz) -> ApiResult<Vec<Line>> {
 }
 
 /// Money expected but not landed, with the earliest expected date from `as_of`.
-fn coming_in_lines(conn: &Connection, biz: &Biz) -> ApiResult<(Vec<Line>, Option<Date>)> {
+/// What is owed and has not come: its rows, when the next is expected, and how much is late.
+fn coming_in_lines(conn: &Connection, biz: &Biz) -> ApiResult<(Vec<Line>, Option<Date>, i64)> {
     let mut lines = Vec::new();
+    let mut overdue = 0i64;
     let mut next: Option<Date> = None;
     let mut see = |d: Date| {
         if d >= biz.as_of {
@@ -250,6 +252,9 @@ fn coming_in_lines(conn: &Connection, biz: &Biz) -> ApiResult<(Vec<Line>, Option
         // not on its way any more.
         let late = through.is_some_and(|t| business_days_between(p.arrival_on, t) >= MISSING_AFTER);
         line.state = Some(if late { StageState::Missing } else { StageState::InTransit });
+        if late {
+            overdue = overdue.saturating_add(p.amount);
+        }
         lines.push(line);
     }
     for e in items::unpaid_entries(conn, biz)? {
@@ -274,9 +279,12 @@ fn coming_in_lines(conn: &Connection, biz: &Biz) -> ApiResult<(Vec<Line>, Option
         line.counterparty = Some(i.customer);
         line.source_row_id = Some(i.source_row_id);
         line.basis = Some(i.basis);
+        if i.due_on < biz.as_of {
+            overdue = overdue.saturating_add(i.open);
+        }
         lines.push(line);
     }
-    Ok((lines, next))
+    Ok((lines, next, overdue))
 }
 
 /// Bills, commitments and repeating charges falling due within `window` days.
@@ -475,12 +483,13 @@ fn coming_in(conn: &Connection, biz: &Biz) -> ApiResult<Avail<ComingIn>> {
             &["Processor payout and balance exports", "Customer invoices"],
         ));
     }
-    let (lines, next) = coming_in_lines(conn, biz)?;
+    let (lines, next, late) = coming_in_lines(conn, biz)?;
     Ok(Avail::Ok {
         data: ComingIn {
             amount: biz.money(sum(&lines)),
             count: lines.len() as i64,
             next_date: next.map(iso),
+            late: biz.money(late),
             drill: Drill::rows(biz.id, RowSet::ComingIn),
             sparkline: Vec::new(),
         },
@@ -598,7 +607,7 @@ fn cash_movement(conn: &Connection, biz: &Biz) -> ApiResult<Avail<CashMovement>>
            AND t.account_id IN (SELECT id FROM accounts WHERE kind IN {CASH_ACCOUNTS}
                                 AND is_active = 1)
            AND NOT {INTERNAL_TRANSFER}
-         GROUP BY 1"
+         GROUP BY 1 ORDER BY 1"
     ))?;
     let mut rows = stmt.query(params![biz.id, biz.currency, iso(oldest), iso(biz.as_of)])?;
     while let Some(r) = rows.next()? {

@@ -1,7 +1,7 @@
 //! Helpers every package needs so that figures, periods, paging and source links behave the
 //! same way everywhere.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -30,9 +30,9 @@ impl Drill {
     }
 }
 
-/// Source links for a set of `source_rows` ids, keyed by id.
-pub fn source_refs(conn: &Connection, ids: &[i64]) -> ApiResult<HashMap<i64, SourceRef>> {
-    let mut out = HashMap::with_capacity(ids.len());
+/// Source links for a set of `source_rows` ids, keyed by id and listed in id order.
+pub fn source_refs(conn: &Connection, ids: &[i64]) -> ApiResult<BTreeMap<i64, SourceRef>> {
+    let mut out = BTreeMap::new();
     for chunk in ids.chunks(500) {
         let marks = vec!["?"; chunk.len()].join(",");
         let mut stmt = conn.prepare(&format!(

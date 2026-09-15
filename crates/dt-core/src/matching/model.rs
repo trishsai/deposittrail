@@ -1,6 +1,6 @@
 //! The records the engine works from, loaded once per run with indexed queries.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use jiff::civil::Date;
 use rusqlite::{Connection, Row, params};
@@ -368,7 +368,7 @@ impl Model {
                 ))
             },
         )?;
-        let mut rejected: HashMap<i64, Rejected> = HashMap::new();
+        let mut rejected: BTreeMap<i64, Rejected> = BTreeMap::new();
         for (group, status, key, kind, id, role) in rows {
             self.owner_keys.insert(key);
             if status == "approved" {

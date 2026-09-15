@@ -86,7 +86,7 @@ fn check_colour(colour: &str) -> ApiResult<()> {
     let ok = colour.len() == 7
         && colour.starts_with('#')
         && colour[1..].chars().all(|c| c.is_ascii_hexdigit());
-    if ok { Ok(()) } else { Err(ApiError::invalid("a colour is written as #rrggbb")) }
+    if ok { Ok(()) } else { Err(ApiError::invalid("a color is written as #rrggbb")) }
 }
 
 /// Refuse a name another category of this business already has, whatever its case.
@@ -109,7 +109,7 @@ fn name_is_free(conn: &Connection, business: i64, name: &str, except: i64) -> Ap
 pub fn create(ctx: &Ctx, req: CategoryCreateReq) -> ApiResult<Category> {
     let name = check_name(&req.name)?;
     if req.colour_key.trim().is_empty() || req.colour_key.len() > 40 {
-        return Err(ApiError::invalid("choose a colour"));
+        return Err(ApiError::invalid("choose a color"));
     }
     let custom = req.custom_colour.as_deref().filter(|c| !c.is_empty());
     if let Some(c) = custom {
@@ -178,7 +178,7 @@ fn contributions(conn: &Connection, biz: &Biz, start: &str, end: &str) -> ApiRes
            AND NOT EXISTS (SELECT 1 FROM match_members m
                 JOIN match_groups g ON g.id = m.match_group_id
                 WHERE m.record_kind = 'bank_transaction' AND m.record_id = t.id
-                  AND g.kind = 'transfer' AND g.status IN ('auto_confirmed','approved'))",
+                  AND g.kind = 'transfer' AND g.status IN ('auto_confirmed','approved')) ORDER BY t.posted_on, t.id",
     )?;
     let mut rows = stmt.query(params![biz.id, start, end, biz.currency])?;
     while let Some(r) = rows.next()? {
@@ -213,7 +213,7 @@ fn contributions(conn: &Connection, biz: &Biz, start: &str, end: &str) -> ApiRes
                   AND t.amount_minor < 0
                   AND instr(upper(t.description_raw),
                             upper(substr(p.name, 1, instr(p.name || ' ', ' ') - 1))) > 0
-                  AND t.posted_on BETWEEN f.charged_on AND date(f.charged_on, '+45 days')))",
+                  AND t.posted_on BETWEEN f.charged_on AND date(f.charged_on, '+45 days'))) ORDER BY f.charged_on, f.id",
     )?;
     let mut rows = stmt.query(params![biz.id, start, end, biz.currency])?;
     while let Some(r) = rows.next()? {
@@ -453,7 +453,7 @@ pub fn rows(conn: &Connection, req: &RowsQueryReq) -> ApiResult<RowPage> {
         }
         Some(None) => {
             rows.retain(|r| r.category_id.is_none());
-            format!("Uncategorised, {}", period.label)
+            format!("Uncategorized, {}", period.label)
         }
         None => format!("Money out, {}", period.label),
     };
@@ -511,7 +511,9 @@ pub fn apply_rules(conn: &Connection, business_id: i64) -> ApiResult<usize> {
         .query_map([business_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
     let keys: BTreeMap<String, i64> = conn
-        .prepare("SELECT key, id FROM categories WHERE business_id = ?1 AND key IS NOT NULL")?
+        .prepare(
+            "SELECT key, id FROM categories WHERE business_id = ?1 AND key IS NOT NULL ORDER BY id",
+        )?
         .query_map([business_id], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
     // Vendors whose category is known, by every name they are known under.
@@ -522,7 +524,7 @@ pub fn apply_rules(conn: &Connection, business_id: i64) -> ApiResult<usize> {
              UNION ALL
              SELECT v.id, a.alias, v.category_id FROM vendor_aliases a
              JOIN vendors v ON v.id = a.vendor_id
-             WHERE a.business_id = ?1 AND v.category_id IS NOT NULL",
+             WHERE a.business_id = ?1 AND v.category_id IS NOT NULL ORDER BY 1, 2",
         )?
         .query_map([business_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<Result<_, _>>()?;
@@ -533,7 +535,7 @@ pub fn apply_rules(conn: &Connection, business_id: i64) -> ApiResult<usize> {
                      JOIN vendor_bills b ON b.id = p.bill_id
                      WHERE p.bank_transaction_id = t.id AND b.category_id IS NOT NULL LIMIT 1)
              FROM bank_transactions t
-             WHERE t.business_id = ?1 AND t.category_id IS NULL AND t.category_source = 'none'",
+             WHERE t.business_id = ?1 AND t.category_id IS NULL AND t.category_source = 'none' ORDER BY t.id",
         )?
         .query_map([business_id], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))

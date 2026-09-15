@@ -190,7 +190,7 @@ pub fn forget_records(
     let mut groups = std::collections::BTreeSet::new();
     let mut find = conn.prepare(
         "SELECT m.match_group_id FROM match_members m
-         WHERE m.business_id = ?1 AND m.record_kind = ?2 AND m.record_id = ?3",
+         WHERE m.business_id = ?1 AND m.record_kind = ?2 AND m.record_id = ?3 ORDER BY m.match_group_id",
     )?;
     for record in records {
         let kind = serde_json::to_value(record.kind)?;

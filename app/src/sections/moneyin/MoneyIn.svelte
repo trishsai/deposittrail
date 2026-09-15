@@ -326,10 +326,9 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    overflow: hidden;
   }
   .nest h2 {
-    font-size: var(--t-lead);
+    font-size: var(--t-title);
     max-width: calc(100% - 60px);
   }
   .nest ul {

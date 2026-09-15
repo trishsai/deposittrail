@@ -27,8 +27,8 @@ the build machine, checks that the data file appears and takes a picture of the 
 The app itself (the Rust engine with SQLite, and the sample generator), the built interface with
 its two fonts and background pictures, and the icons. It does not contain the development
 bridge, the command line tool, a language model or Ollama. See
-[third-party software](../THIRD_PARTY.md). The installers do not yet carry the third-party
-licence texts themselves.
+[third-party software](../THIRD_PARTY.md). The installers carry the licence texts
+as `THIRD_PARTY_LICENSES.txt`, written by the same script.
 
 ## Where data lives, and uninstalling
 

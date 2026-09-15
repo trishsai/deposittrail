@@ -6,8 +6,8 @@ invoice customers and pay suppliers, and are not accountants. Your records stay 
 computer.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img alt="The home screen with the sample business: cash available, money on its way, bills due and items to review" src="docs/images/overview-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">
+  <img alt="The home screen with the sample business: cash available, money on its way, bills due and items to review" src="docs/images/overview-light.webp">
 </picture>
 
 ## What it answers
@@ -20,11 +20,11 @@ computer.
 - Which bills look doubled, which prices rose and which subscriptions cost more?
 - What is missing to answer this card dispute?
 
-![The money trail of one deposit, from sales through fees to the bank](docs/images/money-trail.png)
+![The money trail of one deposit, from sales through fees to the bank](docs/images/money-trail.webp)
 
-![Processor fees: effective rate, breakdown and changes](docs/images/fees.png)
+![Processor fees: effective rate, breakdown and changes](docs/images/fees.webp)
 
-![The cash calendar and outlook, with a tight week](docs/images/cash.png)
+![The cash calendar and outlook, with a tight week](docs/images/cash.webp)
 
 ## Get it
 
@@ -86,15 +86,15 @@ A summary of [the full list](docs/FEATURES.md).
 | Area | Status | What is missing or unchecked |
 |---|---|---|
 | Import (CSV and PDF) | Partial | Square and Stripe layouts not confirmed against real exports; Windows text recognition not tried. |
-| Home screen, brief and review queue | Partial | The brief is never worded by a model. |
+| Home screen, brief and review queue | Done | |
 | Money in: trail, matching, approval, undo | Done | |
 | Processor fees and quotes | Done | |
 | Cash calendar, outlook and questions | Done | |
 | Customer invoices and reminders | Done | |
-| Supplier bills and prices | Partial | Some false price rises; no screen to mark a bill as a copy; reorder estimates need item sales. |
+| Supplier bills and prices | Partial | Reorder estimates need item sales, which the sample does not have. |
 | Recurring charges and disputes | Done | |
-| Investigations | Partial | Rules work; a real local model was not run for this list. |
-| Look, motion and accessibility | Partial | Not checked on screen for this list; no automated interface tests. |
+| Investigations | Done | The local model is optional; it was run on a Mac, not on Windows. |
+| Look, motion and accessibility | Partial | No automated interface tests yet. |
 | Backup, export and deletion | Done | |
 | Installers | Partial | Unsigned; see [packaging](docs/PACKAGING.md). |
 

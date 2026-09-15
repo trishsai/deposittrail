@@ -159,12 +159,13 @@ pub fn summarise(
         } else {
             String::new()
         };
+        let due = match obligations.len() {
+            1 => format!("One payment of {} falls due.", biz.money(outflows)),
+            n => format!("{n} payments totaling {} fall due.", biz.money(outflows)),
+        };
         format!(
-            "{} payments totalling {} fall due. Without estimated income the balance drops to \
-             {}{cushion}. Income expected this week is {}, of which {} is an \
-             estimate. Largest: {}.",
-            obligations.len(),
-            biz.money(outflows),
+            "{due} Without estimated income the balance drops to {}{cushion}. Income expected \
+             this week is {}, of which {} is an estimate. Largest: {}.",
             biz.money(low),
             biz.money(inflows),
             biz.money(estimated),

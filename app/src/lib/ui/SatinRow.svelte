@@ -46,16 +46,12 @@
     display: grid;
     grid-template-columns: 38px minmax(0, 1fr) auto 38px;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     width: 100%;
     padding: 0 12px;
     border-radius: 99px;
     color: var(--on-mat);
     transition: transform var(--d-press) ease-out;
-  }
-  /* In a narrow column the name matters more than the second figure. */
-  .row {
-    gap: 10px;
   }
   .row:active {
     transform: scale(0.985);
