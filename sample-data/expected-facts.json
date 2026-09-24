@@ -13015,6 +13015,102 @@
       "occurrences": 12
     }
   ],
+  "reorder": {
+    "from": "2026-10-23",
+    "ingredients": {
+      "BF-BREAD": {
+        "bought_8_weeks_micro": 6820000000,
+        "from_purchases": true,
+        "on_hand_micro": 1320000000,
+        "suggested_quantity_micro": 2090000000,
+        "unit": "lb",
+        "used_8_weeks_micro": 1145525323,
+        "weekly_use_micro": 852500000
+      },
+      "BOXES": {
+        "bought_8_weeks_micro": 3400000000,
+        "from_purchases": false,
+        "on_hand_micro": 900000000,
+        "suggested_quantity_micro": 372000000,
+        "unit": "each",
+        "used_8_weeks_micro": 2543000000,
+        "weekly_use_micro": 317875000
+      },
+      "BUTTER": {
+        "bought_8_weeks_micro": 612000000,
+        "from_purchases": true,
+        "on_hand_micro": 180000000,
+        "suggested_quantity_micro": 126000000,
+        "unit": "lb",
+        "used_8_weeks_micro": 146457995,
+        "weekly_use_micro": 76500000
+      },
+      "COFFEE": {
+        "bought_8_weeks_micro": 235000000,
+        "from_purchases": true,
+        "on_hand_micro": 65000000,
+        "suggested_quantity_micro": 53000000,
+        "unit": "lb",
+        "used_8_weeks_micro": 33547605,
+        "weekly_use_micro": 29375000
+      },
+      "EGGS": {
+        "bought_8_weeks_micro": 1800000000,
+        "from_purchases": true,
+        "on_hand_micro": 540000000,
+        "suggested_quantity_micro": 360000000,
+        "unit": "each",
+        "used_8_weeks_micro": 1035916461,
+        "weekly_use_micro": 225000000
+      },
+      "FRUIT": {
+        "bought_8_weeks_micro": 1675000000,
+        "from_purchases": true,
+        "on_hand_micro": 75000000,
+        "suggested_quantity_micro": 763000000,
+        "unit": "lb",
+        "used_8_weeks_micro": 322333216,
+        "weekly_use_micro": 209375000
+      },
+      "MILK": {
+        "bought_8_weeks_micro": 168000000,
+        "from_purchases": true,
+        "on_hand_micro": 36000000,
+        "suggested_quantity_micro": 48000000,
+        "unit": "each",
+        "used_8_weeks_micro": 48353748,
+        "weekly_use_micro": 21000000
+      },
+      "RYE": {
+        "bought_8_weeks_micro": 1150000000,
+        "from_purchases": true,
+        "on_hand_micro": 500000000,
+        "suggested_quantity_micro": 75000000,
+        "unit": "lb",
+        "used_8_weeks_micro": 181200000,
+        "weekly_use_micro": 143750000
+      },
+      "SUGAR": {
+        "bought_8_weeks_micro": 1550000000,
+        "from_purchases": true,
+        "on_hand_micro": 600000000,
+        "suggested_quantity_micro": 175000000,
+        "unit": "lb",
+        "used_8_weeks_micro": 103776159,
+        "weekly_use_micro": 193750000
+      },
+      "WW-FLOUR": {
+        "bought_8_weeks_micro": 2000000000,
+        "from_purchases": true,
+        "on_hand_micro": 450000000,
+        "suggested_quantity_micro": 550000000,
+        "unit": "lb",
+        "used_8_weeks_micro": 80816784,
+        "weekly_use_micro": 250000000
+      }
+    },
+    "to": "2026-12-17"
+  },
   "scenarios": {
     "S01": {
       "square_transfer": {

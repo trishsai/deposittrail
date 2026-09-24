@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Write THIRD_PARTY.md and the licence texts from what the app actually ships.
+"""Write THIRD_PARTY.md and the license texts from what the app actually ships.
 Standard library only.
 
 Rust crates: `cargo metadata --offline --locked` for each target an installer is built for,
 following normal dependencies from the desktop package (build tools, test tools and compile-time
 macros are left out). npm packages: the interface's runtime dependencies and what their runtime
-code imports, with versions from app/node_modules. Licence texts are read from those sources.
+code imports, with versions from app/node_modules. License texts are read from those sources.
 
 Usage: python3 scripts/third_party.py [--node-modules DIR] [--check]
 The texts go to app/src-tauri/resources/THIRD_PARTY_LICENSES.txt, which the installers carry
@@ -43,7 +43,7 @@ FONTS = (
 
 
 def permissive(expression):
-    """True when the SPDX expression can be satisfied using permissive licences only."""
+    """True when the SPDX expression can be satisfied using permissive licenses only."""
     if not expression:
         return False
     tokens = re.findall(
@@ -85,7 +85,7 @@ def metadata(target):
 
 
 def rust_crates():
-    """{(name, version): {licence, platforms, dir}} for everything linked into the app."""
+    """{(name, version): {license, platforms, dir}} for everything linked into the app."""
     found = {}
     for target, platform in TARGETS.items():
         data = metadata(target)
@@ -108,10 +108,10 @@ def rust_crates():
             if p["source"] is None:  # this repository's own crates
                 continue
             entry = found.setdefault((p["name"], p["version"]), {
-                "licence": p["license"] or "",
+                "license": p["license"] or "",
                 "platforms": set(),
                 "dir": Path(p["manifest_path"]).parent,
-                "licence_file": p["license_file"],
+                "license_file": p["license_file"],
                 "authors": p["authors"],
             })
             entry["platforms"].add(platform)
@@ -119,7 +119,7 @@ def rust_crates():
 
 
 def npm_packages(node_modules):
-    """Runtime packages of the interface: {name: (version, licence)}."""
+    """Runtime packages of the interface: {name: (version, license)}."""
     manifest = json.loads((ROOT / "app/package.json").read_text(encoding="utf-8"))
     lock = json.loads((ROOT / "app/package-lock.json").read_text(encoding="utf-8"))["packages"]
     # Svelte is listed as a development tool, but its runtime is compiled into the interface.
@@ -161,7 +161,7 @@ def svelte_runtime_imports(svelte):
     return names
 
 
-def licence_files(folder):
+def license_files(folder):
     return sorted(f for f in folder.iterdir()
                   if f.is_file() and re.match(r"(?i)(licen[cs]e|copying|notice|unlicense|copyright)", f.name))
 
@@ -225,8 +225,8 @@ def read_text(path):
     return "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").split("\n")).strip("\n")
 
 
-def standard_licences(expression):
-    """The licences to quote for a package without a file: all of an AND, one of an OR."""
+def standard_licenses(expression):
+    """The licenses to quote for a package without a file: all of an AND, one of an OR."""
     names = re.findall(r"[A-Za-z0-9.+-]+", expression.replace("/", " OR "))
     ids = [n for n in names if n not in ("OR", "AND", "WITH")]
     if " AND " in expression:
@@ -235,12 +235,12 @@ def standard_licences(expression):
     return known[:1] or ids[:1]
 
 
-def licence_texts(crates, npm, node_modules):
-    """Every notice and licence text once, with the packages that use it."""
-    packages = [(f"{name} {version}", e["dir"], e["licence"], e["licence_file"], e["authors"])
+def license_texts(crates, npm, node_modules):
+    """Every notice and license text once, with the packages that use it."""
+    packages = [(f"{name} {version}", e["dir"], e["license"], e["license_file"], e["authors"])
                 for (name, version), e in sorted(crates.items())]
-    for name, (version, licence) in sorted(npm.items()):
-        packages.append((f"{name} {version}", node_modules / name, licence, None, []))
+    for name, (version, license) in sorted(npm.items()):
+        packages.append((f"{name} {version}", node_modules / name, license, None, []))
 
     standard = dict(STANDARD)
     groups, without = {}, []
@@ -249,22 +249,22 @@ def licence_texts(crates, npm, node_modules):
         key = " ".join(text.split())
         groups.setdefault(key, (text, []))[1].append(label)
 
-    for label, folder, licence, named, authors in packages:
-        files = licence_files(folder)
+    for label, folder, license, named, authors in packages:
+        files = license_files(folder)
         if named and (folder / named).is_file() and folder / named not in files:
             files.append(folder / named)
         if not files:
-            without.append((label, licence, authors))
+            without.append((label, license, authors))
         for file in files:
             text = read_text(file)
             add(text, f"{label} ({file.name})")
-            if licence == "MPL-2.0" and text.startswith("Mozilla Public License"):
+            if license == "MPL-2.0" and text.startswith("Mozilla Public License"):
                 standard.setdefault("MPL-2.0", text)
 
-    for label, licence, authors in without:
+    for label, license, authors in without:
         by = ", ".join(a for a in (re.sub(r"\s*<[^>]*>", "", x) for x in authors) if a)
-        note = f"publishes no licence file; standard text of its declared licence, {licence}"
-        for name in standard_licences(licence):
+        note = f"publishes no license file; standard text of its declared license, {license}"
+        for name in standard_licenses(license):
             if name not in standard:
                 sys.exit(f"{label}: no file and no standard text for {name}")
             add(standard[name], f"{label} ({note}{'; authors: ' + by if by else ''})")
@@ -273,32 +273,32 @@ def licence_texts(crates, npm, node_modules):
         add(read_text(ROOT / path), f"{name} font ({Path(path).name})")
 
     rule = "=" * 78
-    out = ["Licences of the software and fonts inside DepositTrail", "",
+    out = ["Licenses of the software and fonts inside DepositTrail", "",
            "Generated by scripts/third_party.py. Each text appears once, under the names that "
            "use it.", "SQLite, built in through libsqlite3-sys, is in the public domain.", ""]
     for text, names in sorted(groups.values(), key=lambda g: (g[1][0].lower(), g[0])):
         out += [rule, "Used by:", *(f"  {n}" for n in names), rule, "", text, ""]
     result = "\n".join(out)
     if len(result.encode("utf-8")) >= TEXTS_LIMIT:
-        sys.exit(f"the licence texts are over {TEXTS_LIMIT} bytes")
+        sys.exit(f"the license texts are over {TEXTS_LIMIT} bytes")
     return result
 
 
 def document(node_modules):
     crates = rust_crates()
     npm = npm_packages(node_modules)
-    flagged = [f"{name} {version} ({e['licence'] or 'no licence stated'})"
-               for (name, version), e in sorted(crates.items()) if not permissive(e["licence"])]
-    flagged += [f"{name} {version} ({licence or 'no licence stated'})"
-                for name, (version, licence) in sorted(npm.items()) if not permissive(licence)]
+    flagged = [f"{name} {version} ({e['license'] or 'no license stated'})"
+               for (name, version), e in sorted(crates.items()) if not permissive(e["license"])]
+    flagged += [f"{name} {version} ({license or 'no license stated'})"
+                for name, (version, license) in sorted(npm.items()) if not permissive(license)]
 
     out = ["# Third-party software", "",
            "Generated by `python3 scripts/third_party.py`. Do not edit.", "",
-           "DepositTrail itself is under the [MIT licence](LICENSE). This lists what is shipped "
+           "DepositTrail itself is under the [MIT license](LICENSE). This lists what is shipped "
            "inside the installers that was written by others. Tools used only to build or test "
            "are not listed. The system web view (WebKit on macOS, WebView2 on Windows), the "
            "system's PDF drawing and text recognition, and Ollama are not part of the app.", "",
-           "## Licences that are not permissive", ""]
+           "## Licenses that are not permissive", ""]
     if flagged:
         out += ["These allow use in this app but put conditions on changes to their own files, "
                 "or need a closer look:", ""]
@@ -307,13 +307,13 @@ def document(node_modules):
         out.append("None.")
 
     out += ["", f"## Rust crates ({len(crates)})", "",
-            "| Crate | Version | Licence | Ships on |", "|---|---|---|---|"]
+            "| Crate | Version | License | Ships on |", "|---|---|---|---|"]
     for (name, version), e in sorted(crates.items()):
         on = " and ".join(p for p in ("Mac", "Windows") if p in e["platforms"])
-        out.append(f"| {name} | {version} | {e['licence'] or 'not stated'} | {on} |")
+        out.append(f"| {name} | {version} | {e['license'] or 'not stated'} | {on} |")
 
     out += ["", f"## npm packages in the interface ({len(npm)})", "",
-            "| Package | Version | Licence |", "|---|---|---|"]
+            "| Package | Version | License |", "|---|---|---|"]
     out += [f"| {n} | {v} | {lic} |" for n, (v, lic) in sorted(npm.items())]
 
     out += ["", "## SQLite", "",
@@ -321,7 +321,7 @@ def document(node_modules):
             "is in the public domain: <https://www.sqlite.org/copyright.html>. The crate that "
             "wraps it is listed above.", "", "## Fonts", ""]
     for name, path in FONTS:
-        out += [f"### {name}", "", "SIL Open Font Licence 1.1.", "",
+        out += [f"### {name}", "", "SIL Open Font License 1.1.", "",
                 fenced((ROOT / path).read_text(encoding="utf-8"))]
 
     out += ["## PDF reading", "",
@@ -332,16 +332,16 @@ def document(node_modules):
         if not matches:
             sys.exit(f"{wanted} is no longer shipped; update PDF_CRATES")
         for (name, version), e in matches:
-            out += [f"### {name} {version}", "", f"{e['licence']}.", ""]
-            files = licence_files(e["dir"])
+            out += [f"### {name} {version}", "", f"{e['license']}.", ""]
+            files = license_files(e["dir"])
             if not files:
                 authors = e["dir"] / "Cargo.toml"
-                out += [f"The published crate carries no licence file. It declares {e['licence']} "
+                out += [f"The published crate carries no license file. It declares {e['license']} "
                         f"in its manifest ({authors.name}).", ""]
             for file in files:
                 out += [fenced(file.read_text(encoding="utf-8", errors="replace"))]
     return ("\n".join(out).rstrip("\n") + "\n",
-            licence_texts(crates, npm, node_modules), flagged)
+            license_texts(crates, npm, node_modules), flagged)
 
 
 def main(args):

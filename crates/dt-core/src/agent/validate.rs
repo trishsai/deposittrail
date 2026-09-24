@@ -46,6 +46,9 @@ const FREE_TEXT: &[&str] = &[
     "title",
     "reasons_json",
     "region_json",
+    "vendor",
+    "customer",
+    "label",
 ];
 
 /// Everything a model is allowed to quote.
@@ -60,6 +63,8 @@ pub struct Grounding {
     numbers: HashSet<String>,
     /// Lower-case identifiers such as `inv-1048`.
     ids: HashSet<String>,
+    /// What `can_we_pay` answered: `yes`, `tight`, `no` or `unknown`.
+    verdicts: BTreeSet<String>,
 }
 
 fn canonical_decimal(text: &str) -> String {
@@ -171,6 +176,9 @@ impl Grounding {
                 } else if key != "priority_score" {
                     self.numbers.insert(i.unsigned_abs().to_string());
                 }
+            }
+            Value::String(s) if key == "answer" => {
+                self.verdicts.insert(s.clone());
             }
             Value::String(s) => {
                 if let Some(d) = s.get(..10).and_then(|d| d.parse::<Date>().ok()) {
@@ -333,6 +341,41 @@ fn is_plain_number(text: &str) -> bool {
         && text.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '.')
 }
 
+/// Whether a sentence says the opposite of what `can_we_pay` answered.
+fn contradicts(words: &[String], g: &Grounding) -> bool {
+    if g.verdicts.is_empty() {
+        return false;
+    }
+    let said = format!(" {} ", words.join(" ").replace('’', "'"));
+    let any = |phrases: &[&str]| phrases.iter().any(|p| said.contains(p));
+    let negated = any(&[" not ", " cannot ", " can't ", " no "]);
+    let yes = words.first().is_some_and(|w| w == "yes")
+        || (!negated
+            && any(&[
+                " can pay ",
+                " can safely pay ",
+                " can afford ",
+                " is safe to pay ",
+                " safe to pay ",
+                " enough to pay ",
+                " comfortably ",
+            ]));
+    let no = words.first().is_some_and(|w| w == "no")
+        || any(&[
+            " cannot pay ",
+            " can't pay ",
+            " can not pay ",
+            " cannot afford ",
+            " can't afford ",
+            " not enough ",
+            " do not pay ",
+            " don't pay ",
+            " not safe to pay ",
+        ]);
+    let only = |v: &str| g.verdicts.iter().all(|x| x == v);
+    (yes && !only("yes")) || (no && !only("no"))
+}
+
 /// Whether every checkable fact in one sentence is supported.
 pub fn supported(sentence: &str, g: &Grounding) -> bool {
     let lower = sentence.to_lowercase();
@@ -346,6 +389,9 @@ pub fn supported(sentence: &str, g: &Grounding) -> bool {
     }
     let w = words(sentence);
     let low: Vec<String> = w.iter().map(|x| x.to_lowercase()).collect();
+    if contradicts(&low, g) {
+        return false;
+    }
     let mut used = vec![false; w.len()];
 
     for i in 0..w.len() {

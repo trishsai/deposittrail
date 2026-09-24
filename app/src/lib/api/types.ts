@@ -893,7 +893,11 @@ export type ProcessorFeeSummary = { processor: ProcessorInfo, fees: Money, volum
 
 export type ProcessorInfo = { id: number, key: string, name: string, };
 
-export type ProductImpact = { product: RecordRef, name: string, base_unit: string, previous_unit_cost_micro: number, current_unit_cost_micro: number, change_ppm: number, monthly_quantity_micro: number | null, monthly_impact: Money | null, drill: Drill, };
+export type ProductImpact = { product: RecordRef, name: string, base_unit: string, previous_unit_cost_micro: number, current_unit_cost_micro: number, change_ppm: number, monthly_quantity_micro: number | null, monthly_impact: Money | null, drill: Drill, 
+/**
+ * The sold items the recipe file says this goes into; empty without one.
+ */
+used_in: Array<UsedIn>, };
 
 export type ProductImpactReq = { business_id: number, product_id?: number | null, };
 
@@ -1126,7 +1130,7 @@ export type SortDir = "asc" | "desc";
 
 export type SortKey = "date" | "amount" | "description";
 
-export type SourceKind = "bank_csv" | "card_csv" | "square_transactions" | "square_transfers" | "square_items" | "stripe_balance" | "stripe_payouts" | "stripe_refunds" | "stripe_disputes" | "stripe_payments" | "invoices" | "customer_payments" | "vendor_bills" | "vendor_bill_lines" | "vendor_credits" | "purchase_orders" | "receiving" | "products" | "inventory" | "pdf_invoice" | "pdf_statement" | "pdf_contract" | "generic" | "unknown";
+export type SourceKind = "bank_csv" | "card_csv" | "square_transactions" | "square_transfers" | "square_items" | "stripe_balance" | "stripe_payouts" | "stripe_refunds" | "stripe_disputes" | "stripe_payments" | "invoices" | "customer_payments" | "vendor_bills" | "vendor_bill_lines" | "vendor_credits" | "purchase_orders" | "receiving" | "products" | "inventory" | "recipes" | "pdf_invoice" | "pdf_statement" | "pdf_contract" | "generic" | "unknown";
 
 export type SourceRef = { file_id: number, file_name: string, row_number: number, page: number | null, region: Region | null, source_row_id: number, };
 
@@ -1193,6 +1197,17 @@ export type Unexplained = { amount: Money, count: number, drill: Drill, sparklin
 export type UnmatchedReq = { business_id: number, side: UnmatchedSide, page?: PageReq | null, };
 
 export type UnmatchedSide = "bank_deposits" | "payouts" | "invoices" | "payments" | "bills";
+
+export type UsedIn = { item: RecordRef, name: string, 
+/**
+ * Millionths of `unit` in one item.
+ */
+quantity_micro: number, unit: string, 
+/**
+ * In millionths of a major unit, at the old and the new price. Absent when the bill
+ * prices it in a unit that cannot be turned into `unit`.
+ */
+previous_cost_micro: number | null, current_cost_micro: number | null, difference_micro: number | null, };
 
 export type WeekDay = { date: string, 
 /**

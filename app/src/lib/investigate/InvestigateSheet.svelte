@@ -3,8 +3,9 @@
   import type { RecordRef } from '../api/types';
   import SheetFrame from '../ui/SheetFrame.svelte';
   import Investigate from './Investigate.svelte';
-  let { ref = null }: { ref?: RecordRef | null; close: () => void } = $props();
+  let { ref = null, question = '' }: { ref?: RecordRef | null; question?: string; close: () => void } = $props();
   const context = $derived(ref?.kind === 'investigation' ? null : ref);
+  const earlier = $derived(ref?.kind === 'investigation' ? ref.id : null);
 </script>
 
 <SheetFrame
@@ -12,7 +13,7 @@
   title="Ask about your records"
   sub="Every answer lists what was checked and links to the records it used."
 >
-  <div class="well tile ask"><Investigate {context} /></div>
+  <div class="well tile ask"><Investigate {context} {earlier} first={question} /></div>
 </SheetFrame>
 
 <style>

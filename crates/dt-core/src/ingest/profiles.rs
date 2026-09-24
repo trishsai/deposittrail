@@ -280,6 +280,16 @@ const INVENTORY: &[TargetField] = fields![
     "location", "Location", Text, false, ["location"], "";
 ];
 
+const RECIPES: &[TargetField] = fields![
+    "item", "Item sold", Text, false, ["item sold", "sold item", "menu item", "made item"], "The name or item code of what is sold.";
+    "item_sku", "Item sold code", Text, false, ["item sold code", "item code", "item sku"], "";
+    "ingredient", "Ingredient", Text, false, ["ingredient", "ingredient name"], "The name or item code of what goes into it.";
+    "ingredient_sku", "Ingredient code", Text, false, ["ingredient code", "ingredient sku"], "";
+    "quantity", "Quantity", Micro, true, ["quantity", "qty", "recipe quantity"], "";
+    "unit", "Unit", Text, true, ["unit", "uom"], "";
+    "makes", "Makes", Micro, false, ["makes", "yield", "servings"], "How many sold items the quantity makes; 1 when empty.";
+];
+
 /// A sales or batch export from a processor or till without its own importer.
 const GENERIC: &[TargetField] = fields![
     "date", "Date", Date, true, ["date", "transaction date", "sale date", "batch date", "settle date", "business date"], "";
@@ -321,6 +331,7 @@ pub fn fields(kind: SourceKind) -> &'static [TargetField] {
         K::Receiving => RECEIVING,
         K::Products => PRODUCTS,
         K::Inventory => INVENTORY,
+        K::Recipes => RECIPES,
         K::Generic | K::Unknown => GENERIC,
         K::PdfInvoice | K::PdfStatement | K::PdfContract => &[],
     }
@@ -422,6 +433,11 @@ pub fn signature(kind: SourceKind) -> &'static [&'static [&'static str]] {
             &["count date", "counted on", "counted", "as of"],
             &["quantity on hand", "on hand", "quantity", "qty", "stock"],
         ],
+        K::Recipes => &[
+            &["item sold", "sold item", "menu item", "made item", "item sold code", "item sku"],
+            &["ingredient", "ingredient name", "ingredient code", "ingredient sku"],
+            &["quantity", "qty", "recipe quantity"],
+        ],
         K::BankCsv => &[
             &[
                 "date",
@@ -477,6 +493,7 @@ pub const CSV_KINDS: &[SourceKind] = &[
     SourceKind::Invoices,
     SourceKind::Inventory,
     SourceKind::Products,
+    SourceKind::Recipes,
     SourceKind::Generic,
     SourceKind::CardCsv,
     SourceKind::BankCsv,

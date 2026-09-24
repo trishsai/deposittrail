@@ -1479,6 +1479,7 @@ const CREATED: &[(&str, Option<RefKind>)] = &[
     ("receiving_records", Some(RefKind::ReceivingRecord)),
     ("receiving_lines", None),
     ("inventory_snapshots", None),
+    ("recipe_lines", None),
     ("account_balances", None),
 ];
 
@@ -1639,7 +1640,8 @@ fn remove_records(conn: &Connection, business: i64, rows: &str, key: i64) -> Api
                AND NOT EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
                AND NOT EXISTS (SELECT 1 FROM receiving_lines l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
                AND NOT EXISTS (SELECT 1 FROM sale_items l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
-               AND NOT EXISTS (SELECT 1 FROM inventory_snapshots l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})"
+               AND NOT EXISTS (SELECT 1 FROM inventory_snapshots l WHERE l.product_id = products.id AND l.source_row_id NOT IN {rows})
+               AND NOT EXISTS (SELECT 1 FROM recipe_lines l WHERE (l.item_product_id = products.id OR l.ingredient_product_id = products.id) AND l.source_row_id NOT IN {rows})"
         ),
         [key],
     )? as i64;

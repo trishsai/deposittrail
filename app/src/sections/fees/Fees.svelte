@@ -188,8 +188,10 @@
       <p>
         {d.period.label}.
         {#if d.rate_ppm != null && d.previous_rate_ppm != null}
-          {#if d.rate_ppm === d.previous_rate_ppm}No change.{:else}{d.rate_ppm > d.previous_rate_ppm ? 'Up' : 'Down'} from
-            {per100(d.previous_rate_ppm, currency)}.{/if}
+          <span class="nw">
+            {#if d.rate_ppm === d.previous_rate_ppm}No change.{:else}{d.rate_ppm > d.previous_rate_ppm ? 'Up' : 'Down'} from
+              {per100(d.previous_rate_ppm, currency)}.{/if}
+          </span>
         {/if}
       </p>
       <div class="acts">
@@ -526,9 +528,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 12px;
-    width: 100%;
+    width: calc(100% + 24px);
     padding: 6px 12px;
-    margin: 2px -2px 0;
+    margin: 2px -12px 0;
     border-radius: 16px;
   }
   .pr.on {

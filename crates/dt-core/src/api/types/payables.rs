@@ -216,6 +216,22 @@ dto! {
         pub monthly_quantity_micro: Option<i64>,
         pub monthly_impact: Option<Money>,
         pub drill: Drill,
+        /// The sold items the recipe file says this goes into; empty without one.
+        pub used_in: Vec<UsedIn>,
+    }
+
+    /// How much of a product one sold item takes, and what that costs.
+    pub struct UsedIn {
+        pub item: RecordRef,
+        pub name: String,
+        /// Millionths of `unit` in one item.
+        pub quantity_micro: i64,
+        pub unit: String,
+        /// In millionths of a major unit, at the old and the new price. Absent when the bill
+        /// prices it in a unit that cannot be turned into `unit`.
+        pub previous_cost_micro: Option<i64>,
+        pub current_cost_micro: Option<i64>,
+        pub difference_micro: Option<i64>,
     }
 
     pub struct ReorderRow {

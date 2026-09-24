@@ -13,9 +13,19 @@
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
   import SourceLinks from './SourceLinks.svelte';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
 
-  let { context = null }: { context?: RecordRef | null } = $props();
+  let {
+    context = null,
+    first = '',
+    earlier = null,
+  }: {
+    context?: RecordRef | null;
+    /** A question to answer at once. */
+    first?: string;
+    /** An answer given before, to show again. */
+    earlier?: number | null;
+  } = $props();
   const business_id = app.business!.id;
   const uid = $props.id();
   const suggestions = query('suggested_questions', () => ({ business_id, context }));
@@ -41,6 +51,8 @@
     clearTimeout(timer);
     current = null;
     decided = null;
+    if (earlier != null) void poll(earlier, turn);
+    else if (first) untrack(() => void ask(first));
   });
 
   async function poll(id: number, mine: number) {

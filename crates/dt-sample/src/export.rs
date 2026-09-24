@@ -644,6 +644,97 @@ pub fn inventory() -> String {
     c.text
 }
 
+/// What goes into each thing sold: (item, ingredient, quantity, unit, items it makes). The
+/// item and ingredient are SKUs; an ingredient may itself be something sold.
+pub const RECIPES: &[(&str, &str, &str, &str, i64)] = &[
+    ("JSB-101", "BF-BREAD", "4", "lb", 24),
+    ("JSB-101", "BUTTER", "2", "lb", 24),
+    ("JSB-101", "SUGAR", "6", "oz", 24),
+    ("JSB-101", "MILK", "1", "each", 48),
+    ("JSB-101", "EGGS", "2", "each", 24),
+    ("JSB-101", "BOXES", "1", "each", 1),
+    ("JSB-102", "BF-BREAD", "4", "lb", 24),
+    ("JSB-102", "BUTTER", "3", "lb", 24),
+    ("JSB-102", "SUGAR", "24", "oz", 24),
+    ("JSB-102", "MILK", "1", "each", 48),
+    ("JSB-102", "EGGS", "8", "each", 24),
+    ("JSB-102", "BOXES", "1", "each", 1),
+    ("JSB-103", "BF-BREAD", "3", "lb", 12),
+    ("JSB-103", "SUGAR", "24", "oz", 12),
+    ("JSB-103", "BUTTER", "1", "lb", 12),
+    ("JSB-103", "EGGS", "3", "each", 12),
+    ("JSB-103", "MILK", "1", "each", 48),
+    ("JSB-103", "BOXES", "1", "each", 1),
+    ("JSB-104", "BF-BREAD", "2", "lb", 12),
+    ("JSB-104", "WW-FLOUR", "8", "oz", 12),
+    ("JSB-104", "BUTTER", "1", "lb", 12),
+    ("JSB-104", "SUGAR", "8", "oz", 12),
+    ("JSB-104", "EGGS", "3", "each", 12),
+    ("JSB-104", "FRUIT", "1", "lb", 12),
+    ("JSB-104", "BOXES", "1", "each", 1),
+    ("JSB-201", "BF-BREAD", "22", "lb", 20),
+    ("JSB-201", "WW-FLOUR", "4", "lb", 20),
+    ("JSB-202", "RYE", "12", "lb", 20),
+    ("JSB-202", "BF-BREAD", "14", "lb", 20),
+    ("JSB-203", "BF-BREAD", "13", "lb", 20),
+    ("JSB-301", "COFFEE", "1", "lb", 16),
+    ("JSB-301", "BOXES", "1", "each", 1),
+    ("JSB-302", "COFFEE", "1", "lb", 21),
+    ("JSB-302", "MILK", "1", "each", 12),
+    ("JSB-302", "BOXES", "1", "each", 1),
+    ("JSB-401", "JSB-203", "1", "each", 2),
+    ("JSB-401", "EGGS", "2", "each", 1),
+    ("JSB-401", "FRUIT", "4", "oz", 1),
+    ("JSB-401", "BUTTER", "1", "oz", 2),
+    ("JSB-401", "BOXES", "1", "each", 1),
+    ("JSB-402", "FRUIT", "12", "oz", 1),
+    ("JSB-402", "JSB-201", "1", "each", 8),
+    ("JSB-402", "BOXES", "1", "each", 1),
+    ("JSB-501", "BF-BREAD", "24", "oz", 1),
+    ("JSB-501", "SUGAR", "24", "oz", 1),
+    ("JSB-501", "BUTTER", "1", "lb", 1),
+    ("JSB-501", "EGGS", "8", "each", 1),
+    ("JSB-501", "MILK", "1", "each", 4),
+    ("JSB-501", "FRUIT", "8", "oz", 1),
+    ("JSB-501", "BOXES", "1", "each", 1),
+    ("JSB-502", "JSB-101", "2", "each", 1),
+    ("JSB-502", "JSB-103", "2", "each", 1),
+    ("JSB-502", "JSB-104", "2", "each", 1),
+    ("JSB-502", "BOXES", "1", "each", 1),
+];
+
+pub fn recipes() -> String {
+    let mut c = Csv::new(&[
+        "Item Sold",
+        "Item Code",
+        "Ingredient",
+        "Ingredient Code",
+        "Quantity",
+        "Unit",
+        "Makes",
+    ]);
+    let name = |sku: &str| {
+        INGREDIENTS
+            .iter()
+            .map(|i| (i.0, i.1))
+            .chain(MENU.iter().map(|i| (i.sku, i.name)))
+            .find(|i| i.0 == sku)
+            .map_or("", |i| i.1)
+    };
+    for &(item, ingredient, quantity, unit, makes) in RECIPES {
+        c.row(&[
+            name(item),
+            item,
+            name(ingredient),
+            ingredient,
+            quantity,
+            unit,
+            &makes.to_string(),
+        ]);
+    }
+    c.text
+}
+
 /// Files that should be refused or flagged, never silently accepted.
 pub fn malformed() -> Vec<(&'static str, Vec<u8>)> {
     vec![

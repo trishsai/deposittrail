@@ -213,3 +213,42 @@ fn an_investigation_can_be_stopped_while_the_model_is_thinking() {
     assert_eq!(i["status"], "canceled", "{i}");
     assert_eq!(i["findings"], json!([]));
 }
+
+/// $500.00 in the bank against a $3,000.00 bill: the engine's answer is No. The stand-in calls
+/// the tool itself and then writes `claim` among sentences the figures support.
+fn asked_to_pay(claim: &str) -> Value {
+    let call = Chat::Say(json!({ "role": "assistant", "content": "", "tool_calls": [
+        { "function": { "name": "can_we_pay", "arguments": { "amount_minor": 300_000 } } },
+    ] }));
+    let explanation = format!(
+        "Paying $3,000.00 would take the balance below zero. {claim} Wait for more money before \
+         paying the $3,000.00."
+    );
+    let server = fake(qwen(), vec![call, say("done"), answer_json(&explanation, json!([]))]);
+    let f = shop(&server.url);
+    seed(&f.ctx, f.business, |s| {
+        let source = s.source("balance");
+        s.insert(
+            "INSERT INTO account_balances (business_id, account_id, as_of_date, balance_minor,
+                 currency, source_row_id)
+             SELECT ?1, id, '2026-12-17', 50000, 'USD', ?2 FROM accounts WHERE business_id = ?1",
+            rusqlite::params![s.business, source],
+        );
+    });
+    let i = investigate(&f, "Can we pay $3,000 on Friday?", Value::Null, true);
+    assert_eq!(i["status"], "completed", "{i}");
+    assert_eq!(decisions(&f), 0);
+    // The tool's result reached the model.
+    let requests = server.requests.lock().unwrap();
+    assert!(requests[1].to_string().contains("can_we_pay"));
+    i
+}
+
+#[test]
+fn a_sentence_that_contradicts_the_payment_tool_is_dropped() {
+    let kept = asked_to_pay("The verdict is no.");
+    assert!(answer(&kept).contains("The verdict is no."), "{}", answer(&kept));
+    let dropped = asked_to_pay("Yes, you can pay it safely.");
+    assert!(!answer(&dropped).contains("you can pay"), "{}", answer(&dropped));
+    assert!(answer(&dropped).contains("below zero") || answer(&dropped).starts_with("No."));
+}

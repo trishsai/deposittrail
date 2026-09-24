@@ -56,9 +56,9 @@ jobs:
           cd out
           for f in *; do sha256sum "$f" > "$f.sha256" 2>/dev/null || shasum -a 256 "$f" > "$f.sha256"; done
           cat ./*.sha256
-      # A launch check on GitHub's machine: install, open, confirm the data file appears, photograph, close.
-      # It does not replace trying the app on a real computer.
-      - name: Install and open it (Windows)
+      # On GitHub's machine: install, open, load the sample, visit every screen, photograph, close and
+      # open again. It does not replace trying the app on a real computer.
+      - name: Install and use it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -67,6 +67,8 @@ jobs:
           $exe = "$env:LOCALAPPDATA\DepositTrail\deposittrail.exe"
           if (-not (Test-Path $exe)) { throw "Not installed where expected: $exe" }
           $env:DEPOSITTRAIL_DATA_DIR = "$env:RUNNER_TEMP\deposittrail-data"
+          # Lets the script below reach the page inside the app's window. The app itself never sets this.
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
           $p = Start-Process $exe -PassThru
           $clock = [Diagnostics.Stopwatch]::StartNew()
           while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and $clock.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 100; $p.Refresh() }
@@ -83,8 +85,20 @@ jobs:
           $img = New-Object Drawing.Bitmap $b.Width, $b.Height
           [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
           $img.Save("$PWD/out/launch-windows.png")
+          cd app
+          node tests/installed/windows.mjs ../out/screens 9333
+          if ($LASTEXITCODE) { throw "The app could not be used" }
+          $p.Refresh()
+          "Memory with the sample open: app {0:n0} MB, web view processes {1:n0} MB" -f ($p.WorkingSet64/1MB), (((Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'") | Measure-Object WorkingSetSize -Sum).Sum/1MB)
+          $p.CloseMainWindow() | Out-Null
+          if (-not $p.WaitForExit(15000)) { throw "The app did not close" }
+          Start-Sleep 3
+          $p = Start-Process $exe -PassThru
+          $env:REOPENED = '1'
+          node tests/installed/windows.mjs ../out/screens 9333
+          if ($LASTEXITCODE) { throw "The records were not there after opening it again" }
           Stop-Process $p
-      - name: Install and open it (macOS)
+      - name: Install and use it (macOS)
         if: runner.os == 'macOS'
         run: |
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" out/*.dmg >/dev/null
@@ -94,9 +108,20 @@ jobs:
           open -n --env DEPOSITTRAIL_DATA_DIR="$RUNNER_TEMP/deposittrail-data" "$RUNNER_TEMP/DepositTrail.app"
           sleep 15
           pid=$(pgrep -f DepositTrail.app/Contents/MacOS)
+          mac="$RUNNER_TEMP/mac"
+          swiftc -O -o "$mac" app/tests/installed/mac.swift
           test -f "$RUNNER_TEMP/deposittrail-data/deposittrail.sqlite"
           echo "Memory: app $(($(ps -o rss= -p "$pid") / 1024)) MB, without the web view processes"
           screencapture -x out/launch-macos.png || true
+          # 3 means the machine does not allow one program to use another; the check above still stands.
+          "$mac" "$pid" out/screens || { code=$?; [ $code = 3 ] && kill "$pid" && exit 0; exit $code; }
+          echo "Memory with the sample open: app $(($(ps -o rss= -p "$pid") / 1024)) MB, without the web view processes"
+          osascript -e 'quit app "DepositTrail"' || kill "$pid"
+          sleep 3
+          open -n --env DEPOSITTRAIL_DATA_DIR="$RUNNER_TEMP/deposittrail-data" "$RUNNER_TEMP/DepositTrail.app"
+          sleep 5
+          pid=$(pgrep -f DepositTrail.app/Contents/MacOS)
+          "$mac" "$pid" out/screens reopened
           kill "$pid"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

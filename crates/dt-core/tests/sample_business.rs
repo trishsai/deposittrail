@@ -357,6 +357,47 @@ fn scenarios(s: &Sample) {
     let line = &three["data"]["lines"][0];
     assert_eq!(int(&line["billed_qty_micro"]), 40_000_000);
     assert_eq!(int(&line["received_qty_micro"]), 38_000_000);
+    // Recipes: what the bakery sells uses up what it buys.
+    let reorder = s.call("reorder_view", json!({}));
+    let rows = list(&reorder["data"]);
+    let boxes = rows.iter().find(|r| r["name"] == "Pastry boxes and cups").unwrap();
+    // 2,543 boxes and cups in 8 weeks: 2,411 items sold that take one, and 6 more pastries in
+    // each of 22 pastry boxes. 317.875 a week; 4 weeks is 1,271.5, less 900 on hand, so 372.
+    assert_eq!(int(&boxes["weekly_usage_micro"]), 317_875_000);
+    assert_eq!(int(&boxes["suggested_quantity_micro"]), 372_000_000);
+    // The last full order: 20 cases of 100 for $776.00, $0.388 each.
+    assert_eq!(money(&boxes["estimated_cost"]), 14_434);
+    let facts = &s.facts["reorder"]["ingredients"];
+    // Eggs: 10 cases of 180 at $42.30 in 8 weeks is 225 a week; 4 weeks less 540 is 360, at $0.235.
+    let eggs = rows.iter().find(|r| r["name"] == "Cage free eggs").unwrap();
+    assert_eq!(money(&eggs["estimated_cost"]), 8_460);
+    for (sku, name) in [
+        ("BF-BREAD", "Bread flour"),
+        ("BUTTER", "European butter"),
+        ("COFFEE", "Espresso blend"),
+        ("EGGS", "Cage free eggs"),
+        ("FRUIT", "Seasonal fruit and vegetables"),
+        ("MILK", "Whole milk"),
+        ("RYE", "Dark rye flour"),
+        ("SUGAR", "Cane sugar"),
+        ("WW-FLOUR", "Whole wheat flour"),
+    ] {
+        let row = rows.iter().find(|r| r["name"] == name).unwrap();
+        for (ours, theirs) in [
+            ("weekly_usage_micro", "weekly_use_micro"),
+            ("suggested_quantity_micro", "suggested_quantity_micro"),
+        ] {
+            let difference = int(&row[ours]) - int(&facts[sku][theirs]);
+            assert!(difference.abs() <= 2, "{name} {ours}: {row}");
+        }
+    }
+    let impact = s.call("product_impact", json!({}));
+    let bread = list(&impact["data"]).iter().find(|p| p["name"] == "Bread flour").unwrap();
+    let loaf =
+        list(&bread["used_in"]).iter().find(|u| u["name"] == "Country sourdough loaf").unwrap();
+    // 22 lb makes 20 loaves: 1.1 lb at $0.57 and at $0.647727.
+    assert_eq!(int(&loaf["previous_cost_micro"]), 627_000);
+    assert_eq!(int(&loaf["current_cost_micro"]), 712_500);
     // S16 and S17: the messy files and the scanned bill came in.
     let scanned = s.call("bill_get", json!({ "id": at("S17")["id"] }));
     assert_eq!(scanned["summary"]["number"], "ND-7790");

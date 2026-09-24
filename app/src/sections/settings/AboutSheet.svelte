@@ -11,13 +11,13 @@
     ['Tauri', 'MIT or Apache 2.0'],
     ['Svelte', 'MIT license'],
     ['SQLite', 'Public domain'],
-    ['Instrument Sans', 'SIL Open Font Licence 1.1'],
-    ['Fraunces', 'SIL Open Font Licence 1.1'],
+    ['Instrument Sans', 'SIL Open Font License 1.1'],
+    ['Fraunces', 'SIL Open Font License 1.1'],
   ];
   async function licences(e: Event) {
     const from = surface(e);
     try {
-      openLayer(from, (await import('./LicencesSheet.svelte')).default, {}, 'Licence texts');
+      openLayer(from, (await import('./LicencesSheet.svelte')).default, {}, 'License texts');
     } catch (err) {
       problem(err);
     }

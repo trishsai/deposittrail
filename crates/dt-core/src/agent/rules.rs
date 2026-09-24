@@ -5,7 +5,11 @@
 //! Every number written here goes through `Case::money`, `date`, `count` and friends, which
 //! also record it as grounded, so model text can later be checked against it.
 
+mod ask;
+mod parse;
+pub mod plan;
 mod records;
+mod totals;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -36,7 +40,17 @@ pub enum Intent {
     PayoutMissing,
     /// Questions that are only about the record the owner has open.
     OnRecord,
+    CanPay,
+    WhatIf,
+    ChaseFirst,
+    DoubledBills,
+    CashWhy,
+    Spent,
+    CashLeft,
+    Stock,
     Overview,
+    /// Nothing in the question was clear enough to act on.
+    NotUnderstood,
 }
 
 impl Intent {
@@ -52,7 +66,16 @@ impl Intent {
             Self::SubscriptionsUp => "Which subscriptions cost more",
             Self::PayoutMissing => "Which payouts have not arrived",
             Self::OnRecord => "Looking at this record",
+            Self::CanPay => "Whether a payment can be made",
+            Self::WhatIf => "What a change would do to cash",
+            Self::ChaseFirst => "Which invoice to chase first",
+            Self::DoubledBills => "What looks doubled or unused",
+            Self::CashWhy => "Why cash is where it is",
+            Self::Spent => "What was spent",
+            Self::CashLeft => "How long the cash lasts",
+            Self::Stock => "What needs ordering",
             Self::Overview => "What needs attention first",
+            Self::NotUnderstood => "The question was not understood",
         }
     }
 }
@@ -178,6 +201,9 @@ struct Case<'a> {
     bank_through: Option<Date>,
     question: String,
     context: Option<RecordRef>,
+    /// The question as words, with the owner's own names marked.
+    read: plan::Read,
+    names: plan::Names,
     cancel: &'a dyn Fn() -> bool,
     draft: Draft,
 }
@@ -397,61 +423,6 @@ impl Case<'_> {
 
 // --- Planning ----------------------------------------------------------------------------
 
-/// Choose a line of inquiry from the question, then from what the owner is looking at.
-pub fn plan(question: &str, context: Option<RefKind>) -> Intent {
-    let q = question.to_lowercase();
-    let has = |words: &[&str]| words.iter().any(|w| q.contains(w));
-    if has(&["chargeback", "dispute", "evidence"]) {
-        Intent::ChargebackDocs
-    } else if has(&["subscription", "recurring", "software charge", "renewal"]) {
-        Intent::SubscriptionsUp
-    } else if has(&["supplier", "vendor price", "unit price", "prices", "ingredient", "flour"]) {
-        Intent::SupplierPrices
-    } else if has(&["fee", "processing rate", "effective rate"]) {
-        Intent::FeeChange
-    } else if has(&["which invoice", "what invoice"])
-        || (has(&["invoice"]) && has(&["pay", "transfer", "deposit"]))
-    {
-        Intent::WhichInvoices
-    } else if has(&[
-        "less than",
-        "short",
-        "lower than",
-        "smaller than",
-        "less money",
-        "receive less",
-    ]) {
-        Intent::DepositShortfall
-    } else if has(&["payout"])
-        && has(&["missing", "not arrived", "n't", "late", "where", "delayed"])
-    {
-        Intent::PayoutMissing
-    } else if has(&[
-        "where is the money",
-        "where's the money",
-        "where did",
-        "money from",
-        "where is my money",
-    ]) {
-        Intent::WhereIsMoney
-    } else if has(&["bill", "cash", "next week", "afford", "payroll", "can we pay"]) {
-        Intent::BillsAhead
-    } else {
-        match context {
-            Some(RefKind::Chargeback) => Intent::ChargebackDocs,
-            Some(RefKind::Payout) => Intent::PayoutMissing,
-            Some(RefKind::Sale) => Intent::WhereIsMoney,
-            Some(RefKind::BankTransaction | RefKind::Invoice | RefKind::Customer) => {
-                Intent::WhichInvoices
-            }
-            Some(RefKind::Processor | RefKind::ProcessorFee) => Intent::FeeChange,
-            Some(RefKind::VendorBill | RefKind::Vendor) => Intent::SupplierPrices,
-            Some(RefKind::RecurringSeries) => Intent::SubscriptionsUp,
-            _ => Intent::Overview,
-        }
-    }
-}
-
 /// Investigate with rules only. `cancel` is polled between tool calls.
 pub fn investigate(
     ctx: &Ctx,
@@ -465,6 +436,8 @@ pub fn investigate(
             crate::business::as_of(c, business_id)?,
         ))
     })?;
+    let names = ctx.db.read(|c| plan::Names::load(c, business_id))?;
+    let read = plan::read(&request.question, &names);
     let mut case = Case {
         ctx,
         business_id,
@@ -472,6 +445,8 @@ pub fn investigate(
         bank_through: None,
         question: request.question.clone(),
         context: request.context,
+        read,
+        names,
         cancel,
         draft: Draft {
             intent: Intent::Overview,
@@ -490,9 +465,9 @@ pub fn investigate(
     case.draft.grounding.date(as_of);
 
     // "What happened here" is about the review item itself.
-    let item = case
-        .context_id(RefKind::Exception)
-        .filter(|_| plan(&request.question, None) == Intent::Overview);
+    let item = case.context_id(RefKind::Exception).filter(|_| {
+        matches!(plan::choose(&case.read, None), Intent::Overview | Intent::NotUnderstood)
+    });
     // A review item stands for the record it is about.
     if let Some(id) = case.context_id(RefKind::Exception) {
         let rows = case.rows(
@@ -511,7 +486,7 @@ pub fn investigate(
     let intent = match case.context {
         _ if item.is_some() => Intent::OnRecord,
         Some(r) if r.kind == RefKind::VendorBill && asks_paid => Intent::OnRecord,
-        context => plan(&request.question, context.map(|c| c.kind)),
+        context => plan::choose(&case.read, context.map(|c| c.kind)),
     };
     case.draft.intent = intent;
     let today = case.date(as_of);
@@ -616,7 +591,16 @@ fn follow(case: &mut Case<'_>, intent: Intent) -> ApiResult<()> {
         (Intent::ChargebackDocs, _) => chargeback_docs(case),
         (Intent::SubscriptionsUp, _) => subscriptions_up(case),
         (Intent::PayoutMissing, _) => payouts_missing(case),
+        (Intent::CanPay, _) => ask::can_pay(case),
+        (Intent::WhatIf, _) => ask::what_if(case),
+        (Intent::ChaseFirst, _) => ask::chase_first(case),
+        (Intent::DoubledBills, _) => ask::doubled_bills(case),
+        (Intent::CashWhy, _) => ask::cash_why(case),
+        (Intent::Spent, _) => totals::spent(case),
+        (Intent::CashLeft, _) => totals::cash_left(case),
+        (Intent::Stock, _) => totals::stock(case),
         (Intent::Overview, _) => overview(case),
+        (Intent::NotUnderstood, _) => not_understood(case),
     }
 }
 
@@ -1894,10 +1878,20 @@ fn bills_ahead(case: &mut Case<'_>) -> ApiResult<()> {
     }
     due.sort_by_key(|o| (o.due, -o.amount));
 
+    // One line for each bill, however many copies of it there are.
+    let mut copies: BTreeMap<(&str, i64), usize> = BTreeMap::new();
+    for (vendor, _, amount, _, _) in &doubles {
+        *copies.entry((vendor, *amount)).or_default() += 1;
+    }
     for (vendor, number, amount, id, source) in &doubles {
+        let Some(more) = copies.remove(&(vendor.as_str(), *amount)) else { continue };
         let m = case.money(*amount);
+        let times = match more {
+            1 => "twice".to_string(),
+            n => case.count(n + 1, "time", "times"),
+        };
         case.find(
-            format!("{vendor} {number} for {m} appears twice. It is counted once here; do not pay it twice."),
+            format!("{vendor} {number} for {m} appears {times}. It is counted once here; do not pay it twice."),
             Some(*amount),
             Confidence::Medium,
             vec![Cite { kind: RefKind::VendorBill, id: *id, source_row_id: *source, label: format!("Second copy of {number}") }],
@@ -1991,7 +1985,9 @@ fn bills_ahead(case: &mut Case<'_>) -> ApiResult<()> {
     };
     match &low_note {
         Some((low, l, on)) if *low < 0 => {
-            case.draft.headline.push_str(&format!(" Cash could fall to {l} on {on}."));
+            case.draft.headline.push_str(&format!(
+                " Cash could fall to {l} on {on} if only confirmed money arrives."
+            ));
             case.draft.next_step = "Chase the largest unpaid invoice now, and decide which bill could move before that date.".into();
         }
         _ => {
@@ -2429,7 +2425,8 @@ fn subscriptions_up(case: &mut Case<'_>) -> ApiResult<()> {
 
 // --- Anything else -----------------------------------------------------------------------
 
-fn overview(case: &mut Case<'_>) -> ApiResult<()> {
+/// The review queue as findings, each marked as waiting rather than as an answer.
+fn waiting(case: &mut Case<'_>, lead: &str, amounts: bool) -> ApiResult<usize> {
     let out =
         case.tool("Read what is waiting for you", "list_exceptions", json!({ "limit": 5 }))?;
     let items = out["rows"].as_array().cloned().unwrap_or_default();
@@ -2438,8 +2435,8 @@ fn overview(case: &mut Case<'_>) -> ApiResult<()> {
         let kind: RefKind =
             serde_json::from_value(r["subject_kind"].clone()).unwrap_or(RefKind::Exception);
         case.find(
-            format!("{title}."),
-            opt(r, "cash_impact_minor"),
+            format!("{lead}{title}."),
+            opt(r, "cash_impact_minor").filter(|_| amounts),
             Confidence::High,
             vec![Cite {
                 kind,
@@ -2449,11 +2446,42 @@ fn overview(case: &mut Case<'_>) -> ApiResult<()> {
             }],
         );
     }
-    case.draft.headline = if items.is_empty() {
-        "I am not sure what to look into, and nothing is waiting in the review queue.".into()
+    Ok(items.len())
+}
+
+fn overview(case: &mut Case<'_>) -> ApiResult<()> {
+    let n = waiting(case, "", true)?;
+    case.draft.headline = if n == 0 {
+        "Nothing is waiting in the review queue.".into()
     } else {
-        "I am not sure which question this is, so here is what needs attention first.".into()
+        "Here is what needs attention first.".into()
     };
-    case.draft.next_step = "Ask about a deposit, payout, invoice, fee, bill, supplier price, dispute or subscription, or open a record and ask from there.".into();
+    case.draft.next_step = if n == 0 {
+        "No action is needed.".into()
+    } else {
+        "Open an item to see the records behind it.".into()
+    };
+    Ok(())
+}
+
+/// Say so plainly and offer questions that work. The queue is shown as the queue, with no
+/// figure that could pass for an answer.
+fn not_understood(case: &mut Case<'_>) -> ApiResult<()> {
+    let name = |kind: plan::NameKind, other: &str| {
+        let found = case.names.0.iter().find(|n| n.kind == kind);
+        found.map_or_else(|| other.to_string(), |n| tools::clean(&n.name, 60))
+    };
+    let vendor = name(plan::NameKind::Vendor, "a vendor");
+    let n = waiting(case, "Waiting for you: ", false)?;
+    case.draft.headline = format!(
+        "I did not understand that question. I can answer ones like “Can we pay {vendor} on \
+         Friday?”, “What if our biggest client pays two weeks late?”, “Which invoice should we \
+         chase first?”, “Why is cash tight?” and “Is a payout missing?”."
+    );
+    case.draft.next_step = if n == 0 {
+        "Nothing is waiting in the review queue.".into()
+    } else {
+        "What is listed below is your review queue, not an answer to your question.".into()
+    };
     Ok(())
 }

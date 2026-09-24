@@ -16,6 +16,7 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
     (70, "integration", include_str!("../migrations/0070_integration.sql")),
     (80, "deposit_status", include_str!("../migrations/0080_deposit_status.sql")),
     (81, "row_corrections", include_str!("../migrations/0081_row_corrections.sql")),
+    (90, "recipes", include_str!("../migrations/0090_recipes.sql")),
 ];
 
 pub fn latest_version() -> i64 {

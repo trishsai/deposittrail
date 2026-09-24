@@ -87,7 +87,7 @@
       [data.processor, 'Card processor exports or statements', 'What you really pay in card fees'],
       [data.invoices, 'Your customer invoice list', 'Who owes you and who is late'],
       [data.bills, 'Vendor bills', 'What is due and what looks billed twice'],
-      [data.inventory, 'Product and inventory files', 'Supplier price rises and reorder cost'],
+      [data.inventory, 'Product, inventory and recipe files', 'Supplier price rises and reorder cost'],
     ];
     return all.filter(([has]) => !has).map(([, what, unlocks]) => ({ what, unlocks }));
   });

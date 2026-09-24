@@ -48,7 +48,7 @@ The installers are not signed, so your system warns you the first time.
 ## Try the sample business
 
 On the welcome screen, choose the sample: a made-up bakery with a year of records and seventeen
-planted problems. It imports 47 files, so give it a few minutes on a slow computer. The tour
+planted problems. It imports 48 files, so give it a few minutes on a slow computer. The tour
 shows where to look. More in [the sample business](docs/SAMPLE_BUSINESS.md).
 
 ## Build from source
@@ -91,7 +91,7 @@ A summary of [the full list](docs/FEATURES.md).
 | Processor fees and quotes | Done | |
 | Cash calendar, outlook and questions | Done | |
 | Customer invoices and reminders | Done | |
-| Supplier bills and prices | Partial | Reorder estimates need item sales, which the sample does not have. |
+| Supplier bills, prices and reorder costs | Done | |
 | Recurring charges and disputes | Done | |
 | Investigations | Done | The local model is optional; it was run on a Mac, not on Windows. |
 | Look, motion and accessibility | Partial | No automated interface tests yet. |
@@ -128,6 +128,6 @@ Details in [privacy](docs/PRIVACY.md) and [security](SECURITY.md).
 - [Privacy](docs/PRIVACY.md), [security](SECURITY.md), [third-party software](THIRD_PARTY.md)
 - [Contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md)
 
-## Licence
+## License
 
 [MIT](LICENSE).

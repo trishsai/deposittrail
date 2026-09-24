@@ -5,7 +5,7 @@
 First version. The [feature list](docs/FEATURES.md) says what is partial.
 
 - **App:** local-first desktop app for Mac and Windows, with data in SQLite on your computer.
-- **Import:** bank, card, Square, Stripe, invoice, bill, purchasing and stock files; PDF
+- **Import:** bank, card, Square, Stripe, invoice, bill, purchasing, stock and recipe files; PDF
   bills, statements and contracts with text recognition of scans; preview, column mapping,
   templates, duplicate detection and undo.
 - **Home and review:** cash available, money on its way, bills due and unexplained money, each
@@ -16,8 +16,9 @@ First version. The [feature list](docs/FEATURES.md) says what is partial.
   and a fee review to send.
 - **Cash:** calendar, tight weeks, outlook, "can we pay" and what-if questions, and why cash
   moved.
-- **Customers and suppliers:** ageing, reminders, promises to pay, duplicate bills, unused
-  credits, order and delivery differences and price changes.
+- **Customers and suppliers:** aging, reminders, promises to pay, duplicate bills, unused
+  credits, order and delivery differences, price changes carried to the items sold, and a
+  reorder view.
 - **Recurring charges and disputes:** detection, renewal dates, evidence and packet export.
 - **Investigations:** answers with sources from built-in rules, optionally explained by a local
   model through Ollama. Changes need your approval.

@@ -21,6 +21,7 @@ export const kinds: Record<SourceKind, string> = {
   receiving: 'Receiving records',
   products: 'Product list',
   inventory: 'Inventory count',
+  recipes: 'Recipe file',
   pdf_invoice: 'Invoice or bill PDF',
   pdf_statement: 'Processor statement PDF',
   pdf_contract: 'Processor contract PDF',

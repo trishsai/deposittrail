@@ -91,7 +91,7 @@
   .fan {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    overflow: clip;
     padding: 0;
   }
   .card {

@@ -12,7 +12,8 @@
   import { app } from '../state/app.svelte';
   import Icon from '../ui/Icon.svelte';
   import { openBrief } from '../brief/open';
-  import { typedDate } from './query';
+  import { openAsk } from '../investigate/open';
+  import { asking, typedDate } from './query';
   import { edges } from '../design/edges';
 
   interface Item {
@@ -115,6 +116,13 @@
       run: (el) => openBrief(el),
     },
     {
+      key: 'ask',
+      title: 'Ask a question',
+      sub: 'Answered from your records, on this computer',
+      icon: 'search',
+      run: (el) => void openAsk(el),
+    },
+    {
       key: 'pay',
       title: 'Can we pay this?',
       sub: 'Check a payment against the cash calendar',
@@ -149,10 +157,28 @@
             },
           })),
         });
-      out.push({ name: 'Quick actions', items: actions.slice(0, 3) });
-      out.push({ name: 'Go to', items: actions.slice(3) });
+      out.push({ name: 'Quick actions', items: actions.slice(0, 4) });
+      out.push({ name: 'Go to', items: actions.slice(4) });
       return out;
     }
+    const kind = asking(q),
+      question = text.trim();
+    const ask = {
+      name: 'Ask',
+      items: [
+        {
+          key: 'ask-this',
+          title: question,
+          sub: 'Answered from your records, on this computer',
+          icon: 'spark',
+          run: (el: HTMLElement) => {
+            remember();
+            void openAsk(el, question);
+          },
+        },
+      ],
+    };
+    if (kind === 'question') out.push(ask);
     const matched = actions.filter((a) => a.title.toLowerCase().includes(q)).slice(0, 4);
     if (matched.length) out.push({ name: 'Actions', items: matched });
     if (onDay.length) out.push({ name: 'Bank records on that day', items: onDay });
@@ -169,6 +195,7 @@
           run: record(h.ref, h.title),
         })),
       });
+    if (kind === 'maybe') out.push(ask);
     return out;
   });
   const flat = $derived(groups.flatMap((g) => g.items));
@@ -265,7 +292,7 @@
         bind:value={text}
         oninput={look}
         onkeydown={key}
-        placeholder="A name, an amount or a date"
+        placeholder="A name, an amount, a date or a question"
         role="combobox"
         aria-label="Search everything"
         aria-expanded="true"

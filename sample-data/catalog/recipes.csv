@@ -1,0 +1,55 @@
+Item Sold,Item Code,Ingredient,Ingredient Code,Quantity,Unit,Makes
+Butter croissant,JSB-101,Bread flour,BF-BREAD,4,lb,24
+Butter croissant,JSB-101,European butter,BUTTER,2,lb,24
+Butter croissant,JSB-101,Cane sugar,SUGAR,6,oz,24
+Butter croissant,JSB-101,Whole milk,MILK,1,each,48
+Butter croissant,JSB-101,Cage free eggs,EGGS,2,each,24
+Butter croissant,JSB-101,Pastry boxes and cups,BOXES,1,each,1
+Almond croissant,JSB-102,Bread flour,BF-BREAD,4,lb,24
+Almond croissant,JSB-102,European butter,BUTTER,3,lb,24
+Almond croissant,JSB-102,Cane sugar,SUGAR,24,oz,24
+Almond croissant,JSB-102,Whole milk,MILK,1,each,48
+Almond croissant,JSB-102,Cage free eggs,EGGS,8,each,24
+Almond croissant,JSB-102,Pastry boxes and cups,BOXES,1,each,1
+Cinnamon roll,JSB-103,Bread flour,BF-BREAD,3,lb,12
+Cinnamon roll,JSB-103,Cane sugar,SUGAR,24,oz,12
+Cinnamon roll,JSB-103,European butter,BUTTER,1,lb,12
+Cinnamon roll,JSB-103,Cage free eggs,EGGS,3,each,12
+Cinnamon roll,JSB-103,Whole milk,MILK,1,each,48
+Cinnamon roll,JSB-103,Pastry boxes and cups,BOXES,1,each,1
+Seasonal scone,JSB-104,Bread flour,BF-BREAD,2,lb,12
+Seasonal scone,JSB-104,Whole wheat flour,WW-FLOUR,8,oz,12
+Seasonal scone,JSB-104,European butter,BUTTER,1,lb,12
+Seasonal scone,JSB-104,Cane sugar,SUGAR,8,oz,12
+Seasonal scone,JSB-104,Cage free eggs,EGGS,3,each,12
+Seasonal scone,JSB-104,Seasonal fruit and vegetables,FRUIT,1,lb,12
+Seasonal scone,JSB-104,Pastry boxes and cups,BOXES,1,each,1
+Country sourdough loaf,JSB-201,Bread flour,BF-BREAD,22,lb,20
+Country sourdough loaf,JSB-201,Whole wheat flour,WW-FLOUR,4,lb,20
+Seeded rye loaf,JSB-202,Dark rye flour,RYE,12,lb,20
+Seeded rye loaf,JSB-202,Bread flour,BF-BREAD,14,lb,20
+Baguette,JSB-203,Bread flour,BF-BREAD,13,lb,20
+Drip coffee,JSB-301,Espresso blend,COFFEE,1,lb,16
+Drip coffee,JSB-301,Pastry boxes and cups,BOXES,1,each,1
+Latte,JSB-302,Espresso blend,COFFEE,1,lb,21
+Latte,JSB-302,Whole milk,MILK,1,each,12
+Latte,JSB-302,Pastry boxes and cups,BOXES,1,each,1
+Breakfast sandwich,JSB-401,Baguette,JSB-203,1,each,2
+Breakfast sandwich,JSB-401,Cage free eggs,EGGS,2,each,1
+Breakfast sandwich,JSB-401,Seasonal fruit and vegetables,FRUIT,4,oz,1
+Breakfast sandwich,JSB-401,European butter,BUTTER,1,oz,2
+Breakfast sandwich,JSB-401,Pastry boxes and cups,BOXES,1,each,1
+Soup and bread,JSB-402,Seasonal fruit and vegetables,FRUIT,12,oz,1
+Soup and bread,JSB-402,Country sourdough loaf,JSB-201,1,each,8
+Soup and bread,JSB-402,Pastry boxes and cups,BOXES,1,each,1
+Celebration cake,JSB-501,Bread flour,BF-BREAD,24,oz,1
+Celebration cake,JSB-501,Cane sugar,SUGAR,24,oz,1
+Celebration cake,JSB-501,European butter,BUTTER,1,lb,1
+Celebration cake,JSB-501,Cage free eggs,EGGS,8,each,1
+Celebration cake,JSB-501,Whole milk,MILK,1,each,4
+Celebration cake,JSB-501,Seasonal fruit and vegetables,FRUIT,8,oz,1
+Celebration cake,JSB-501,Pastry boxes and cups,BOXES,1,each,1
+Holiday pastry box,JSB-502,Butter croissant,JSB-101,2,each,1
+Holiday pastry box,JSB-502,Cinnamon roll,JSB-103,2,each,1
+Holiday pastry box,JSB-502,Seasonal scone,JSB-104,2,each,1
+Holiday pastry box,JSB-502,Pastry boxes and cups,BOXES,1,each,1

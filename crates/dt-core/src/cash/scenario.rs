@@ -351,7 +351,8 @@ pub fn delete(ctx: &Ctx, req: IdReq) -> ApiResult<ScenarioDeleted> {
 struct Payment {
     amount: i64,
     label: String,
-    bill: Option<i64>,
+    /// The bills it settles, which therefore leave the schedule.
+    bills: Vec<i64>,
 }
 
 fn payment(conn: &Connection, biz: &Biz, req: &CanPayReq) -> ApiResult<Payment> {
@@ -380,7 +381,7 @@ fn payment(conn: &Connection, biz: &Biz, req: &CanPayReq) -> ApiResult<Payment> 
         if bill.unpaid == 0 {
             return Err(ApiError::invalid("that bill is already paid"));
         }
-        return Ok(Payment { amount: bill.unpaid, label: bill.label(), bill: Some(bill.id) });
+        return Ok(Payment { amount: bill.unpaid, label: bill.label(), bills: vec![bill.id] });
     }
     let Some(amount) = &req.amount else {
         return Err(ApiError::invalid("choose a bill or enter an amount"));
@@ -400,7 +401,7 @@ fn payment(conn: &Connection, biz: &Biz, req: &CanPayReq) -> ApiResult<Payment> 
         ),
         None => "This payment".into(),
     };
-    Ok(Payment { amount: amount.minor, label, bill: None })
+    Ok(Payment { amount: amount.minor, label, bills: Vec::new() })
 }
 
 fn same_number(number: &str, normalised: &str) -> bool {
@@ -415,132 +416,171 @@ fn same_number(number: &str, normalised: &str) -> bool {
 pub fn ask_can_pay(ctx: &Ctx, req: CanPayReq) -> ApiResult<CanPay> {
     ctx.db.read(|c| {
         let biz = Biz::load(c, req.business_id)?;
-        let date = parse_iso(&req.date)?;
-        let ahead = days_between(biz.as_of, date);
-        if !(0..=91).contains(&ahead) {
-            return Err(ApiError::invalid("choose a date from today to 13 weeks ahead"));
-        }
+        let date = payable_date(&biz, &req.date)?;
         let pay = payment(c, &biz, &req)?;
-        let caveat = "A scenario from your records and assumptions, not a guarantee. Bank \
-                      holidays and charges you have not imported are not included."
-            .to_string();
-        let Some((opening, mut inputs)) = forecast::baseline(c, &biz)? else {
-            return Ok(CanPay {
-                answer: CanPayAnswer::Unknown,
-                text: "This cannot be answered until a bank balance is known. Import a bank \
-                       statement with balances or enter an opening balance."
-                    .into(),
-                amount: biz.money(pay.amount),
-                date: req.date.clone(),
-                balance_before: None,
-                balance_after: None,
-                lowest_after: None,
-                lowest_date: None,
-                items: Vec::new(),
-                assumptions: Vec::new(),
-                caveat,
-            });
-        };
-        // The bill is paid on the chosen date instead of its due date.
-        if let Some(bill) = pay.bill {
-            let target = Some(RecordRef { kind: RefKind::VendorBill, id: bill });
-            inputs.items.retain(|i| i.r#ref != target);
-        }
-        let horizon = u32::try_from(ahead + PAY_WINDOW_DAYS + 1).unwrap_or(forecast::MAX_HORIZON);
-        let without = forecast::project(&biz, opening, &inputs.items, horizon)?;
-        let at = usize::try_from(ahead).unwrap_or(0);
-        let before = without.get(at).map(|d| d.expected.minor).unwrap_or(opening);
-        let window = &without[at.min(without.len())..];
-        let lowest = window
-            .iter()
-            .min_by_key(|d| d.expected.minor)
-            .map(|d| (d.expected.minor - pay.amount, d.date.clone()))
-            .ok_or_else(|| ApiError::internal("empty projection"))?;
-        let lowest_low =
-            window.iter().map(|d| d.low.minor - pay.amount).min().unwrap_or(before - pay.amount);
-        let floor = biz.buffer.max(0);
-        let answer = if lowest.0 < 0 {
-            CanPayAnswer::No
-        } else if lowest.0 < floor || lowest_low < floor {
-            CanPayAnswer::Tight
-        } else {
-            CanPayAnswer::Yes
-        };
-        let said = |d: &str| spoken_iso(d, biz.as_of);
-        let through = window.last().map(|d| said(&d.date)).unwrap_or_default();
-        let text = match answer {
-            CanPayAnswer::Yes => format!(
-                "Yes. Paying {} on {} leaves at least {} through {through}, even if no \
-                 estimated money arrives.",
-                biz.money(pay.amount),
-                said(&date.to_string()),
-                biz.money(lowest_low),
-            ),
-            CanPayAnswer::Tight if lowest.0 < floor => format!(
-                "Tight. After paying {} on {} the balance is expected to reach {} on {}, \
-                 below your {} cushion.",
-                biz.money(pay.amount),
-                said(&date.to_string()),
-                biz.money(lowest.0),
-                said(&lowest.1),
-                biz.money(floor),
-            ),
-            CanPayAnswer::Tight => format!(
-                "Tight. The balance is expected to stay at {} or more, but only if estimated \
-                 income arrives. Without it the balance would reach {}.",
-                biz.money(lowest.0),
-                biz.money(lowest_low),
-            ),
-            _ => format!(
-                "No. Paying {} on {} is expected to take the balance to {} on {}.",
-                biz.money(pay.amount),
-                said(&date.to_string()),
-                biz.money(lowest.0),
-                said(&lowest.1),
-            ),
-        };
+        answer_for(c, &biz, pay, date)
+    })
+}
 
-        // What drives the answer: the payment and the largest movements up to the low point.
-        let low_day = parse_iso(&lowest.1)?;
-        let mut drivers: Vec<Item> =
-            inputs.items.iter().filter(|i| i.date <= low_day).cloned().collect();
-        drivers.sort_by_key(|i| (std::cmp::Reverse(i.amount.unsigned_abs()), i.date));
-        drivers.truncate(9);
-        drivers.sort_by_key(|i| i.date);
-        drivers.insert(
-            0,
-            Item {
-                kind: CashItemKind::VendorBill,
-                label: pay.label,
-                date,
-                amount: -pay.amount,
-                certainty: Certainty::Confirmed,
-                basis: "The payment you asked about".into(),
-                category_id: None,
-                r#ref: pay.bill.map(|id| RecordRef { kind: RefKind::VendorBill, id }),
-                parts: Vec::new(),
-                source_row_id: None,
-                customer_id: None,
-                sales_estimate: false,
-            },
-        );
-        let assumptions: Vec<Assumption> = inputs
-            .assumptions
-            .into_iter()
-            .filter(|a| a.enabled && a.kind != AssumptionKind::OpeningBalance)
-            .collect();
-        Ok(CanPay {
-            answer,
-            text,
+/// The furthest ahead a payment can be asked about.
+pub const PAY_AHEAD_DAYS: i64 = 91;
+
+fn payable_date(biz: &Biz, date: &str) -> ApiResult<Date> {
+    let date = parse_iso(date)?;
+    if !(0..=PAY_AHEAD_DAYS).contains(&days_between(biz.as_of, date)) {
+        return Err(ApiError::invalid("choose a date from today to 13 weeks ahead"));
+    }
+    Ok(date)
+}
+
+/// [`ask_can_pay`] for several unpaid bills paid together on one date.
+pub fn can_pay_bills(
+    conn: &Connection,
+    biz: &Biz,
+    bill_ids: &[i64],
+    date: Date,
+) -> ApiResult<CanPay> {
+    let date = payable_date(biz, &date.to_string())?;
+    let all = items::bills(conn, biz)?;
+    let chosen: Vec<&items::Bill> =
+        all.iter().filter(|b| bill_ids.contains(&b.id) && b.unpaid > 0).collect();
+    let pay = match chosen[..] {
+        [] => return Err(ApiError::invalid("there is nothing left to pay on those bills")),
+        [one] => Payment { amount: one.unpaid, label: one.label(), bills: vec![one.id] },
+        [first, ..] => Payment {
+            amount: chosen.iter().map(|b| b.unpaid).sum(),
+            label: format!("{} {} bills", chosen.len(), first.vendor),
+            bills: chosen.iter().map(|b| b.id).collect(),
+        },
+    };
+    answer_for(conn, biz, pay, date)
+}
+
+fn answer_for(c: &Connection, biz: &Biz, pay: Payment, date: Date) -> ApiResult<CanPay> {
+    let ahead = days_between(biz.as_of, date);
+    let caveat = "A scenario from your records and assumptions, not a guarantee. Bank \
+                      holidays and charges you have not imported are not included."
+        .to_string();
+    let Some((opening, mut inputs)) = forecast::baseline(c, biz)? else {
+        return Ok(CanPay {
+            answer: CanPayAnswer::Unknown,
+            text: "This cannot be answered until a bank balance is known. Import a bank \
+                       statement with balances or enter an opening balance."
+                .into(),
             amount: biz.money(pay.amount),
             date: iso(date),
-            balance_before: Some(biz.money(before)),
-            balance_after: Some(biz.money(before - pay.amount)),
-            lowest_after: Some(biz.money(lowest.0)),
-            lowest_date: Some(lowest.1),
-            items: super::calendar::cash_items(c, &biz, &drivers)?,
-            assumptions,
+            balance_before: None,
+            balance_after: None,
+            lowest_after: None,
+            lowest_date: None,
+            items: Vec::new(),
+            assumptions: Vec::new(),
             caveat,
-        })
+        });
+    };
+    // The bill is paid on the chosen date instead of its due date.
+    inputs.items.retain(|i| {
+        i.r#ref.is_none_or(|r| r.kind != RefKind::VendorBill || !pay.bills.contains(&r.id))
+    });
+    let horizon = u32::try_from(ahead + PAY_WINDOW_DAYS + 1).unwrap_or(forecast::MAX_HORIZON);
+    let without = forecast::project(biz, opening, &inputs.items, horizon)?;
+    let at = usize::try_from(ahead).unwrap_or(0);
+    let before = without.get(at).map(|d| d.expected.minor).unwrap_or(opening);
+    let window = &without[at.min(without.len())..];
+    let lowest = window
+        .iter()
+        .min_by_key(|d| d.expected.minor)
+        .map(|d| (d.expected.minor - pay.amount, d.date.clone()))
+        .ok_or_else(|| ApiError::internal("empty projection"))?;
+    let lowest_low =
+        window.iter().map(|d| d.low.minor - pay.amount).min().unwrap_or(before - pay.amount);
+    let floor = biz.buffer.max(0);
+    let answer = if lowest.0 < 0 {
+        CanPayAnswer::No
+    } else if lowest.0 < floor || lowest_low < floor {
+        CanPayAnswer::Tight
+    } else {
+        CanPayAnswer::Yes
+    };
+    let said = |d: &str| spoken_iso(d, biz.as_of);
+    let through = window.last().map(|d| said(&d.date)).unwrap_or_default();
+    let text = match answer {
+        CanPayAnswer::Yes => format!(
+            "Yes. Paying {} on {} leaves at least {} through {through}, even if no \
+                 estimated money arrives.",
+            biz.money(pay.amount),
+            said(&date.to_string()),
+            biz.money(lowest_low),
+        ),
+        CanPayAnswer::Tight if lowest.0 < floor => format!(
+            "Tight. After paying {} on {} the balance is expected to reach {} on {}, \
+                 below your {} cushion.",
+            biz.money(pay.amount),
+            said(&date.to_string()),
+            biz.money(lowest.0),
+            said(&lowest.1),
+            biz.money(floor),
+        ),
+        CanPayAnswer::Tight => format!(
+            "Tight. Paying {} on {} leaves at least {} through {through}, but only if \
+                 estimated income arrives. Without it the balance would reach {}.",
+            biz.money(pay.amount),
+            said(&date.to_string()),
+            biz.money(lowest.0),
+            biz.money(lowest_low),
+        ),
+        _ => format!(
+            "No. Paying {} on {} is expected to take the balance to {} on {}.",
+            biz.money(pay.amount),
+            said(&date.to_string()),
+            biz.money(lowest.0),
+            said(&lowest.1),
+        ),
+    };
+
+    // What drives the answer: the payment and the largest movements up to the low point.
+    let low_day = parse_iso(&lowest.1)?;
+    let mut drivers: Vec<Item> =
+        inputs.items.iter().filter(|i| i.date <= low_day).cloned().collect();
+    drivers.sort_by_key(|i| (std::cmp::Reverse(i.amount.unsigned_abs()), i.date));
+    drivers.truncate(9);
+    drivers.sort_by_key(|i| i.date);
+    drivers.insert(
+        0,
+        Item {
+            kind: CashItemKind::VendorBill,
+            label: pay.label,
+            date,
+            amount: -pay.amount,
+            certainty: Certainty::Confirmed,
+            basis: "The payment you asked about".into(),
+            category_id: None,
+            r#ref: match pay.bills[..] {
+                [id] => Some(RecordRef { kind: RefKind::VendorBill, id }),
+                _ => None,
+            },
+            parts: Vec::new(),
+            source_row_id: None,
+            customer_id: None,
+            sales_estimate: false,
+        },
+    );
+    let assumptions: Vec<Assumption> = inputs
+        .assumptions
+        .into_iter()
+        .filter(|a| a.enabled && a.kind != AssumptionKind::OpeningBalance)
+        .collect();
+    Ok(CanPay {
+        answer,
+        text,
+        amount: biz.money(pay.amount),
+        date: iso(date),
+        balance_before: Some(biz.money(before)),
+        balance_after: Some(biz.money(before - pay.amount)),
+        lowest_after: Some(biz.money(lowest.0)),
+        lowest_date: Some(lowest.1),
+        items: super::calendar::cash_items(c, biz, &drivers)?,
+        assumptions,
+        caveat,
     })
 }

@@ -327,23 +327,26 @@
   <Panel class="side" r={36} ring={7} fill="var(--well-2)" edge="none">
     {#if business.is_sample}
       <h2>Sample tour</h2>
-      <p>The planted problems, one at a time.</p>
+      <p>The planted problems, {tour.hidden ? 'one at a time' : 'in Tour at the top'}.</p>
     {:else}
       <h2>About</h2>
       <p>What this app is made of.</p>
     {/if}
     <div class="row">
-      {#if business.is_sample}<Button
+      {#if business.is_sample && tour.hidden}<Button
           size="s"
-          disabled={!tour.hidden}
           onclick={() => {
             showTour(true);
             say('The tour is back in the top corner.');
           }}
         >
-          {tour.hidden ? 'Reopen the tour' : 'The tour is open'}
+          Reopen the tour
         </Button>{/if}
-      <Button size="s" tone="quiet" onclick={(e: Event) => open(e, () => import('./AboutSheet.svelte'), 'About')}>
+      <Button
+        size="s"
+        tone={business.is_sample && tour.hidden ? 'quiet' : 'pearl'}
+        onclick={(e: Event) => open(e, () => import('./AboutSheet.svelte'), 'About')}
+      >
         About
       </Button>
     </div>

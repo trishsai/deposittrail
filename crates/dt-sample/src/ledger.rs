@@ -717,7 +717,11 @@ fn line(
         qty,
         unit,
         pack,
-        pack_unit: if unit == "case" { "each" } else { "lb" },
+        // Butter, coffee and produce come in cases sold by weight.
+        pack_unit: match (unit, sku) {
+            ("bag", _) | ("case", "BUTTER" | "COFFEE" | "FRUIT") => "lb",
+            _ => "each",
+        },
         unit_price,
         kind: "item",
     }

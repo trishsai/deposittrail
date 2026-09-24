@@ -171,7 +171,7 @@ below zero and a rate outside 0% to 100%.
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `app_info` | `Empty` | `AppInfo` | Version, schema version, data directory and platform. |
-| `licences_text` | `Empty` | `String` | Notices and licence texts of the crates, npm packages and fonts shipped in the app. |
+| `licences_text` | `Empty` | `String` | Notices and license texts of the crates, npm packages and fonts shipped in the app. |
 | `business_list` | `Empty` | `Vec<Business>` | All businesses. |
 | `business_create` | `BusinessCreateReq` | `Business` | Create a business and seed its default categories. |
 | `business_update` | `BusinessUpdateReq` | `Business` | Rename, change time zone or fix/clear the as-of date. |
@@ -234,7 +234,7 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | Op | Request | Response | What it does |
 |---|---|---|---|
 | `import_inspect` | `ImportInspectReq` | `Inspection` | Stage a file; detect type, encoding, delimiter, header; suggest mapping; flag duplicates. Writes no records. |
-| `import_preview` | `ImportPlanReq` | `ImportPreview` | Apply a mapping without saving: normalised rows and accepted/rejected/needs-review with reasons. |
+| `import_preview` | `ImportPlanReq` | `ImportPreview` | Apply a mapping without saving: normalized rows and accepted/rejected/needs-review with reasons. |
 | `import_commit` | `ImportPlanReq` | `JobRef` | Job: save file, rows and records; then run pipeline::after_import. Result: ImportSummary. |
 | `import_list` | `BusinessIdReq` | `Vec<ImportBatch>` | Import history. |
 | `import_get` | `ImportGetReq` | `ImportDetail` | Row-level outcome of one batch, filterable and paginated. |
@@ -382,8 +382,8 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `bill_three_way` | `ThreeWayReq` | `Avail<ThreeWay>` | Purchase order, receiving and bill compared. |
 | `price_changes` | `BusinessIdReq` | `Vec<PriceChange>` | Unit price changes per base unit, including pack-size changes. |
 | `surcharges` | `BusinessIdReq` | `Vec<Surcharge>` | New or changed delivery, fuel and other surcharges. |
-| `product_impact` | `ProductImpactReq` | `Avail<Vec<ProductImpact>>` | Supplier price changes by product. |
-| `reorder_view` | `BusinessIdReq` | `Avail<Vec<ReorderRow>>` | Stock cover and reorder cash, only from imported inventory and sales. |
+| `product_impact` | `ProductImpactReq` | `Avail<Vec<ProductImpact>>` | Supplier price changes by product. With a recipe file, `used_in` lists each sold item made with it: quantity per item and its ingredient cost before, now and the difference (millionths of money; absent when the bill's unit cannot be turned into the recipe's). |
+| `reorder_view` | `BusinessIdReq` | `Avail<Vec<ReorderRow>>` | Stock cover and reorder cash, only from imported inventory and sales. With a recipe file, use also counts what went into the items sold, over 8 weeks, voided sales left out; it is an estimate without waste or staff meals. When bills show over one and a half times that was bought in at least 2 deliveries, use is what was bought divided by 8, and `basis` says so. The price is per counted unit, from the latest bill that says how much was in what it billed. |
 
 ### `recurring`
 
@@ -403,19 +403,19 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `chargeback_get` | `IdReq` | `ChargebackDetail` | Evidence checklist and related records. |
 | `chargeback_evidence_attach` | `EvidenceAttachReq` | `ChargebackDetail` | Attach a record or file as evidence. |
 | `chargeback_evidence_detach` | `EvidenceDetachReq` | `ChargebackDetail` | Remove attached evidence. |
-| `chargeback_packet_export` | `PacketExportReq` | `ExportResult` | Organised evidence packet for manual submission. |
+| `chargeback_packet_export` | `PacketExportReq` | `ExportResult` | Organized evidence packet for manual submission. |
 
 ### `categories`
 
 | Op | Request | Response | What it does |
 |---|---|---|---|
-| `categories_list` | `BusinessIdReq` | `Vec<Category>` | Categories with colours. |
+| `categories_list` | `BusinessIdReq` | `Vec<Category>` | Categories with colors. |
 | `category_create` | `CategoryCreateReq` | `Category` | Add a custom category. |
-| `category_update` | `CategoryUpdateReq` | `Category` | Rename or recolour. |
+| `category_update` | `CategoryUpdateReq` | `Category` | Rename or recolor. |
 | `spending_get` | `SpendingReq` | `Avail<Spending>` | Spending by category over a period. |
 | `category_detail` | `CategoryDetailReq` | `CategoryDetail` | One category: trend, merchants and rows. |
 | `category_assign` | `CategoryAssignReq` | `CategoryAssignResult` | Set the category of rows, optionally learning a rule. |
-| `category_rules_list` | `BusinessIdReq` | `Vec<CategoryRule>` | Categorisation rules. |
+| `category_rules_list` | `BusinessIdReq` | `Vec<CategoryRule>` | Categorization rules. |
 | `category_rule_save` | `CategoryRuleSaveReq` | `CategoryRule` | Create or update a rule. |
 | `category_rule_delete` | `IdReq` | `Ok` | Delete a rule. |
 
@@ -440,6 +440,20 @@ empty passphrase. `BackupInfo.encrypted` says which kind a file is, and `safety_
 | `action_propose` | `ActionProposeReq` | `Proposal` | Record a pending change; changes nothing. |
 | `action_decide` | `ActionDecideReq` | `Proposal` | Owner approves (runs the op) or rejects. Logged. |
 | `agent_release` | `Empty` | `AgentReleased` | Unload the model and stop the runtime if the app started it. |
+
+An investigation reads the question to pick a line of inquiry: a shortfall, a missing payout,
+where money came from, which invoices a transfer pays, fees, bills falling due, supplier prices,
+chargeback evidence, subscriptions, whether a payment can be made, a what-if (a late customer,
+a cost or sales change, a moved bill), which invoice to chase first, doubled bills and unused
+credits, why cash is tight, what was spent, how long the cash lasts, or what stock needs ordering.
+A question that matches none of these is answered with "I did not
+understand that question", example questions and the review queue, and the local model is not
+asked.
+
+The local model's tools only read. Besides the views and record lookups it has `can_we_pay`,
+`what_if`, `cash_bridge`, `invoice_priority`, `bill_duplicates`, `spending` and `stock`, which use
+the same calculations as the screens. `what_if` saves no scenario. A sentence of the model's that says
+the opposite of `can_we_pay`'s answer is removed.
 
 `action_propose` accepts only these ops: `match_approve`, `match_reject`, `bill_approve`,
 `bill_mark_duplicate`, `exception_note`, `exception_resolve`, `exception_snooze`, `recurring_classify`,

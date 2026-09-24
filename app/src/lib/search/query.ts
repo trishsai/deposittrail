@@ -23,3 +23,12 @@ export function typedDate(text: string, asOf: string): string | null {
   const check = new Date(out + 'T00:00:00Z');
   return !Number.isNaN(check.getTime()) && check.toISOString().startsWith(out) ? out : null;
 }
+
+const ASKING =
+  /^(who|what|when|where|why|how|which|can|could|do|does|did|is|are|am|was|were|will|would|should|has|have|if)\b/i;
+/** A few words can be put to the investigator; a question is offered there before any record. */
+export function asking(text: string): 'question' | 'maybe' | null {
+  const q = text.trim();
+  if (q.split(/\s+/).length < 3) return null;
+  return q.endsWith('?') || ASKING.test(q) ? 'question' : 'maybe';
+}

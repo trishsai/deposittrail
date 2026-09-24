@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use crate::base::{Day, d, share};
+use crate::export::{INGREDIENTS, RECIPES};
 use crate::ledger::*;
 
 fn ratio_ppm(part: i64, whole: i64) -> Option<i64> {
@@ -379,6 +380,57 @@ fn overcharge(l: &Ledger) -> i64 {
         + HARBOR_NETWORK
 }
 
+/// Ingredient use over the eight weeks to today, and what restores four weeks of stock. Use is
+/// what the items sold and the recipes explain, or what was bought when that is over half as much
+/// again: the bakery also sells to shops and cafes, whose orders list no items. Millionths of the
+/// unit the stock is counted in.
+fn reorder(l: &Ledger) -> Value {
+    let (from, to) = (d(10, 23), d(12, 17));
+    // Sold in the period, by SKU, in whole items.
+    let mut wanted: BTreeMap<&str, i128> = BTreeMap::new();
+    for sale in l.sales.iter().filter(|s| s.date >= from && s.date <= to) {
+        for &(item, qty) in &sale.items {
+            *wanted.entry(MENU[item].sku).or_default() += i128::from(qty) * 1_000_000;
+        }
+    }
+    // Menu items that go into other menu items come last in this order, so one pass over each
+    // item's recipe is enough once everything that uses it has been added.
+    let order = ["JSB-502", "JSB-402", "JSB-401"].into_iter().chain(
+        MENU.iter().map(|i| i.sku).filter(|s| !["JSB-502", "JSB-402", "JSB-401"].contains(s)),
+    );
+    for item in order {
+        let made = wanted.get(item).copied().unwrap_or(0);
+        for &(_, ingredient, quantity, unit, makes) in RECIPES.iter().filter(|r| r.0 == item) {
+            // Ounces are counted in pounds.
+            let over = i128::from(makes) * if unit == "oz" { 16 } else { 1 };
+            let each = (quantity.parse::<i128>().unwrap_or(0) * 1_000_000 + over / 2) / over;
+            *wanted.entry(ingredient).or_default() += (made * each + 500_000) / 1_000_000;
+        }
+    }
+    let rows: BTreeMap<&str, Value> = INGREDIENTS
+        .iter()
+        .map(|&(sku, _, unit, on_hand)| {
+            let used = wanted.get(sku).copied().unwrap_or(0);
+            let deliveries: Vec<i64> = l
+                .bills
+                .iter()
+                .filter(|b| b.in_list && b.issued >= from && b.issued <= to)
+                .flat_map(|b| b.lines.iter().filter(|x| x.sku == sku).map(|x| x.qty * x.pack))
+                .collect();
+            let bought = i128::from(deliveries.iter().sum::<i64>()) * 1_000_000;
+            let by_buying = used > 0 && deliveries.len() > 1 && bought * 2 > used * 3;
+            let weekly = (if by_buying { bought } else { used } + 4) / 8;
+            let short = (weekly * 4 - i128::from(on_hand) * 1_000_000).max(0);
+            let row = json!({ "unit": unit, "on_hand_micro": on_hand * 1_000_000,
+                "used_8_weeks_micro": used as i64, "bought_8_weeks_micro": bought as i64,
+                "from_purchases": by_buying, "weekly_use_micro": weekly as i64,
+                "suggested_quantity_micro": ((short + 999_999) / 1_000_000 * 1_000_000) as i64 });
+            (sku, row)
+        })
+        .collect();
+    json!({ "from": from.iso(), "to": to.iso(), "ingredients": rows })
+}
+
 pub fn build(l: &Ledger, seed: u32) -> Value {
     let checking = l.closing(Acct::Checking);
     let savings = l.closing(Acct::Savings);
@@ -417,5 +469,6 @@ pub fn build(l: &Ledger, seed: u32) -> Value {
         "category_spend_minor": categories(l),
         "recurring": recurring(l),
         "forecast": forecast(l),
+        "reorder": reorder(l),
     })
 }

@@ -16,6 +16,8 @@ use crate::api::types::{Avail, FeesReq, IdReq, OutlookReq, PeriodKind, PeriodSel
 use crate::context::Ctx;
 use crate::error::{ApiError, ApiResult};
 
+mod ask;
+
 /// Approved views and their columns. `business_id` is applied by the tool, so it is not listed.
 pub const VIEWS: &[(&str, &[&str])] = &[
     (
@@ -312,11 +314,20 @@ pub const TOOL_NAMES: &[&str] = &[
     "get_bill",
     "get_chargeback",
     "cash_outlook",
+    "can_we_pay",
+    "what_if",
+    "cash_bridge",
+    "invoice_priority",
+    "bill_duplicates",
+    "spending",
+    "stock",
 ];
 
 /// Rows the model may request at once. Rules read more so their totals are complete.
 pub const MODEL_ROW_LIMIT: usize = 40;
-const HARD_ROW_LIMIT: usize = 5000;
+/// A ceiling for the rules' own reads, far above a small business's history. It was 5,000,
+/// which silently cut off the newest fee rows of the sample.
+const HARD_ROW_LIMIT: usize = 500_000;
 const MAX_TEXT: usize = 200;
 
 fn columns_of(view: &str) -> ApiResult<&'static [&'static str]> {
@@ -622,10 +633,16 @@ fn cash_outlook(ctx: &Ctx, business_id: i64, days: u32) -> ApiResult<Value> {
         scenario_id: None,
         adjustments: None,
     };
+    let held = ctx.db.read(|c| {
+        let biz = crate::cash::Biz::load(c, business_id)?;
+        Ok(crate::cash::balances::position(c, &biz)?.amount())
+    })?;
     Ok(match crate::cash::forecast::outlook(ctx, req) {
         Ok(Avail::Ok { data }) => json!({
             "available": true,
             "as_of": data.as_of,
+            "held_minor": held,
+            "opening_accounts": data.accounts_label,
             "opening_minor": data.opening.minor,
             "days": data.days.iter().map(|d| json!({
                 "date": d.date,
@@ -799,6 +816,13 @@ pub fn call(
             let a: Outlook = args(tool, input)?;
             cash_outlook(ctx, business_id, a.horizon_days.unwrap_or(42))
         }
+        "can_we_pay" => ask::can_we_pay(ctx, business_id, input),
+        "what_if" => ask::what_if(ctx, business_id, input),
+        "cash_bridge" => ask::cash_bridge(ctx, business_id, input),
+        "invoice_priority" => ask::invoice_priority(ctx, business_id, input),
+        "bill_duplicates" => ask::bill_duplicates(ctx, business_id, input),
+        "spending" => ask::spending(ctx, business_id, input),
+        "stock" => ask::stock(ctx, business_id, input),
         other => Err(ApiError::invalid(format!("there is no tool named \"{other}\""))),
     }
 }
@@ -878,6 +902,65 @@ pub fn schemas() -> Vec<Value> {
             "cash_outlook",
             "Projected daily cash balance.",
             json!({ "horizon_days": { "type": "integer", "minimum": 1, "maximum": 90 } }),
+            &[],
+        ),
+        tool(
+            "can_we_pay",
+            "Whether paying on a day keeps cash above zero and the owner's cushion. Give a \
+             bill_id, or a vendor_id for all its open bills, or amount_minor (cents). date is \
+             optional. Reads only.",
+            json!({ "bill_id": int, "vendor_id": int,
+                "amount_minor": { "type": "integer", "minimum": 1 }, "date": date }),
+            &[],
+        ),
+        tool(
+            "what_if",
+            "The cash forecast with one change, beside the forecast without it. Nothing is \
+             saved. customer_late needs customer_id or invoice_id and days; cost_change \
+             category_id and rate_ppm (150000 is up 15%); sales_change rate_ppm; move_bill \
+             bill_ids and date or days.",
+            json!({
+                "change": { "type": "string",
+                    "enum": ["customer_late", "cost_change", "sales_change", "move_bill"] },
+                "customer_id": int, "invoice_id": int, "category_id": int,
+                "bill_ids": { "type": "array", "items": int },
+                "days": { "type": "integer", "minimum": -366, "maximum": 366 },
+                "rate_ppm": { "type": "integer", "minimum": -1000000, "maximum": 10000000 },
+                "date": date,
+            }),
+            &["change"],
+        ),
+        tool(
+            "cash_bridge",
+            "Why cash moved in a period, as signed steps from the starting to the ending balance.",
+            json!({ "period": { "type": "string", "enum": ["month", "last_month", "quarter", "year"] } }),
+            &[],
+        ),
+        tool(
+            "invoice_priority",
+            "Which unpaid customer invoices to chase first, and who owes the most.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            "bill_duplicates",
+            "Bills that look entered or paid twice, and vendor credits not yet used.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            "spending",
+            "Money spent in a period, by category, or on one category, vendor or processor by \
+             payee. payee finds words on the bank line. period is month, last_month, quarter, last_quarter, year, last_year or a \
+             month such as 2026-11.",
+            json!({ "period": { "type": "string" }, "category_id": int, "vendor_id": int,
+                "processor_id": int, "payee": { "type": "string" } }),
+            &[],
+        ),
+        tool(
+            "stock",
+            "What is on hand, how fast it is used, when it runs out and what to order.",
+            json!({}),
             &[],
         ),
     ]

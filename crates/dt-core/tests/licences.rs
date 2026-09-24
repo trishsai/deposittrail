@@ -26,7 +26,7 @@ fn every_shipped_package_and_both_fonts_have_their_licence_text() {
         assert!(text.contains(&format!("\n  {name}")), "{name}");
     }
     assert_eq!(text.matches("SIL OPEN FONT LICENSE Version 1.1").count(), 2);
-    assert!(text.contains("publishes no licence file"));
+    assert!(text.contains("publishes no license file"));
 }
 
 #[test]

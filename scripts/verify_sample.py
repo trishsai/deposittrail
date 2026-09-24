@@ -352,6 +352,51 @@ check("week low stays above zero", low(0) > 0, True)
 check("week low if Fernhill is late", low(14), forecast["fernhill_two_weeks_late"]["week_low_minor"])
 check("late case goes below zero", low(14) < 0, True)
 
+# ---- Recipes: ingredient use over the eight weeks to today --------------------------
+
+reorder = FACTS["reorder"]
+start, end = date.fromisoformat(reorder["from"]), date.fromisoformat(reorder["to"])
+micro = Decimal("0.000001")
+recipes = defaultdict(list)
+for r in records("catalog/recipes.csv"):
+    each = Decimal(r["Quantity"]) / Decimal(r["Makes"]) / (16 if r["Unit"] == "oz" else 1)
+    recipes[r["Item Code"]].append((r["Ingredient Code"], each.quantize(micro, ROUND_HALF_UP)))
+sold = defaultdict(Decimal)
+for r in records("square/items.csv"):
+    if start <= date.fromisoformat(r["Date"]) <= end:
+        sold[r["SKU"]] += Decimal(r["Qty"])
+used = defaultdict(Decimal)
+
+
+def use(sku, quantity):
+    for ingredient, each in recipes.get(sku, []):
+        used[ingredient] += quantity * each
+        use(ingredient, quantity * each)
+
+
+for sku, quantity in list(sold.items()):
+    use(sku, quantity)
+bill_dates = {r["Bill Number"]: us(r["Bill Date"]) if "/" in r["Bill Date"] else date.fromisoformat(r["Bill Date"])
+              for r in records("bills/vendor-bills.csv")}
+bought = defaultdict(Decimal)
+deliveries = defaultdict(int)
+for r in records("bills/vendor-bill-lines.csv"):
+    if r["SKU"] and start <= bill_dates[r["Bill Number"]] <= end:
+        bought[r["SKU"]] += Decimal(r["Quantity"]) * Decimal(r["Pack Size"] or "1")
+        deliveries[r["SKU"]] += 1
+for sku, row in reorder["ingredients"].items():
+    want = Decimal(row["used_8_weeks_micro"]) * micro
+    check(f"8 week use of {sku}", abs(used[sku] - want) < Decimal("0.001"), True)
+    check(f"{sku} is not used faster than it is bought", used[sku] <= bought[sku], True)
+    check(f"8 weeks of buying {sku}", bought[sku], Decimal(row["bought_8_weeks_micro"]) * micro)
+    by_buying = used[sku] > 0 and deliveries[sku] > 1 and bought[sku] * 2 > used[sku] * 3
+    check(f"{sku} goes by what was bought", by_buying, row["from_purchases"])
+    weekly = ((bought if by_buying else used)[sku] / 8).quantize(micro, ROUND_HALF_UP)
+    check(f"weekly use of {sku}", abs(weekly - Decimal(row["weekly_use_micro"]) * micro) < Decimal("0.001"), True)
+    short = max(weekly * 4 - Decimal(row["on_hand_micro"]) * micro, Decimal(0))
+    check(f"suggested {sku}", int(short.to_integral_value("ROUND_CEILING")) * 1_000_000,
+          row["suggested_quantity_micro"])
+
 print(f"{passes} checks passed, {len(failures)} failed")
 for f in failures[:30]:
     print("  FAIL", f)

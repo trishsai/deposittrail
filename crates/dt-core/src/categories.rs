@@ -228,6 +228,24 @@ fn contributions(conn: &Connection, biz: &Biz, start: &str, end: &str) -> ApiRes
     Ok(out)
 }
 
+/// Every line of spending in a date range, for a question that adds it up its own way, and the
+/// first day anything was recorded. `None` when no statement has been imported.
+pub(crate) fn lines(
+    conn: &Connection,
+    business_id: i64,
+    start: &str,
+    end: &str,
+) -> ApiResult<Option<(Vec<Row>, String)>> {
+    let biz = Biz::load(conn, business_id)?;
+    let first: Option<String> = conn.query_row(
+        "SELECT min(posted_on) FROM bank_transactions WHERE business_id = ?1",
+        [biz.id],
+        |r| r.get(0),
+    )?;
+    let Some(first) = first else { return Ok(None) };
+    Ok(Some((contributions(conn, &biz, start, end)?, first)))
+}
+
 fn sum_where(rows: &[Row], keep: impl Fn(&Row) -> bool) -> i64 {
     rows.iter().filter(|r| keep(r)).map(|r| r.amount).fold(0, i64::saturating_add)
 }

@@ -12,6 +12,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::ingest::csv::sha256_hex;
 use crate::ingest::normalize::Parsed;
 use crate::money::exponent;
+use crate::recipes;
 
 /// Lower case letters and digits separated by single spaces.
 pub fn norm_name(text: &str) -> String {
@@ -303,6 +304,13 @@ pub fn natural_key(kind: SourceKind, target: Target, p: &Parsed) -> Key {
             &["inventory", &d("counted_on"), &t("sku"), &norm_name(&t("name")), &t("location")],
             q("quantity"),
         ),
+        K::Recipes => {
+            let of = |name: &str, sku: &str| norm_name(&format!("{} {}", t(name), t(sku)));
+            unique(
+                &["recipe", &of("item", "item_sku"), &of("ingredient", "ingredient_sku")],
+                format!("{}\u{1f}{}\u{1f}{}", q("quantity"), t("unit"), q("makes")),
+            )
+        }
         K::PdfInvoice | K::PdfStatement | K::PdfContract => unique(&["pdf"], String::new()),
     }
 }
@@ -637,8 +645,108 @@ impl Writer<'_> {
             K::Inventory if p.text("name").is_none() && p.text("sku").is_none() => {
                 Some((RowOutcome::Rejected, "missing_value", "No product name or SKU.".into()))
             }
+            K::Recipes => self.recipe_line(p)?.err().map(|(code, m)| (RowOutcome::Rejected, code, m)),
             _ => None,
         })
+    }
+
+    /// The product a recipe names: by its code, or by a name or code in one column.
+    fn named_product(&self, name: Option<&str>, sku: Option<&str>) -> ApiResult<Option<i64>> {
+        let find = |sku: Option<&str>, name: &str| {
+            product_id(self.conn, self.business, sku, name, None, 0, false)
+        };
+        match (sku, name) {
+            (Some(sku), name) => find(Some(sku), name.unwrap_or(sku)),
+            (None, Some(name)) => match find(None, name)? {
+                Some(id) => Ok(Some(id)),
+                None => find(Some(name), name),
+            },
+            (None, None) => Ok(None),
+        }
+    }
+
+    /// What a recipe row says, checked against the products and recipes already there.
+    /// `Err` is the reason it is rejected.
+    fn recipe_line(&self, p: &Parsed) -> ApiResult<Result<RecipeLine, (&'static str, String)>> {
+        type Side = Result<(i64, String), (&'static str, String)>;
+        let side = |name: &str, sku: &str, what: &str| -> ApiResult<Side> {
+            let (name, sku) = (p.text(name), p.text(sku));
+            let Some(label) = name.or(sku) else {
+                return Ok(Err(("missing_value", format!("No {what} on this line."))));
+            };
+            Ok(match self.named_product(name, sku)? {
+                Some(id) => Ok((id, label.to_string())),
+                None => Err((
+                    "unknown_product",
+                    format!(
+                        "There is no product called \"{label}\". Add it to the product list first."
+                    ),
+                )),
+            })
+        };
+        let (item, item_name) = match side("item", "item_sku", "item sold")? {
+            Ok(v) => v,
+            Err(e) => return Ok(Err(e)),
+        };
+        let (ingredient, ingredient_name) =
+            match side("ingredient", "ingredient_sku", "ingredient")? {
+                Ok(v) => v,
+                Err(e) => return Ok(Err(e)),
+            };
+        let quantity = p.micro("quantity").unwrap_or(0);
+        if quantity <= 0 {
+            return Ok(Err(("bad_quantity", "The quantity must be more than zero.".into())));
+        }
+        let makes = p.micro("makes").unwrap_or(1_000_000);
+        if makes <= 0 {
+            return Ok(Err(("bad_makes", "\"Makes\" must be more than zero.".into())));
+        }
+        let unit = p.text("unit").unwrap_or_default();
+        let Some(base) = recipes::base_unit(self.conn, ingredient)? else {
+            return Ok(Err((
+                "no_unit",
+                format!("{ingredient_name} has no unit. Add it to the product list first."),
+            )));
+        };
+        let Some(per_item) = recipes::per_item(quantity, unit, &base, makes) else {
+            return Ok(Err((
+                "bad_unit",
+                if recipes::convertible(unit, &base) {
+                    "The quantity for one item is too small or too large to hold.".into()
+                } else {
+                    format!(
+                        "{ingredient_name} is kept in {base}, and {unit} cannot be turned into {base}."
+                    )
+                },
+            )));
+        };
+        if recipes::Book::load(self.conn, self.business)?.uses(ingredient, item) {
+            return Ok(Err((
+                "recipe_loop",
+                format!(
+                    "This makes a loop: {ingredient_name} is already made with {item_name}, or is {item_name}."
+                ),
+            )));
+        }
+        Ok(Ok(RecipeLine { item, ingredient, per_item, unit: base }))
+    }
+
+    fn recipe(&self, p: &Parsed, source_row: i64) -> ApiResult<Written> {
+        let line = self.recipe_line(p)?.map_err(|(_, m)| ApiError::invalid(m))?;
+        let inserted = self.conn.execute(
+            "INSERT OR IGNORE INTO recipe_lines (business_id, item_product_id, ingredient_product_id,
+                 quantity_micro, unit, source_row_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![self.business, line.item, line.ingredient, line.per_item, line.unit, source_row],
+        )?;
+        if inserted == 0 {
+            return Ok(Written::nothing(
+                RowOutcome::NeedsReview,
+                "conflict",
+                "This item already has a line for this ingredient. Check which is right.",
+            ));
+        }
+        Ok(Written::record(RefKind::Product, line.item))
     }
 
     fn bill_for(&self, p: &Parsed) -> ApiResult<Option<(i64, i64)>> {
@@ -723,6 +831,7 @@ impl Writer<'_> {
                 Ok(Written::record(RefKind::Product, id.unwrap_or(0)))
             }
             K::Inventory => self.inventory(p, source_row),
+            K::Recipes => self.recipe(p, source_row),
             K::PdfInvoice | K::PdfStatement | K::PdfContract => {
                 Err(ApiError::internal("PDF files are not imported as rows"))
             }
@@ -1779,6 +1888,14 @@ impl Writer<'_> {
         )?;
         Ok(Written::record(RefKind::Product, product))
     }
+}
+
+struct RecipeLine {
+    item: i64,
+    ingredient: i64,
+    /// Millionths of `unit` in one sold item.
+    per_item: i64,
+    unit: String,
 }
 
 /// Square's sale figures as (gross, discount) with `total = gross - discount + tax + tip`.

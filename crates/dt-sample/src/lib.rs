@@ -366,6 +366,7 @@ pub fn generate(seed: u32, out_dir: &Path) -> Result<Manifest, SampleError> {
         entry("catalog/inventory-counts.csv", "inventory", None, None),
         export::inventory().as_bytes(),
     )?;
+    put(entry("catalog/recipes.csv", "recipes", None, None), export::recipes().as_bytes())?;
 
     for (path, bytes) in docs::all(&l, seed) {
         let kind = if path.starts_with("pdf/") {

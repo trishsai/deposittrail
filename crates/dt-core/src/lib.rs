@@ -26,6 +26,7 @@ pub mod payables;
 pub mod pipeline;
 pub mod portability;
 pub mod receivables;
+pub mod recipes;
 pub mod recurring;
 pub mod rules;
 pub mod sample;

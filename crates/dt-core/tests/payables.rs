@@ -264,6 +264,13 @@ fn reorder_view_uses_only_counted_stock_and_item_sales() {
     assert_eq!(item["weeks_of_cover_ppm"], 2_000_000);
     assert_eq!(item["suggested_quantity_micro"], 6_000_000);
     assert_eq!(cents(&item["estimated_cost"]), 3_600);
+    // The bill says 20 bags and not how many jars are in one.
+    assert!(
+        item["basis"]
+            .as_str()
+            .unwrap()
+            .ends_with("Cost at the Dec 1 bill, with one bag taken as one item.")
+    );
 }
 
 #[test]

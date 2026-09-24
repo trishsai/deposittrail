@@ -23,7 +23,7 @@
   size="medium"
   ready={text.settled}
   fill
-  title="Licence texts"
+  title="License texts"
   sub={blocks.length
     ? `${count(blocks.length)} texts, each under the names that use it. SQLite is in the public domain.`
     : ''}

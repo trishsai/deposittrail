@@ -21,8 +21,10 @@ body {
   -webkit-user-select: none;
   cursor: default;
 }
+/* Clipped, not hidden: scrolling something into view must never move the window's contents. */
 #app {
   height: 100%;
+  overflow: clip;
 }
 button,
 input,
@@ -106,7 +108,7 @@ small {
   grid-area: hero;
   position: relative;
   z-index: 1;
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none;
 }
 .content {

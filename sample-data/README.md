@@ -31,6 +31,7 @@ python3 scripts/verify_sample.py               # re-add the CSV files without an
 | `bills/vendor-bills.csv`, `vendor-bill-lines.csv`, `vendor-credits.csv` | Supplier bills, their lines and one credit |
 | `purchasing/purchase-orders.csv`, `receiving.csv` | What was ordered and what arrived |
 | `catalog/products.csv`, `inventory-counts.csv` | Products and two stock counts |
+| `catalog/recipes.csv` | What goes into each thing sold. Counter sales only account for part of what the bakery buys |
 | `pdf/cascade-flour-dec.pdf`, `pdf/scan_0047.pdf` | The same supplier bill, saved twice |
 | `pdf/northbank-nd-7790.pdf` | A scanned bill: a picture only, so it needs text recognition |
 | `evidence/` | Invoice, receipt and notice for the open dispute. There is no proof of delivery |

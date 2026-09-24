@@ -7,7 +7,7 @@ dto! {
     pub enum SourceKind {
         BankCsv, CardCsv, SquareTransactions, SquareTransfers, SquareItems, StripeBalance,
         StripePayouts, StripeRefunds, StripeDisputes, StripePayments, Invoices, CustomerPayments, VendorBills,
-        VendorBillLines, VendorCredits, PurchaseOrders, Receiving, Products, Inventory,
+        VendorBillLines, VendorCredits, PurchaseOrders, Receiving, Products, Inventory, Recipes,
         PdfInvoice, PdfStatement, PdfContract, Generic, Unknown,
     }
 

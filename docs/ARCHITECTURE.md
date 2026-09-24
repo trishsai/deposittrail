@@ -43,7 +43,7 @@ Paths are under `crates/dt-core/src/` unless they start with `crates/` or `app/`
 | Import, PDF, text recognition, templates | `ingest/` |
 | Sample business | `crates/dt-sample/`, `sample.rs` |
 | Matching, rules, exceptions | `matching.rs` and `matching/`, `rules.rs`, `exceptions.rs` and `exceptions/` |
-| Fees, receivables, payables, recurring charges, disputes, categories | `fees.rs`, `receivables.rs`, `payables.rs`, `recurring.rs`, `chargebacks.rs`, `categories.rs` |
+| Fees, receivables, payables, recipes, recurring charges, disputes, categories | `fees.rs`, `receivables.rs`, `payables.rs`, `recipes.rs`, `recurring.rs`, `chargebacks.rs`, `categories.rs` |
 | Cash, home screen, brief, transactions and search | `cash/`, `dashboard.rs`, `brief.rs`, `transactions.rs` |
 | Investigator | `agent/` |
 | Backup, export, deletion | `portability/` |

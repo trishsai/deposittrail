@@ -8,8 +8,8 @@ Two themes read the same object. **Tide** is the light one: sea glass and shell,
 
 | Property | Reference | DepositTrail |
 | --- | --- | --- |
-| Backdrop | #CAC7C8 to #C3C4C9, soft diagonal | `--backdrop`, moved to a cool grey-green |
-| Main surface | #F2F3F6 top, #FDFDFD centre, #EEF1F7 lower left | `--frame` |
+| Backdrop | #CAC7C8 to #C3C4C9, soft diagonal | `--backdrop`, moved to a cool gray-green |
+| Main surface | #F2F3F6 top, #FDFDFD center, #EEF1F7 lower left | `--frame` |
 | Stage | white bloom top left, #C4C5CC shade right, #E1E0E3 middle | `--satin-*` over `--satin-base` |
 | Shelf | #D6D6D8 with peach, gold and blue reflections from the cards above | `--shelf`, `.cast`: peach, sage and sky |
 | Dark controls | #414141, never pure black | `--graphite`, deep lagoon #14454F |
@@ -23,7 +23,7 @@ Two themes read the same object. **Tide** is the light one: sea glass and shell,
 
 1. **One object, not a page of cards.** A frame holds a sculpted stage, a shelf, a nested tile and a right column. The stage never unmounts. Moving between sections reshapes its curve.
 2. **The S curve is the signature.** It shapes the stage and splits the D in the logo.
-3. **Colour means something.** The theme keeps to one family. Any other hue is a category the owner focused, or a status.
+3. **Color means something.** The theme keeps to one family. Any other hue is a category the owner focused, or a status.
 4. **Every figure is a door.** If it shows money it opens the rows behind it.
 5. **Things open from where they are** and fold back to the same place.
 
@@ -57,21 +57,21 @@ There are four weights: 450 for text, 560 for controls, 600 for names, titles an
 - `--hair` is the straight, inset hairline between rows. It is painted as a background, so it never bends round a rounded row, and it goes while the row is under the pointer.
 - `.lbl`, `.well` and `.tile` hold text. Text never sits directly on silk unless it is `--on-mat`.
 
-## Colour
+## Color
 
-**Roles.** Greys and blues do the work. `--graphite` is the one strong control colour and there is one of it per panel. Status is always a pill or marker with an icon and words: matched (check), on the way (clock), unsure (broken line), overdue (brick), urgent (solid). It never reuses a category colour, and category light never touches it.
+**Roles.** Grays and blues do the work. `--graphite` is the one strong control color and there is one of it per panel. Status is always a pill or marker with an icon and words: matched (check), on the way (clock), unsure (broken line), overdue (brick), urgent (solid). It never reuses a category color, and category light never touches it.
 
-**Category marks.** The eleven category colours avoid red and were chosen by search so that every pair stays apart for normal, protan and deutan vision (worst pair 8.8 light, 8.6 dark, OKLab ×100). A name is always beside a colour, or shown on hover and focus. The owner can change any of them.
+**Category marks.** The eleven category colors avoid red and were chosen by search so that every pair stays apart for normal, protan and deutan vision (worst pair 8.8 light, 8.6 dark, OKLab ×100). A name is always beside a color, or shown on hover and focus. The owner can change any of them.
 
 **Category light.** When a category is in focus the window takes its light, and gives it back afterwards. It has to look like light changing on one object, so three rules hold it together:
 
 1. Only hue and strength come from the category. Lightness is fixed by role in `light.css`. Every category therefore keeps the same contrast, and none looks louder than another.
-2. The light is three hues. The first is the category, the second is its neighbour 38° round the wheel, the third is halfway from there to the theme's own blue. The colours always run into one another and never meet as two flat patches.
+2. The light is three hues. The first is the category, the second is its neighbour 38° round the wheel, the third is halfway from there to the theme's own blue. The colors always run into one another and never meet as two flat patches.
 3. Warm categories travel to blue the way a sunset does, through coral and mauve. Straight across the wheel they would turn to mud. Dark gold reads as olive, so deep controls take a hue pulled toward bronze.
 
-In the light theme the glow lies under the cards on the shelf. In the dark theme it is blended into the silk as colour only, so the brushed light and shade of the cloth stay exactly as they were. It follows a drill-down: the shelf, the chosen card, the rail marker, the chart marks and the head of the sheet carry it, everything else goes quiet. Equipment and Other are nearly grey, so their light lets more of the theme's blue through instead of greying the window.
+In the light theme the glow lies under the cards on the shelf. In the dark theme it is blended into the silk as color only, so the brushed light and shade of the cloth stay exactly as they were. It follows a drill-down: the shelf, the chosen card, the rail marker, the chart marks and the head of the sheet carry it, everything else goes quiet. Equipment and Other are nearly gray, so their light lets more of the theme's blue through instead of graying the window.
 
-To use it, wrap a surface in `ui/Fall.svelte` or set `data-lit` with `lightOf(color)`. Never recolour text.
+To use it, wrap a surface in `ui/Fall.svelte` or set `data-lit` with `lightOf(color)`. Never recolor text.
 
 ## Depth on hover
 
@@ -100,7 +100,7 @@ A field that cannot be used as typed is ringed in `--st-late` (`aria-invalid`), 
 | `--d-quick` 180 ms, `--arrive` | hover light, icon nudge |
 | `--d-move` 340 ms, `--drawer` | indicators that glide |
 | `--d-open` 520 ms | evidence surface, fan |
-| 620 ms | category light: colours glide, large surfaces cross-fade |
+| 620 ms | category light: colors glide, large surfaces cross-fade |
 | 1200 ms | the change of theme |
 
 - `openLayer(element, View, props, label)` is the only way to open detail. The surface grows from `element`, the deck recedes to 97.2 % and 38 % opacity, Escape or the veil folds it back, focus returns.

@@ -27,7 +27,7 @@ SQLite, STRICT tables, WAL, foreign keys on. The source of truth is
 | `businesses` | name, currency, timezone, as_of_date, is_sample, created_at, updated_at |
 | `locations` | name, external_ref |
 | `accounts` | location_id, kind, name, institution, last4, currency, is_active |
-| `categories` | key, name, kind, colour_key, custom_colour, is_custom, sort_order |
+| `categories` | key, name, kind, color_key, custom_color, is_custom, sort_order |
 | `processors` | key, name, account_id, payout_lag_days |
 | `settings` | key, value_json |
 | `jobs` | kind, status, progress_current, progress_total, message, result_json, error, created_at, updated_at, finished_at |
@@ -88,6 +88,7 @@ SQLite, STRICT tables, WAL, foreign keys on. The source of truth is
 | `products` | sku, name, normalized_name, base_unit, source_row_id |
 | `product_cost_history` | product_id, vendor_id, bill_line_id, effective_on, unit_cost_micro, base_unit, source_row_id |
 | `inventory_snapshots` | product_id, location_id, counted_on, quantity_micro, unit, source_row_id |
+| `recipe_lines` (0090) | item_product_id, ingredient_product_id, quantity_micro (for one sold item), unit, source_row_id; one line for each item and ingredient |
 | `recurring_series` | merchant_key, display_name, category_id, vendor_id, cadence, interval_days, typical_minor, last_minor, currency, last_seen_on, next_expected_on, contract_renews_on, classification, note, detection_reason, confidence_ppm, created_at |
 | `recurring_occurrences` | series_id, bank_transaction_id, occurred_on, amount_minor |
 | `category_rules` | category_id, field, pattern, match_type, priority, enabled, source, created_at |
@@ -137,6 +138,7 @@ The tables above include what these add.
 | `0070_integration` | `bill_duplicate_marks`, an index on `sales (business_id, order_ref)` and two partial indexes on `source_rows` for the linking step after an import. |
 | `0080_deposit_status` | The view `v_deposit_status`, the one definition of whether a deposit is confirmed, suggested or unexplained. |
 | `0081_row_corrections` | `row_corrections`. |
+| `0090_recipes` | `recipe_lines`. |
 
 ## Search and bookkeeping tables
 
@@ -146,7 +148,7 @@ Each search table is an FTS5 index with one `text` column; its row id is the rec
 |---|---|
 | `fts_bank_transactions` | text: description, counterparty, reference |
 | `fts_invoices` | text: number, customer name, notes |
-| `fts_bills` | text: number, normalised number, vendor name |
+| `fts_bills` | text: number, normalized number, vendor name |
 | `fts_vendors` | text: name |
 | `fts_customers` | text: name, email |
 | `fts_files` | text: file name |

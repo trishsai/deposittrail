@@ -162,22 +162,26 @@ impl Money {
         let exp = exponent(&self.currency);
         let scale = 10u64.pow(exp);
         let abs = self.minor.unsigned_abs();
-        let digits = (abs / scale).to_string();
-        let mut out = String::new();
-        if self.minor < 0 {
-            out.push('-');
-        }
-        for (i, c) in digits.chars().enumerate() {
-            if i > 0 && (digits.len() - i) % 3 == 0 {
-                out.push(',');
-            }
-            out.push(c);
-        }
+        let sign = if self.minor < 0 { "-" } else { "" };
+        let mut out = format!("{sign}{}", grouped(abs / scale));
         if exp > 0 {
             out.push_str(&format!(".{:0width$}", abs % scale, width = exp as usize));
         }
         out
     }
+}
+
+/// Digits in threes: `12,345`.
+pub(crate) fn grouped(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 
 impl std::fmt::Display for Money {

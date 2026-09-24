@@ -1,6 +1,6 @@
 # Import formats
 
-What DepositTrail reads, how it recognises each file, and what it does when something is unclear.
+What DepositTrail reads, how it recognizes each file, and what it does when something is unclear.
 Code: `crates/dt-core/src/ingest/`.
 
 ## Where the header names come from
@@ -77,7 +77,7 @@ system's text recognition (macOS Vision, Windows.Media.Ocr). Page images are dra
 operating system.
 
 Every value has a page, a region, the original text and a confidence. A record is created when the
-values it needs are certain (0.9 or above) or confirmed. Recognised (scanned) text is never
+values it needs are certain (0.9 or above) or confirmed. Recognized (scanned) text is never
 certain enough on its own. Correcting a value updates the record.
 
 | Document | Fields | Creates |
@@ -96,7 +96,7 @@ suggested with a lower confidence.
 
 ### Bank
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `posted_on` | yes | date, posted date, posting date, post date, transaction date, trans date, buchungstag, booking date, value date, datum, fecha |
 | `description` | yes | description, transaction description, details, memo, narrative, payee, name, buchungstext, verwendungszweck, beschreibung, particulars |
@@ -105,7 +105,7 @@ suggested with a lower confidence.
 | `credit` |  | credit, deposit, deposits, credit amount, money in, paid in, payment |
 | `balance` |  | balance, running balance, running bal, ledger balance, available balance, saldo |
 | `reference` |  | reference, reference number, ref, ref number, transaction id, fitid, confirmation number, referenz |
-| `check_number` |  | check number, check no, check, cheque number, check or slip |
+| `check_number` |  | check number, check no, check, check number, check or slip |
 | `txn_type` |  | type, transaction type, trans type |
 | `counterparty` |  | counterparty, merchant, merchant name, payer, beneficiary |
 | `currency` |  | currency, currency code, waehrung |
@@ -114,7 +114,7 @@ suggested with a lower confidence.
 
 ### Square transactions
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `date` | yes | date, transaction date |
 | `time` |  | time |
@@ -143,7 +143,7 @@ suggested with a lower confidence.
 
 ### Square transfers
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `deposit_date` | yes | deposit date, transfer date, sent date, date |
 | `arrival_date` |  | arrival date, expected deposit date, estimated arrival, estimated arrival date |
@@ -158,7 +158,7 @@ suggested with a lower confidence.
 
 ### Square items
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `date` | yes | date |
 | `item` | yes | item, item name |
@@ -172,7 +172,7 @@ suggested with a lower confidence.
 
 ### Stripe balance
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `id` | yes | balance transaction id, id |
 | `type` | yes | reporting category, type |
@@ -190,7 +190,7 @@ suggested with a lower confidence.
 
 ### Stripe payouts
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `id` | yes | id, payout id |
 | `amount` | yes | amount, gross, net |
@@ -202,7 +202,7 @@ suggested with a lower confidence.
 
 ### Stripe payments
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `id` | yes | id |
 | `created` | yes | created date utc, created utc, created |
@@ -219,7 +219,7 @@ suggested with a lower confidence.
 
 ### Stripe refunds
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `id` | yes | id, refund id |
 | `charge` |  | charge, charge id, source |
@@ -231,7 +231,7 @@ suggested with a lower confidence.
 
 ### Stripe disputes
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `id` | yes | id, dispute id |
 | `charge` |  | charge, charge id |
@@ -246,7 +246,7 @@ suggested with a lower confidence.
 
 ### Invoices
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `number` | yes | invoice number, invoice no, invoice, number, doc number, num |
 | `customer` | yes | customer, customer name, client, bill to |
@@ -261,7 +261,7 @@ suggested with a lower confidence.
 
 ### Customer payments
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `received` | yes | payment date, date received, received, received on, date |
 | `customer` | yes | customer, customer name, payer, received from |
@@ -273,7 +273,7 @@ suggested with a lower confidence.
 
 ### Vendor bills
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `vendor` | yes | vendor, vendor name, supplier, payee |
 | `number` |  | bill number, bill no, invoice number, invoice no, number |
@@ -290,7 +290,7 @@ suggested with a lower confidence.
 
 ### Vendor bill lines
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `vendor` | yes | vendor, vendor name, supplier |
 | `number` | yes | bill number, bill no, invoice number |
@@ -307,7 +307,7 @@ suggested with a lower confidence.
 
 ### Vendor credits
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `vendor` | yes | vendor, vendor name, supplier |
 | `number` |  | credit number, credit memo, credit no, number |
@@ -319,7 +319,7 @@ suggested with a lower confidence.
 
 ### Purchase orders
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `po_number` | yes | po number, po no, po, purchase order |
 | `vendor` | yes | vendor, vendor name, supplier |
@@ -337,7 +337,7 @@ suggested with a lower confidence.
 
 ### Receiving
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `number` | yes | receipt number, receiving number, receipt no, receipt, grn |
 | `vendor` | yes | vendor, vendor name, supplier |
@@ -352,7 +352,7 @@ suggested with a lower confidence.
 
 ### Products
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `sku` |  | sku, item code |
 | `name` | yes | product name, name, product, item |
@@ -360,7 +360,7 @@ suggested with a lower confidence.
 
 ### Inventory
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `counted_on` | yes | count date, counted on, counted, as of, date |
 | `sku` |  | sku, item code |
@@ -369,9 +369,35 @@ suggested with a lower confidence.
 | `unit` |  | unit, uom |
 | `location` |  | location |
 
+### Recipes
+
+Optional. One row for each ingredient of each item sold. The item and the ingredient are
+products that are already imported, given by name or item code.
+
+| Field | Required | Headers recognized |
+|---|---|---|
+| `item` | one of these two | item sold, sold item, menu item, made item |
+| `item_sku` | one of these two | item sold code, item code, item sku |
+| `ingredient` | one of these two | ingredient, ingredient name |
+| `ingredient_sku` | one of these two | ingredient code, ingredient sku |
+| `quantity` | yes | quantity, qty, recipe quantity |
+| `unit` | yes | unit, uom |
+| `makes` |  | makes, yield, servings |
+
+`makes` is how many sold items the quantity makes, 1 when empty. The quantity is stored for one
+item in the ingredient's own unit (its unit in the product list, else in the latest count), in
+millionths. Units that can be turned into one another: mg, g, kg, oz, lb; ml, l, tsp, tbsp,
+fl oz, cup, pt, qt, gal (US); each and dozen. `oz` is a weight; liquid ounces are `fl oz`. An
+ingredient can have a recipe of its own (dough, then bread); its recipe is for one of its own
+unit.
+
+A row is rejected, with the reason, when a product does not exist, the quantity or `makes` is not
+a number above zero, the unit cannot be turned into the ingredient's, or the line would make a
+loop. A second line for the same item and ingredient is held for review when its figures differ.
+
 ### Generic
 
-| Field | Required | Headers recognised |
+| Field | Required | Headers recognized |
 |---|---|---|
 | `date` | yes | date, transaction date, sale date, batch date, settle date, business date |
 | `transaction_id` |  | transaction id, txn id, trans id, receipt, reference |

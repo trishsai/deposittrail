@@ -3,7 +3,7 @@
 //! Paid means a bank payment was observed (a confirmed bill payment); approving a bill pays
 //! nothing. A probable duplicate is reported, never removed.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -14,12 +14,13 @@ use crate::api::types::{
     BillStatus, BillSummary, BillsListReq, BusinessIdReq, CreditRow, Decision, DecisionState,
     Drill, DuplicateGroup, DuplicateKind, IdReq, LineDifference, PdfFieldsReq, PriceChange,
     PricePoint, PriorBill, ProductImpact, ProductImpactReq, RecordRef, RefKind, ReorderRow,
-    RowPage, RowSet, RowsQueryReq, Surcharge, ThreeWay, ThreeWayLine, ThreeWayReq,
+    RowPage, RowSet, RowsQueryReq, Surcharge, ThreeWay, ThreeWayLine, ThreeWayReq, UsedIn,
 };
 use crate::context::Ctx;
-use crate::dates::{add_days, days_between, iso, short, short_iso, spoken_iso};
+use crate::dates::{add_days, days_between, iso, short, short_iso};
 use crate::error::{ApiError, ApiResult};
-use crate::money::exponent;
+use crate::money::{exponent, grouped};
+use crate::recipes;
 use crate::shared::{decode_cursor, encode_cursor, page_limit, source_refs};
 use crate::support::{self, Biz, Finding, Row};
 
@@ -646,8 +647,9 @@ struct Price {
     lump: bool,
 }
 
-/// (vendor, item key, base unit) to its prices, oldest first. Duplicate copies are skipped.
-fn price_history<'a>(
+/// (vendor, item key, base unit) to every line that bought it, oldest first. Duplicate copies are
+/// skipped.
+fn purchases<'a>(
     biz: &Biz,
     book: &'a Book,
 ) -> BTreeMap<(i64, String, String), (&'a str, Vec<Price>)> {
@@ -686,6 +688,17 @@ fn price_history<'a>(
     }
     for (_, list) in out.values_mut() {
         list.sort_by_key(|p| (p.on, p.bill));
+    }
+    out
+}
+
+/// [`purchases`] without the lines whose price may be a total.
+fn price_history<'a>(
+    biz: &Biz,
+    book: &'a Book,
+) -> BTreeMap<(i64, String, String), (&'a str, Vec<Price>)> {
+    let mut out = purchases(biz, book);
+    for (_, list) in out.values_mut() {
         // Something normally bought several at a time: a lone "1" cannot be told apart from
         // a total, so it is not compared.
         let several = |p: &Price| !p.lump && p.base_quantity > p.pack.unwrap_or(1_000_000);
@@ -1866,6 +1879,14 @@ pub fn product_impact(ctx: &Ctx, req: ProductImpactReq) -> ApiResult<Avail<Vec<P
         let book = Book::load(c, &biz)?;
         let mut out = Vec::new();
         let history = price_history(&biz, &book);
+        let recipes = recipes::Book::load(c, biz.id)?;
+        let ever_sold: HashSet<i64> = c
+            .prepare(
+                "SELECT DISTINCT product_id FROM sale_items
+                 WHERE business_id = ?1 AND product_id IS NOT NULL",
+            )?
+            .query_map([biz.id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
         for change in price_changes_in(&biz, &book) {
             let Some(product) = change.product else { continue };
             if req.product_id.is_some_and(|p| p != product.id) {
@@ -1874,7 +1895,16 @@ pub fn product_impact(ctx: &Ctx, req: ProductImpactReq) -> ApiResult<Avail<Vec<P
             let key =
                 (change.vendor.id, format!("product:{}", product.id), change.base_unit.clone());
             let quantity = history.get(&key).map(|(_, list)| monthly_impact(&biz, list, 0).0);
+            let used_in = used_in(
+                &recipes,
+                &ever_sold,
+                &names,
+                product.id,
+                &change.base_unit,
+                (change.previous_unit_micro, change.current_unit_micro),
+            );
             out.push(ProductImpact {
+                used_in,
                 product,
                 name: names.get(&product.id).cloned().unwrap_or_default(),
                 base_unit: change.base_unit,
@@ -1888,6 +1918,48 @@ pub fn product_impact(ctx: &Ctx, req: ProductImpactReq) -> ApiResult<Avail<Vec<P
         }
         Ok(Avail::Ok { data: out })
     })
+}
+
+/// The sold items made with a product, at the two prices of one `bill_unit` of it. Something
+/// only ever made on the way to another item is left out.
+fn used_in(
+    recipes: &recipes::Book,
+    ever_sold: &HashSet<i64>,
+    names: &HashMap<i64, String>,
+    product: i64,
+    bill_unit: &str,
+    (previous, current): (i64, i64),
+) -> Vec<UsedIn> {
+    let Some(unit) = recipes.unit_of(product) else { return Vec::new() };
+    let priced = recipes::factors(unit, bill_unit);
+    let mut out: Vec<UsedIn> = recipes
+        .per_item(product)
+        .into_iter()
+        .filter(|(item, _)| !recipes.is_ingredient(*item) || ever_sold.contains(item))
+        .map(|(item, quantity)| {
+            let cost = |price: i64| {
+                let (from, to) = priced?;
+                let value = recipes::scaled(
+                    i128::from(quantity).checked_mul(from)?,
+                    i128::from(price),
+                    to.checked_mul(MICRO)?,
+                )?;
+                i64::try_from(value).ok()
+            };
+            let (before, now) = (cost(previous), cost(current));
+            UsedIn {
+                item: RecordRef { kind: RefKind::Product, id: item },
+                name: names.get(&item).cloned().unwrap_or_default(),
+                quantity_micro: quantity,
+                unit: unit.to_string(),
+                previous_cost_micro: before,
+                current_cost_micro: now,
+                difference_micro: before.zip(now).and_then(|(b, n)| n.checked_sub(b)),
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| (&a.name, a.item.id).cmp(&(&b.name, b.item.id)));
+    out
 }
 
 /// Weeks of stock to hold after reordering.
@@ -1940,57 +2012,113 @@ pub fn reorder_view(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Avail<Vec<Reorde
             }
         }
         let book = Book::load(c, &biz)?;
-        let from = iso(add_days(biz.as_of, -55)?);
-        let today = iso(biz.as_of);
+        let purchases = purchases(&biz, &book);
+        let recipes = recipes::Book::load(c, biz.id)?;
+        let window = (add_days(biz.as_of, -55)?, biz.as_of);
+        let (from, today) = (iso(window.0), iso(window.1));
+        let sold: HashMap<i64, i64> = c
+            .prepare(
+                "SELECT i.product_id, SUM(i.quantity_micro) FROM sale_items i
+                 JOIN sales s ON s.id = i.sale_id
+                 WHERE i.business_id = ?1 AND i.product_id IS NOT NULL AND s.status <> 'voided'
+                   AND s.sold_date BETWEEN ?2 AND ?3
+                 GROUP BY i.product_id",
+            )?
+            .query_map(params![biz.id, from, today], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut known = HashMap::new();
         let scale = 10_i128.pow(exponent(&biz.currency));
         let mut out = Vec::new();
         for (id, name, on_hand, counted_on, unit) in by_product {
-            let sold: Option<i64> = c.query_row(
-                "SELECT SUM(i.quantity_micro) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.business_id = ?1 AND i.product_id = ?2 AND s.status <> 'voided'
-                   AND s.sold_date BETWEEN ?3 AND ?4",
-                params![biz.id, id, from, today],
-                |r| r.get(0),
-            )?;
-            let weekly = sold.filter(|s| *s > 0).and_then(|s| support::div_round(i128::from(s), 8));
-            // The latest price paid for one counted unit.
-            let price = book
-                .distinct()
-                .flat_map(|b| b.lines.iter().map(move |l| (b.issued, b.id, l)))
-                .filter(|(_, _, l)| l.product == Some(id) && l.kind == "item")
-                .max_by_key(|(on, bill, _)| (*on, *bill))
-                .and_then(|(_, _, l)| l.order_price_micro(&biz.currency));
+            let unit = unit.unwrap_or_else(|| "unit".into());
+            let usage = usage(&recipes, &sold, &mut known, id, &unit);
+            let weekly = match usage {
+                Usage::Sales(total) | Usage::Recipe(total) => {
+                    support::div_round(total, 8 * MICRO).filter(|w| *w > 0)
+                }
+                _ => None,
+            };
+            // Sales and recipes leave out what is sold without a list of items. When far more was
+            // bought than they explain, the pace of buying is the better guide.
+            let explained = weekly;
+            let billed: Vec<&Price> = purchases
+                .values()
+                .flat_map(|(_, list)| list)
+                .filter(|p| p.product == Some(id))
+                .collect();
+            let (bought, left_out) = bought(&billed, &unit, window);
+            let by_buying = explained
+                .zip(bought)
+                .is_some_and(|(e, b)| i128::from(b) * 2 > i128::from(e) * 8 * 3);
+            let weekly = if by_buying {
+                bought.and_then(|b| support::div_round(i128::from(b), 8))
+            } else {
+                explained
+            };
+            let price = stock_price(&billed, &unit);
             let suggested = weekly.map(|w| {
                 let short = w.saturating_mul(TARGET_WEEKS).saturating_sub(on_hand).max(0);
                 // Whole units only.
-                (short + 999_999) / 1_000_000 * 1_000_000
+                short.saturating_add(999_999) / 1_000_000 * 1_000_000
             });
-            let cost = suggested.zip(price).and_then(|(q, p)| {
-                support::div_round(i128::from(q) * i128::from(p) * scale, MICRO * MICRO)
+            let cost = suggested.zip(price.as_ref()).and_then(|(q, p)| {
+                support::div_round(i128::from(q) * i128::from(p.micro) * scale, MICRO * MICRO)
             });
-            let basis = match weekly {
-                Some(_) => format!(
-                    "Stock counted on {}. Weekly use is units sold from {} to {} divided by 8. \
-                     The suggestion restores {TARGET_WEEKS} weeks of cover{}.",
-                    spoken_iso(&counted_on.to_string(), biz.as_of),
-                    short_iso(&from.to_string(), biz.as_of),
-                    short_iso(&today.to_string(), biz.as_of),
-                    if price.is_some() {
-                        ", priced at the latest bill"
-                    } else {
-                        "; no bill gives a price"
-                    }
-                ),
-                None => format!(
-                    "Stock counted on {}. No sales of this item are imported for the last 8 \
-                     weeks, so no usage is estimated.",
-                    spoken_iso(&counted_on.to_string(), biz.as_of)
-                ),
+            let counted = short_iso(&counted_on.to_string(), biz.as_of);
+            let priced = match &price {
+                Some(p) => {
+                    let as_one = p
+                        .one_as_item
+                        .map_or_else(String::new, |u| format!(", with one {u} taken as one item"));
+                    format!(" Cost at the {} bill{as_one}.", short(p.on, biz.as_of))
+                }
+                None if billed.is_empty() => " No bill gives a price.".into(),
+                None => format!(" No bill gives a price per {unit}."),
             };
+            let missing = match left_out {
+                0 => String::new(),
+                1 => " One delivery is left out: its bill does not say how much was in it.".into(),
+                n => {
+                    format!(" {n} deliveries are left out: their bills do not say how much was in them.")
+                }
+            };
+            let amount = |micro: Option<i64>| {
+                let whole = support::div_round(i128::from(micro.unwrap_or(0)), MICRO).unwrap_or(0);
+                let whole = grouped(whole.unsigned_abs());
+                if unit == "each" { whole } else { format!("{whole} {unit}") }
+            };
+            let weekly_basis = match (&usage, weekly) {
+                (_, Some(_)) if by_buying => format!(
+                    "Weekly use is from {} bought over 8 weeks, as the items sold explain only {}.\
+                     {missing}{priced}",
+                    amount(bought),
+                    amount(explained.map(|e| e.saturating_mul(8))),
+                ),
+                (Usage::Recipe(_), Some(_)) => format!(
+                    "Weekly use is an estimate from your recipes and 8 weeks of items sold, without \
+                     waste or staff meals.{priced}"
+                ),
+                (_, Some(_)) => format!("Weekly use is from units sold over 8 weeks.{priced}"),
+                (Usage::Mismatch(recipe_unit), None) => format!(
+                    "It is counted in {unit} and the recipe file uses {recipe_unit}, so no usage is \
+                     estimated."
+                ),
+                (Usage::TooLarge, None) => {
+                    "The use is too large to add up, so none is estimated.".into()
+                }
+                (_, None) if recipes.is_ingredient(id) => {
+                    "Nothing made with it was sold in the last 8 weeks, so no usage is estimated."
+                        .into()
+                }
+                (_, None) => "No sales of this item are imported for the last 8 weeks, so no usage \
+                              is estimated."
+                    .into(),
+            };
+            let basis = format!("Counted {counted}. {weekly_basis}");
             out.push(ReorderRow {
                 product: RecordRef { kind: RefKind::Product, id },
                 name,
-                unit: unit.unwrap_or_else(|| "unit".into()),
+                unit,
                 on_hand_micro: on_hand,
                 counted_on,
                 weekly_usage_micro: weekly,
@@ -2002,6 +2130,106 @@ pub fn reorder_view(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Avail<Vec<Reorde
         }
         Ok(Avail::Ok { data: out })
     })
+}
+
+/// What the stock went into over the period, in millionths of millionths of the counted unit.
+enum Usage {
+    /// Only its own sales.
+    Sales(i128),
+    /// Its own sales and what the recipe file says went into other items sold.
+    Recipe(i128),
+    /// The recipe's unit cannot be turned into the counted one.
+    Mismatch(String),
+    TooLarge,
+}
+
+fn usage(
+    recipes: &recipes::Book,
+    sold: &HashMap<i64, i64>,
+    known: &mut HashMap<i64, Option<i128>>,
+    product: i64,
+    unit: &str,
+) -> Usage {
+    let own = i128::from(sold.get(&product).copied().unwrap_or(0)) * MICRO;
+    let Some(recipe_unit) = recipes.unit_of(product) else { return Usage::Sales(own) };
+    let Some(made) = recipes.demand(product, sold, known).and_then(|d| d.checked_sub(own)) else {
+        return Usage::TooLarge;
+    };
+    if made <= 0 {
+        return Usage::Sales(own);
+    }
+    let Some((from, to)) = recipes::factors(recipe_unit, unit) else {
+        return Usage::Mismatch(recipe_unit.to_string());
+    };
+    recipes::scaled(made, from, to)
+        .and_then(|made| made.checked_add(own))
+        .map_or(Usage::TooLarge, Usage::Recipe)
+}
+
+/// What one counted unit of a product costs.
+struct StockPrice<'a> {
+    /// Millionths of a major unit.
+    micro: i64,
+    on: Date,
+    /// The "bag" or "jar" taken as one item, when the bill does not say what is in it.
+    one_as_item: Option<&'a str>,
+}
+
+impl Price {
+    /// The bill names what was ordered or how much is in it. A bare "14" could be eggs or cases.
+    fn says_how_much(&self) -> bool {
+        self.pack.is_some() || self.order_unit.as_deref().is_some_and(|u| !u.trim().is_empty())
+    }
+
+    fn per(&self, unit: &str) -> Option<i64> {
+        if let Some((counted, billed)) = recipes::factors(unit, &self.base_unit) {
+            return i64::try_from(recipes::scaled(i128::from(self.unit_micro), counted, billed)?)
+                .ok();
+        }
+        // Counted in the bags or cases it is ordered in.
+        let ordered = self.order_unit.as_deref()?;
+        ordered.trim().eq_ignore_ascii_case(unit.trim()).then_some(self.order_price_micro)
+    }
+}
+
+/// The latest price of one `unit` from a bill that says how much it was for. When none does,
+/// stock counted in items takes one of what was ordered as one item. One of something alone on its
+/// bill comes last: its price may be a total.
+fn stock_price<'a>(billed: &[&'a Price], unit: &str) -> Option<StockPrice<'a>> {
+    let stated = billed
+        .iter()
+        .filter(|p| p.says_how_much())
+        .filter_map(|p| Some((*p, p.per(unit)?)))
+        .max_by_key(|(p, _)| (!p.lump, p.on, p.bill));
+    if let Some((p, micro)) = stated {
+        return Some(StockPrice { micro, on: p.on, one_as_item: None });
+    }
+    let p = billed
+        .iter()
+        .filter(|p| p.pack.is_none() && recipes::factors("each", unit) == Some((1, 1)))
+        .max_by_key(|p| (!p.lump, p.on, p.bill))?;
+    Some(StockPrice {
+        micro: p.order_price_micro,
+        on: p.on,
+        one_as_item: p.order_unit.as_deref().filter(|u| !u.trim().is_empty()),
+    })
+}
+
+/// How much of a product came in between two days, in millionths of `unit`, and how many
+/// deliveries that leaves out because their bills do not say how much was in them. One delivery
+/// says nothing about pace.
+fn bought(billed: &[&Price], unit: &str, (from, to): (Date, Date)) -> (Option<i64>, usize) {
+    let within: Vec<&&Price> = billed.iter().filter(|p| p.on >= from && p.on <= to).collect();
+    let amounts: Vec<i64> = within
+        .iter()
+        .filter(|p| p.says_how_much())
+        .filter_map(|p| {
+            let (from, to) = recipes::factors(&p.base_unit, unit)?;
+            i64::try_from(recipes::scaled(i128::from(p.base_quantity), from, to)?).ok()
+        })
+        .collect();
+    let total = amounts.iter().try_fold(0_i64, |sum, a| sum.checked_add(*a));
+    (total.filter(|_| amounts.len() > 1), within.len() - amounts.len())
 }
 
 /// Rows for the VendorBills row sets, called by `transactions::rows_query`.

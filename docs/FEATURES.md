@@ -78,7 +78,7 @@ functions in the file given.
 | Calendar of money in and out, confirmed or estimated | Done | | `app/src/sections/cash/Cash.svelte` |
 | Collision weeks | Done | | `crates/dt-core/tests/cash.rs` `collision_weeks_run_monday_to_sunday` |
 | Outlook with stated, editable assumptions | Done | A scenario, not a promised balance. | `crates/dt-core/tests/cash.rs` `outlook_matches_the_hand_worked_balances` |
-| Can we pay this bill on a date, a late customer, costs rising | Done | Fixed forms, not free-text questions. | `crates/dt-core/tests/cash.rs` `can_we_pay_yes_tight_and_no` |
+| Can we pay this bill on a date, a late customer, costs rising | Done | Asked in forms on the cash screen, or in plain words in an investigation. A question saves no scenario. | `crates/dt-core/tests/cash.rs` `can_we_pay_yes_tight_and_no`, `crates/dt-core/tests/agent_questions.rs` |
 | Why sales are up but cash is tight | Done | Start balance plus signed steps equals the end balance. | `crates/dt-core/tests/cash.rs` `bridge_steps_sum_exactly_with_the_remainder_shown` |
 
 ## Receivables
@@ -99,8 +99,8 @@ functions in the file given.
 | Mark a bill as a copy so it stops counting | Done | The duplicate view keeps one bill and marks the others as copies; it can be undone. | `crates/dt-core/tests/payables.rs` `a_bill_marked_as_a_copy_stops_counting_until_the_mark_is_undone` |
 | Purchase order, receiving and bill compared | Done | | `crates/dt-core/tests/payables.rs` `s15_three_way_difference_is_two_bags` |
 | Unit price per base unit, pack-size changes and new surcharges | Done | On the sample only the planted flour rise is reported, and the new fuel surcharge is found. | `crates/dt-core/tests/engine_corrections.rs` `the_screens_say_only_what_the_records_support` |
-| Supplier price changes on the products affected | Partial | Shown per purchased item; there is no link to what the bakery sells. | `app/src/sections/moneyout/StockSheet.svelte` |
-| Reorder cash view from stock and sales history | Partial | Stock is shown; with the sample no item has sales, so no usage or cost is estimated. | `crates/dt-core/tests/payables.rs` `reorder_view_uses_only_counted_stock_and_item_sales` |
+| Supplier price changes on the products affected | Done | With an optional recipe file, each sold item shows its ingredient cost before and now. No cost where the bill's unit cannot be turned into the recipe's. No margin claims. | `crates/dt-core/tests/recipes.rs` `an_ingredient_made_from_a_recipe_is_followed_down` |
+| Reorder cash view from stock and sales history | Done | Use of an ingredient is estimated from the recipe file and items sold, or from what was bought when sales explain too little of it. Waste and staff meals are not in the recipe estimate. | `crates/dt-core/tests/recipes.rs` `use_comes_from_items_sold_and_is_priced_by_the_unit_counted` |
 
 ## Recurring charges and disputes
 
@@ -115,7 +115,8 @@ functions in the file given.
 
 | Feature | Status | Note | Proof |
 |---|---|---|---|
-| Evidence-led answers by built-in rules, with amounts, sources and a next step | Done | The brief's example questions were all answered without a model. | `crates/dt-core/tests/agent.rs` |
+| Evidence-led answers by built-in rules, with amounts, sources and a next step | Done | The brief's example questions were all answered without a model. | `crates/dt-core/tests/agent.rs`, `crates/dt-core/tests/agent_sample.rs` |
+| Plain questions about paying, what-ifs, chasing, doubled bills, why cash is tight, what was spent, how long the cash lasts and what stock to order | Done | Understood by a fixed table of words, so unusual phrasing may not be. It then says so and gives examples. | `crates/dt-core/tests/agent_plan.rs`, `crates/dt-core/tests/agent_questions.rs` |
 | Says what data is missing | Done | | `crates/dt-core/tests/agent.rs` `empty_data_says_what_to_import_instead_of_zero` |
 | Read-only tools; a change needs approval and is logged | Done | | `crates/dt-core/tests/agent.rs` `tools_can_read_views_and_nothing_else` |
 | Free local model on demand, checked against the records, then unloaded | Done | Run with Ollama and `qwen3.5:4b` on a Mac: started for the question, stopped mid-answer, started again and unloaded. Not run on Windows. | `crates/dt-core/tests/agent_real.rs` |
@@ -136,7 +137,7 @@ functions in the file given.
 |---|---|---|---|
 | Account and card numbers masked before storage | Done | | `crates/dt-core/tests/ingest.rs` `card_and_account_numbers_never_reach_disk` |
 | Encrypted backup, restore, export and delete a business | Done | | `crates/dt-core/tests/portability.rs` |
-| Sample business with every planted problem, loaded through the normal import | Done | 47 files. | `crates/dt-core/tests/sample_business.rs` |
+| Sample business with every planted problem, loaded through the normal import | Done | 48 files. | `crates/dt-core/tests/sample_business.rs` |
 | Sample tour | Done | Seventeen stops. | `app/src/lib/tour/Tour.svelte` |
 | Figures checked apart from the engine | Done | See [testing](TESTING.md). | `scripts/verify_sample.py` |
 | Public explanation website | Partial | The source is here; a published address was not checked. | `site/README.md` |

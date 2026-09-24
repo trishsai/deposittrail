@@ -40,5 +40,5 @@ cd app && npm run check && npm run format:check && npm run build
   `python3 scripts/verify_sample.py`.
 - Write interface text in plain words and sentence case.
 
-Contributions are under the [MIT licence](LICENSE). Report security problems as described in
+Contributions are under the [MIT license](LICENSE). Report security problems as described in
 [SECURITY.md](SECURITY.md).

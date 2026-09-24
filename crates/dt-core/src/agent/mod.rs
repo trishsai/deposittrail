@@ -216,8 +216,9 @@ fn ask_model(
     draft: &mut rules::Draft,
     cancel: &dyn Fn() -> bool,
 ) -> ApiResult<Option<String>> {
-    // With nothing found there is nothing to explain, so no model is loaded.
-    if draft.findings.is_empty() {
+    // With nothing found there is nothing to explain, and a question the rules did not
+    // understand must not be answered with something else, so no model is loaded.
+    if draft.findings.is_empty() || draft.intent == rules::Intent::NotUnderstood {
         return Ok(None);
     }
     let _turn = MODEL_TURN.lock().unwrap_or_else(|e| e.into_inner());
@@ -446,6 +447,9 @@ pub fn investigation_list(ctx: &Ctx, req: BusinessIdReq) -> ApiResult<Vec<Invest
     })
 }
 
+const BILLS_QUESTION: &str = "What bills could hurt next week's cash balance?";
+const TRANSFER_QUESTION: &str = "Which invoices might the latest transfer pay?";
+
 /// Op `suggested_questions`. Questions that fit a record or the business.
 pub fn suggested_questions(
     ctx: &Ctx,
@@ -492,10 +496,7 @@ pub fn suggested_questions(
             ("sales WHERE 1", "Why did I receive less than I sold yesterday?"),
             ("payouts WHERE 1", "Is any payout missing?"),
             ("processor_fees WHERE 1", "Which fees changed this quarter?"),
-            (
-                "vendor_bills WHERE status <> 'paid'",
-                "What bills could hurt next week's cash balance?",
-            ),
+            ("vendor_bills WHERE status <> 'paid'", BILLS_QUESTION),
             ("vendor_bill_lines WHERE 1", "Are any supplier prices rising?"),
             (
                 "chargebacks WHERE status = 'needs_response'",
@@ -505,13 +506,35 @@ pub fn suggested_questions(
                 "bank_transactions WHERE amount_minor < 0",
                 "Which subscriptions became more expensive?",
             ),
-            (
-                "customer_invoices WHERE status IN ('open','partial')",
-                "Which invoices might the latest transfer pay?",
-            ),
+            ("customer_invoices WHERE status IN ('open','partial')", TRANSFER_QUESTION),
         ] {
             if has(from)? {
                 out.push(ask(question));
+            }
+        }
+        // Two of the examples name someone from the business, when there is someone to name.
+        let name = |sql: &str| -> ApiResult<Option<String>> {
+            Ok(c.query_row(sql, [req.business_id], |r| r.get::<_, String>(0))
+                .optional()?
+                .map(|n| tools::clean(&n, 60)))
+        };
+        let vendor = name(
+            "SELECT v.name FROM vendor_bills b JOIN vendors v ON v.id = b.vendor_id
+             WHERE b.business_id = ?1 AND b.status IN ('received','approved','scheduled','partial')
+             ORDER BY b.due_on, b.id LIMIT 1",
+        )?;
+        let customer = name(
+            "SELECT c.name FROM customer_invoices i JOIN customers c ON c.id = i.customer_id
+             WHERE i.business_id = ?1 AND i.status IN ('open','partial')
+             GROUP BY c.id ORDER BY sum(i.amount_minor) DESC, c.id LIMIT 1",
+        )?;
+        for (replaces, question) in [
+            (BILLS_QUESTION, vendor.map(|v| format!("Can we pay {v} on Friday?"))),
+            (TRANSFER_QUESTION, customer.map(|c| format!("What if {c} pays two weeks late?"))),
+        ] {
+            let at = out.iter().position(|q| q.question == replaces);
+            if let (Some(at), Some(question)) = (at, question) {
+                out[at] = ask(&question);
             }
         }
         Ok(out)
