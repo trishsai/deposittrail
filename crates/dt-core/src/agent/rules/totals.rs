@@ -159,12 +159,22 @@ pub(super) fn spent(case: &mut Case<'_>) -> ApiResult<()> {
         let m = case.money(before);
         said.push_str(&format!(" From {from} to {to} it was {m}."));
     }
+    if parts.len() > 1 {
+        let m = case.money(total);
+        case.find(format!("In all: {m}."), Some(total), Confidence::High, Vec::new());
+    }
     for p in &parts {
         let amount = int(p, "amount_minor");
         let m = case.money(amount);
-        let n = case.count(usize::try_from(int(p, "count")).unwrap_or(0), "payment", "payments");
+        let n = usize::try_from(int(p, "count")).unwrap_or(0);
+        let fees = p["fees"] == json!(true);
+        let n = if fees {
+            case.count(n, "charge", "charges")
+        } else {
+            case.count(n, "payment", "payments")
+        };
         let name = text(p, "name").to_string();
-        let cites = list(&p["records"])
+        let cites: Vec<Cite> = list(&p["records"])
             .iter()
             .filter_map(|r| {
                 Some(Cite {
@@ -175,7 +185,13 @@ pub(super) fn spent(case: &mut Case<'_>) -> ApiResult<()> {
                 })
             })
             .collect();
-        case.find(format!("{name}: {m}, {n}."), Some(amount), Confidence::High, cites);
+        let shown = match cites.len() {
+            few if few > 1 && int(p, "count") > i64::try_from(few).unwrap_or(0) => {
+                format!(" The {few} largest are below.")
+            }
+            _ => String::new(),
+        };
+        case.find(format!("{name}: {m}, {n}.{shown}"), Some(amount), Confidence::High, cites);
     }
     let loose = int(&out, "uncategorized_minor");
     if whole && loose != 0 {
@@ -335,8 +351,21 @@ pub(super) fn stock(case: &mut Case<'_>) -> ApiResult<()> {
         .collect();
     let asked = !named.is_empty();
     let items = if asked { named } else { all };
+    let costs: Vec<Option<i64>> = items
+        .iter()
+        .filter(|i| opt(i, "order_micro").is_some_and(|q| q > 0))
+        .map(|i| opt(i, "cost_minor"))
+        .collect();
+    let cost: i64 = costs.iter().flatten().sum();
+    let mut order = String::new();
+    if items.len() > 1 && cost > 0 {
+        let least = if costs.iter().any(Option::is_none) { "at least" } else { "about" };
+        let m = case.money(cost);
+        order = format!("Bringing all of it back to 4 weeks of use costs {least} {m}.");
+        case.find(order.clone(), Some(cost), Confidence::Medium, Vec::new());
+    }
     let mut lines = Vec::new();
-    for i in items.iter().take(8) {
+    for i in items.iter().take(12) {
         let unit = match text(i, "unit") {
             "each" | "" => String::new(),
             u => format!(" {u}"),
@@ -375,21 +404,24 @@ pub(super) fn stock(case: &mut Case<'_>) -> ApiResult<()> {
     case.draft.headline = match &lines[..] {
         [] => "No stock count has been imported.".into(),
         [one] => one.3.clone(),
-        _ if asked => lines.iter().map(|l| l.3.as_str()).collect::<Vec<_>>().join(" "),
         _ => {
             let first: Vec<String> = lines
                 .iter()
                 .filter_map(|l| {
                     let on = case.date(l.1?);
-                    Some(if l.2 {
-                        format!("{} (may be gone)", l.0)
-                    } else {
-                        format!("{} (about {on})", l.0)
-                    })
+                    let when =
+                        if l.2 { "may be gone".to_string() } else { format!("until about {on}") };
+                    Some(format!("{} ({when})", l.0))
                 })
-                .take(3)
+                .take(if asked { lines.len() } else { 3 })
                 .collect();
-            format!("What runs out first: {}.", join_list(&first))
+            let lead = if asked { "Stock lasts" } else { "What runs out first" };
+            let lead = if first.is_empty() {
+                "Its use is not known.".to_string()
+            } else {
+                format!("{lead}: {}.", join_list(&first))
+            };
+            format!("{lead} {order}").trim().to_string()
         }
     };
     case.unsure("This assumes stock is used as fast as in the last 8 weeks. It leaves out deliveries since the count.");

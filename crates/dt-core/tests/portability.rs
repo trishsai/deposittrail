@@ -275,6 +275,15 @@ fn deleting_a_business_leaves_no_trace_of_it_in_the_data_folder() {
     restore(&f, &path, "").unwrap();
     std::fs::write(f.ctx.data_dir.join("pages/1.png"), MARKER).unwrap();
 
+    // A backup made without choosing a place is written inside the data folder.
+    dispatch(&f.ctx, "backup_create", json!({ "passphrase": "correct horse battery" })).unwrap();
+    let inside = || {
+        std::fs::read_dir(f.ctx.data_dir.join("exports"))
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().path().extension().is_some_and(|x| x == "dtbackup"))
+            .count()
+    };
+    assert_eq!(inside(), 1);
     let before = holding(&f.ctx.data_dir, MARKER);
     for part in ["deposittrail.sqlite", "safety", "pages", "files"] {
         assert!(before.iter().any(|p| p.to_string_lossy().contains(part)), "{part}: {before:?}");
@@ -293,8 +302,9 @@ fn deleting_a_business_leaves_no_trace_of_it_in_the_data_folder() {
     assert_eq!(count(&f, "SELECT count(*) FROM businesses"), 1);
     assert_eq!(bank_rows(&f), 2);
     assert!(!holding(&f.ctx.data_dir, "STAYS").is_empty());
-    // The file the owner saved elsewhere is theirs.
+    // The file the owner saved elsewhere is theirs, and so is the backup left in the folder.
     assert!(Path::new(&path).is_file());
+    assert_eq!(inside(), 1);
 }
 
 /// The generated sample files are the app's own copy, so they go with the sample business.

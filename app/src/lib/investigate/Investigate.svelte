@@ -205,7 +205,9 @@
     {:else if current.status === 'failed'}
       <p role="alert">{current.answer ?? 'The investigation could not finish.'}</p>
     {:else}
-      {#if current.answer}<p class="answer">{current.answer}</p>{/if}
+      {#if current.answer}<p class={['answer', current.answer.length > 150 && 'long']}>
+          {@render prose(current.answer)}
+        </p>{/if}
       {const top = $derived(current.findings[0])}
       {#if top}<p class="fact">
           {#if top.amount}<b class="num">{money(top.amount)}</b>{/if}<span class="tag">
@@ -220,16 +222,16 @@
         <ul class="findings">
           {#each current.findings as f, i (f.seq)}
             <li>
-              <p>{f.statement.replace(/^(Possible|Likely): /, '')}</p>
+              <p>{@render prose(f.statement.replace(/^(Possible|Likely): /, ''))}</p>
               {#if i}<span class="tag">{confidence[f.confidence]}</span>
-                {#if f.amount}<b class="num">{money(f.amount)}</b>{/if}{/if}
+                {#if f.amount && !f.statement.includes(money(f.amount))}<b class="num">{money(f.amount)}</b>{/if}{/if}
               <span class="cites">
                 {#each f.citations.slice(0, 2) as c (c.ref.kind + c.ref.id)}
                   <button class="cite" onclick={(e) => cite(e.currentTarget, c)}>{c.label}</button>
                   <SourceLinks sources={c.sources} max={1} />
                 {/each}
                 {#if f.citations.length > 2}<button class="cite" onclick={(e) => all(e.currentTarget, f.citations)}>
-                    All {count(f.citations.length)} records
+                    See these {count(f.citations.length)} records
                   </button>{/if}
               </span>
             </li>
@@ -237,7 +239,7 @@
         </ul>
       {/if}
       {#if current.missing_data.length || current.uncertainty.length}
-        <h3>What is missing</h3>
+        <h3>{current.missing_data.length ? 'What is missing' : 'What this rests on'}</h3>
         <ul class="plain">
           {#each [...current.missing_data, ...current.uncertainty] as m (m)}<li>{m}</li>{/each}
         </ul>
@@ -289,7 +291,17 @@
   {/if}
 </div>
 
+<!-- A minus or a bill number stays on one line. -->
+{#snippet prose(text: string)}
+  {#each text.split(/(\S*[-−]\S*)/) as part, i (i)}{#if i % 2 && part.length < 24}<span class="nw">
+        {part}
+      </span>{:else}{part}{/if}{/each}
+{/snippet}
+
 <style>
+  .nw {
+    white-space: nowrap;
+  }
   .inv {
     display: grid;
     gap: 9px;
@@ -392,6 +404,15 @@
     line-height: 1.25;
     user-select: text;
     -webkit-user-select: text;
+  }
+  /* A few sentences are for reading, not for shouting. */
+  .answer.long {
+    max-width: 68ch;
+    font-size: var(--t-lead);
+    font-weight: 500;
+    letter-spacing: -0.011em;
+    line-height: 1.5;
+    text-wrap: pretty;
   }
   .fact {
     display: flex;

@@ -637,3 +637,35 @@ fn a_rejected_or_held_row_can_be_fixed_skipped_taken_and_undone() {
     s.op("import_undo", json!({ "batch_id": done.batch_id })).unwrap();
     assert_eq!(s.int("SELECT count(*) FROM row_corrections"), 0);
 }
+
+/// The process is killed during an import: the rows of its finished slices are on disk and
+/// the batch never became committed. Opening the data again takes all of it back.
+#[test]
+fn an_import_cut_off_by_a_crash_leaves_nothing_behind() {
+    let s = shop();
+    s.import("transfers.csv", SQUARE_TRANSFERS);
+    let rows = s.int("SELECT count(*) FROM source_rows");
+    // A second file that adds to the same deposit and brings one of its own.
+    let more = "Deposit Date,Payment Date,Type,Transaction ID,Collected,Fees,Deposited,Deposit ID\n\
+2026-12-02,2026-12-01,Sale,TXN3,$5.00,-$0.25,$4.75,DEP1\n\
+2026-12-03,2026-12-02,Sale,TXN4,$10.00,-$0.50,$9.50,DEP2\n";
+    let cut = s.import("more.csv", more);
+    assert_eq!(s.int("SELECT sum(amount_minor) FROM payouts"), 2401 + 475 + 950);
+    s.ctx
+        .db
+        .write(|tx| {
+            tx.execute(
+                "UPDATE import_batches SET status = 'preview', committed_at = NULL WHERE id = ?1",
+                [cut.batch_id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+    let ctx = Ctx::open(s.dir.path().join("data").as_path()).unwrap();
+    let again = Shop { dir: s.dir, ctx, id: s.id };
+    assert_eq!(again.int("SELECT count(*) FROM payouts"), 1);
+    assert_eq!(again.int("SELECT sum(amount_minor) FROM payouts"), 2401);
+    assert_eq!(again.int("SELECT count(*) FROM source_rows"), rows);
+    assert_eq!(counts(&again.import("more.csv", more)), (2, 0, 0, 0));
+}

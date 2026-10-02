@@ -4,7 +4,8 @@
 //! text is not left in free pages or the write-ahead log. Generated pages, exports and safety
 //! copies inside the data folder may contain the business, so they are removed too, and so are
 //! the generated sample files once no sample business is left. Files the
-//! owner saved elsewhere (backups, exports) are theirs and are not touched.
+//! owner saved elsewhere (backups, exports) are theirs and are not touched. Nor are backups
+//! saved inside the data folder: they are locked, and the owner made them to get records back.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -57,8 +58,11 @@ fn files_under(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn empty_dir(dir: &Path) -> std::io::Result<()> {
+fn empty_dir(dir: &Path, keep: Option<&str>) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if keep.is_some() && entry.path().extension().and_then(|e| e.to_str()) == keep {
+            continue;
+        }
         if entry.file_type()?.is_dir() {
             std::fs::remove_dir_all(entry.path())?;
         } else {
@@ -139,9 +143,11 @@ pub fn delete_business(ctx: &Ctx, req: DeleteBusinessReq) -> ApiResult<Ok> {
     for path in present.into_iter().filter(|p| !keep.contains(p)) {
         std::fs::remove_file(path)?;
     }
-    for dir in ["pages", "exports", "safety", "restore-staging", "files.old"] {
-        empty_dir(&ctx.data_dir.join(dir))?;
+    for dir in ["pages", "safety", "restore-staging", "files.old"] {
+        empty_dir(&ctx.data_dir.join(dir), None)?;
     }
+    // A backup saved here without a chosen path is still the owner's backup, and is locked.
+    empty_dir(&ctx.data_dir.join("exports"), Some("dtbackup"))?;
     if business.is_sample && !another_sample(ctx)? {
         // `remove_dir_all` never follows a link, so nothing outside the data folder can go.
         match std::fs::remove_dir_all(ctx.data_dir.join("sample")) {

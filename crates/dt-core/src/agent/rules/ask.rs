@@ -269,6 +269,18 @@ fn report_payment(case: &mut Case<'_>, out: &Value, unknown: Option<String>) -> 
         });
     }
     let mut labels = Vec::new();
+    if bills.len() != 1 {
+        let cite = |b: &Value| {
+            let label = format!("{} {}", text(b, "vendor"), text(b, "number"));
+            bill_cite(int(b, "id"), opt(b, "source_row_id"), label)
+        };
+        case.find(
+            format!("The payment tried is {amount} on {paid_on}."),
+            Some(int(out, "amount_minor")),
+            Confidence::High,
+            bills.iter().map(cite).collect(),
+        );
+    }
     for b in &bills {
         let unpaid = int(b, "unpaid_minor");
         let m = case.money(unpaid);
@@ -669,16 +681,16 @@ fn report_scenario(case: &mut Case<'_>, out: &Value, intro: &str, subject: &str,
     }
     case.draft.headline = headline;
     case.find(
-        format!("Without the change, the lowest expected balance is {before_text} on {before_on}."),
-        Some(before),
-        Confidence::Medium,
-        Vec::new(),
-    );
-    case.find(
-        format!("With the change, it is {after_text} on {after_on}."),
+        format!("With the change, the lowest expected balance is {after_text} on {after_on}."),
         Some(after),
         Confidence::Medium,
         cites,
+    );
+    case.find(
+        format!("Without it, it is {before_text} on {before_on}."),
+        Some(before),
+        Confidence::Medium,
+        Vec::new(),
     );
     for change in list(&out["changes"]) {
         let (label, how) = (text(&change, "label"), text(&change, "how"));
@@ -696,12 +708,16 @@ fn report_scenario(case: &mut Case<'_>, out: &Value, intro: &str, subject: &str,
         Confidence::Medium,
         Vec::new(),
     );
-    for assumption in list(&out["assumptions"]).iter().take(4) {
-        case.unsure(format!(
-            "Assumes {}: {}.",
-            text(assumption, "label"),
-            text(assumption, "basis").trim_end_matches('.')
-        ));
+    let mut rests = Vec::new();
+    if out["uses_card_averages"] == json!(true) {
+        rests.push("card sales stay at their average for each day of the week".to_string());
+    }
+    if out["uses_payment_habits"] == json!(true) {
+        rests.push("customers pay as late as they usually do".to_string());
+    }
+    if !rests.is_empty() {
+        let rests = join_list(&rests);
+        case.unsure(format!("This assumes {rests}. The cash section lists every assumption."));
     }
     case.unsure(text(out, "disclaimer").to_string());
     case.draft.next_step =
@@ -860,6 +876,9 @@ pub(super) fn doubled_bills(case: &mut Case<'_>) -> ApiResult<()> {
         let mut headline = format!("{n} doubled or paid twice");
         if count == groups.len() {
             let m = case.money(at_risk);
+            if groups.len() > 1 {
+                case.lead(format!("At risk in all: {m}."), at_risk, Confidence::Medium, Vec::new());
+            }
             headline.push_str(&format!(", with {m} at risk"));
         }
         case.draft.headline = format!("{headline}. {unused} not used yet.");
@@ -952,7 +971,15 @@ pub(super) fn cash_why(case: &mut Case<'_>) -> ApiResult<()> {
     let headline = text(&out, "headline").to_string();
     case.draft.grounding.app_sentence(&headline, case.as_of);
     let (from, to) = (int(&out, "start_cash_minor"), int(&out, "end_cash_minor"));
+    let change = to - from;
     let (from, to) = (case.money(from), case.money(to));
+    let moved = case.signed(change);
+    case.lead(
+        format!("Cash went from {from} to {to}: {moved}."),
+        change,
+        Confidence::High,
+        Vec::new(),
+    );
     let mut said = format!("{headline} The balance went from {from} to {to}.");
     if !drains.is_empty() {
         let parts: Vec<String> = drains

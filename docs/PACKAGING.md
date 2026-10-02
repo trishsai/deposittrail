@@ -19,8 +19,20 @@ started by hand or when a tag beginning with `v` is pushed.
 Building needs stable Rust (1.90 or later) and Node with npm. A universal Mac build also needs
 `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 
-The workflow writes a SHA-256 file beside each installer. It then installs and opens the app on
-the build machine, checks that the data file appears and takes a picture of the screen.
+On a Mac, the disk image is arranged by Finder, which needs an unlocked screen. To build without
+one, put `CI=true` before the command; the image then has the same contents in a plain window.
+
+The workflow writes a SHA-256 file beside each installer. It then installs the app on the build
+machine and uses it, with the scripts in [`app/tests/installed`](../app/tests/installed):
+
+- **Windows** (`windows.mjs`): loads the sample business, opens every section in light and dark,
+  asks the investigator a question, measures frame times, closes the app, opens it again and
+  checks that the records are still there.
+- **macOS** (`mac.swift`): takes the same steps through the accessibility interface, without the
+  frame times, when the build machine allows it. When it does not, the workflow only opens the
+  app, checks that its data file appears and says so in its log.
+
+Both leave screen pictures with the workflow's results.
 
 ## What is in an installer
 
@@ -53,7 +65,7 @@ systems warn on first open; the steps are in the [README](../README.md#get-it).
 ## What was built and where it ran
 
 "A real computer" means a person installed and used it on their own machine. "GitHub's machine"
-means the workflow's build and its open-the-app check. The second does not replace the first.
+means the workflow's build and the scripted use described above. The second does not replace the first.
 
 | Platform | Installer built | Ran on a real computer | Ran only on GitHub's machines |
 |---|---|---|---|

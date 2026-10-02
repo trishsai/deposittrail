@@ -235,7 +235,7 @@
         <b class="num">{s.amount ? money(s.amount) : 'No record'}</b>
         <small>{s.source_label}</small>
       </li>
-      {#if i < path.links.length}<i class={{ cut: broken(path.links[i]) }}>
+      {#if i < path.links.length}<i class={{ cut: broken(path.links[i]) }} aria-hidden="true">
           {#if broken(path.links[i])}<Icon name="gap" size={20} w={2} />{/if}
         </i>{/if}
     {/each}

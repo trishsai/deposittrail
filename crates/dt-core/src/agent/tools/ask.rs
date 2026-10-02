@@ -13,8 +13,9 @@ use serde_json::{Value, json};
 use super::{args, clean};
 use crate::agent::rules::plan;
 use crate::api::types::{
-    Adjustment, Avail, BridgeReq, BusinessIdReq, CanPay, CanPayReq, CustomersListReq, IdReq,
-    InvoiceSummary, PageReq, PeriodKind, PeriodSelector, PromiseStatus, ScenarioApplyReq,
+    Adjustment, AssumptionKind, Avail, BridgeReq, BusinessIdReq, CanPay, CanPayReq,
+    CustomersListReq, IdReq, InvoiceSummary, PageReq, PeriodKind, PeriodSelector, PromiseStatus,
+    RefKind, ScenarioApplyReq,
 };
 use crate::cash::{Biz, items, scenario};
 use crate::categories;
@@ -265,6 +266,12 @@ pub(super) fn what_if(ctx: &Ctx, business_id: i64, input: &Value) -> ApiResult<V
         "changes": data.drivers.iter().map(|d| json!({
             "label": d.label, "effect_minor": d.effect.minor, "how": d.assumption,
         })).collect::<Vec<_>>(),
+        "uses_card_averages": before.assumptions.iter().any(|x| {
+            x.enabled && x.label.contains(" card sales on ")
+        }),
+        "uses_payment_habits": before.assumptions.iter().any(|x| {
+            x.enabled && x.kind == AssumptionKind::PaymentDelay
+        }),
         "assumptions": before.assumptions.iter().filter(|x| x.enabled).take(MAX_LIST).map(|x| json!({
             "label": clean(&x.label, 100), "basis": clean(&x.basis, 160),
         })).collect::<Vec<_>>(),
@@ -422,6 +429,7 @@ pub(super) fn spending(ctx: &Ctx, business_id: i64, input: &Value) -> ApiResult<
             rows.sort_by_key(|r| std::cmp::Reverse(r.amount));
             json!({
                 "name": clean(&name, 60), "amount_minor": amount, "count": count,
+                "fees": rows.iter().any(|r| r.kind == RefKind::ProcessorFee),
                 "records": rows.iter().take(3).map(|r| json!({
                     "kind": r.kind, "id": r.id, "source_row_id": r.source_row_ids.first(),
                 })).collect::<Vec<_>>(),

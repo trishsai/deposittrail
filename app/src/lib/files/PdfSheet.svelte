@@ -204,8 +204,8 @@
           This is a scan, so compare each value with the picture.{/if}
       </p>
     </Panel>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="found" onkeydown={keys} {@attach edges}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div class="found" role="group" aria-label="Values read from this document" onkeydown={keys} {@attach edges}>
       {#each fields ?? [] as f (f.id)}
         <div class={['f', f.id === chosen && 'on']}>
           <button

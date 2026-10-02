@@ -89,7 +89,7 @@
             <Button size="s" type="submit" disabled={!name.trim() || name.trim() === chosen.name}>Rename</Button>
           </form>
         {/if}
-        <h3>Columns</h3>
+        <h3 aria-level="2">Columns</h3>
         <dl>
           {#each chosen.mapping.filter((m) => m.column) as m (m.field)}<dt>{m.column}</dt>
             <dd>{fieldName(m.field)}</dd>{/each}

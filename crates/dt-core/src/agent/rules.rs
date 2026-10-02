@@ -323,6 +323,13 @@ impl Case<'_> {
         self.draft.findings.push(DraftFinding { statement, amount, confidence, cites });
     }
 
+    /// The figure the answer is about goes first; the screen shows it large.
+    fn lead(&mut self, statement: String, amount: i64, confidence: Confidence, cites: Vec<Cite>) {
+        self.draft
+            .findings
+            .insert(0, DraftFinding { statement, amount: Some(amount), confidence, cites });
+    }
+
     fn alternative(&mut self, explanation: &str, why: String) {
         self.draft.alternatives.push(Alternative { explanation: explanation.into(), why });
     }
@@ -1978,6 +1985,10 @@ fn bills_ahead(case: &mut Case<'_>) -> ApiResult<()> {
 
     let total = case.money(soon_total);
     let n = case.count(soon.len(), "payment", "payments");
+    if soon.len() > 1 || !doubles.is_empty() && !soon.is_empty() {
+        let cites = soon.iter().map(|o| o.cite.clone()).collect();
+        case.lead(format!("Due by {end_text}: {total}."), soon_total, Confidence::High, cites);
+    }
     case.draft.headline = if soon.len() == 1 {
         format!("{n} of {total} falls due by {end_text}.")
     } else {

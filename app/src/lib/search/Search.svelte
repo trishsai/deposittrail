@@ -275,7 +275,6 @@
   bind:this={pill}
   class={['pill key dark', open && 'gone']}
   onclick={(e) => show(e.detail > 0)}
-  aria-label="Search everything"
   aria-keyshortcuts="Meta+K Control+K"
   aria-expanded={open}
 >

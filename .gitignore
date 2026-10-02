@@ -13,3 +13,6 @@ dist/
 /tmp/
 .vercel/
 app/src-tauri/gen/
+dist-test/
+test-results/
+playwright-report/

@@ -94,12 +94,14 @@
       {#each rows.slice(from, to) as r, i (r.ref.kind + r.ref.id + '-' + (from + i))}
         <div role="row" class="r hov" aria-rowindex={from + i + 1} style:transform="translateY({(from + i) * ROW}px)">
           <span role="cell" class="d num">{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</span>
-          <button class="t" onclick={(e) => openRef(e.currentTarget.parentElement, r.ref, r.description)}>
-            <b>{r.description}</b>
-            {#if r.sources.length}<Sources sources={r.sources} max={1} />{:else if r.basis}<span class="basis">
-                Estimate: {words(r.basis)}
-              </span>{/if}
-          </button>
+          <span role="cell" class="tc">
+            <button class="t" onclick={(e) => openRef(e.currentTarget.closest('.r'), r.ref, r.description)}>
+              <b>{r.description}</b>
+              {#if r.sources.length}<Sources sources={r.sources} max={1} />{:else if r.basis}<span class="basis">
+                  Estimate: {words(r.basis)}
+                </span>{/if}
+            </button>
+          </span>
           <span role="cell" class="c">
             {#if r.category}<i style:background={catColor(r.category)}></i><span>{r.category.name}</span>{/if}
           </span>
@@ -161,6 +163,10 @@
   .d {
     color: var(--ink-3);
     font-size: var(--t-label);
+  }
+  /* The cell a row needs around its button; the button keeps its place in the grid. */
+  .tc {
+    display: contents;
   }
   .t {
     min-width: 0;

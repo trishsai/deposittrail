@@ -58,3 +58,30 @@ jobs:
         if: runner.os == 'macOS'
         # Fetch first: the list covers Windows-only crates that a Mac build does not download.
         run: cargo fetch --locked && python3 scripts/third_party.py --check
+
+  interface:
+    name: Interface tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install interface packages
+        run: npm ci
+        working-directory: app
+      - name: Build the engine bridge
+        run: cargo build --release --locked -p dt-bridge
+      - name: Install the browsers
+        run: npx playwright install --with-deps chromium webkit
+        working-directory: app
+      # Builds the interface and serves the built files to both browsers.
+      - name: Test the interface
+        run: npm test
+        working-directory: app

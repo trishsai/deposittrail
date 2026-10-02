@@ -26,6 +26,11 @@
   let processor = $state(String(intent?.processor_id ?? 0)),
     period = $state<string>('month'),
     picked = $state<FeeKind | null>(null);
+  // Asked for again while this screen is up, say from the tour.
+  $effect(() => {
+    const asked = (nav.intent as { processor_id?: number } | null)?.processor_id;
+    if (asked) processor = String(asked);
+  });
   const business = $derived(app.business?.id);
   const scope = () =>
     business

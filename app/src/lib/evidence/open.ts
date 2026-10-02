@@ -1,7 +1,8 @@
 import type { Component } from 'svelte';
 import type { Drill, RecordRef, RefKind } from '../api/types';
 import { ApiError, call } from '../api/client';
-import { openLayer } from '../stage/layers.svelte';
+import { closeLayer, layers, openLayer } from '../stage/layers.svelte';
+import { goto } from '../stage/navigate.svelte';
 import { app } from '../state/app.svelte';
 import { problem } from '../state/toast.svelte';
 
@@ -36,6 +37,11 @@ async function traceable(ref: RecordRef) {
 
 /** Open a record from the element that represents it. */
 export async function openRef(from: HTMLElement | null, ref: RecordRef, label: string) {
+  // A processor is not a row with a source line: what there is to see about it is its Fee X-ray.
+  if (ref.kind === 'processor') {
+    for (const l of layers.list) closeLayer(l.id);
+    return goto('fees', { processor_id: ref.id });
+  }
   const load = (await traceable(ref)) ? sheets[ref.kind] : undefined;
   if (!load) return openDrill(from, { op: 'rows_query', args: { query: { set: 'records', refs: [ref] } } }, label);
   try {

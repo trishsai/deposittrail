@@ -28,6 +28,7 @@ impl Ctx {
         }
         let db = Arc::new(Db::open(&data_dir.join(DB_FILE))?);
         crate::jobs::mark_interrupted(&db)?;
+        crate::ingest::clear_unfinished(&db)?;
         Ok(Self { db, data_dir: data_dir.to_path_buf(), jobs: Jobs::default() })
     }
 }

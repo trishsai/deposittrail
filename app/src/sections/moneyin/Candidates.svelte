@@ -74,7 +74,9 @@
   {#each options as o, i (o.group)}
     <article>
       <header>
-        <h3>{several ? `Option ${i + 1}` : proposed ? 'What this deposit would pay' : 'What this deposit paid'}</h3>
+        <h3 aria-level="2">
+          {several ? `Option ${i + 1}` : proposed ? 'What this deposit would pay' : 'What this deposit paid'}
+        </h3>
         <span>{plural(o.slips.length, 'record')}</span>
       </header>
       <div class="tray">

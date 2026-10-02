@@ -803,10 +803,14 @@ pub(crate) fn finish_batch(
     batch: i64,
     counts: &ImportCounts,
 ) -> ApiResult<()> {
-    conn.execute(
-        "UPDATE import_batches SET status = 'committed', committed_at = ?2, rows_total = ?3, accepted = ?4, rejected = ?5, needs_review = ?6, duplicate = ?7 WHERE id = ?1",
+    let finished = conn.execute(
+        "UPDATE import_batches SET status = 'committed', committed_at = ?2, rows_total = ?3, accepted = ?4, rejected = ?5, needs_review = ?6, duplicate = ?7 WHERE id = ?1 AND status = 'preview'",
         params![batch, now_utc(), counts.total, counts.accepted, counts.rejected, counts.needs_review, counts.duplicate],
     )?;
+    // Something else cleared it away as unfinished, so its rows are not all here.
+    if finished == 0 {
+        return Err(ApiError::Conflict("This import was interrupted. Run it again.".into()));
+    }
     audit::append(
         conn,
         NewAudit {
@@ -830,6 +834,31 @@ pub(crate) fn keep_file(ctx: &Ctx, business: i64, staged: &Staged) -> ApiResult<
     std::fs::remove_file(data).ok();
     std::fs::remove_file(meta).ok();
     Result::Ok(())
+}
+
+/// Take back everything an import that did not finish had already saved, including what its
+/// rows added to records from other files.
+fn abandon(conn: &Connection, business: i64, batch: i64) -> ApiResult<()> {
+    let rows = "(SELECT id FROM source_rows WHERE import_batch_id = ?1)";
+    remove_records(conn, business, rows, batch)?;
+    conn.execute("DELETE FROM source_rows WHERE import_batch_id = ?1", [batch])?;
+    conn.execute("UPDATE import_batches SET status = 'failed' WHERE id = ?1", [batch])?;
+    Result::Ok(())
+}
+
+/// The process ended during an import: nothing of it stays. Called when the data is opened,
+/// before anything can be importing.
+pub(crate) fn clear_unfinished(db: &crate::db::Db) -> ApiResult<()> {
+    db.write(|tx| {
+        let unfinished: Vec<(i64, i64)> = tx
+            .prepare("SELECT business_id, id FROM import_batches WHERE status = 'preview'")?
+            .query_map([], |r| Result::Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for (business, batch) in unfinished {
+            abandon(tx, business, batch)?;
+        }
+        Result::Ok(())
+    })
 }
 
 /// Save the rows in bounded transactions. `progress` is called between them.
@@ -868,14 +897,7 @@ fn commit_csv(
         ctx.db.write(|tx| finish(tx, &session, &plan.currency))
     })();
     if let Err(e) = result {
-        ctx.db.write(|tx| {
-            tx.execute("DELETE FROM source_rows WHERE import_batch_id = ?1", [session.batch])?;
-            tx.execute(
-                "UPDATE import_batches SET status = 'failed' WHERE id = ?1",
-                [session.batch],
-            )?;
-            Result::Ok(())
-        })?;
+        ctx.db.write(|tx| abandon(tx, business, session.batch))?;
         return Err(e);
     }
     Result::Ok(ImportSummary {

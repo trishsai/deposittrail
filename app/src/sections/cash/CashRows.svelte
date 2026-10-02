@@ -55,7 +55,7 @@
 
 {#each days as [date, list] (date)}
   <section>
-    <h3>{weekday(date)}, {day(date)}</h3>
+    <h3 aria-level="2">{weekday(date)}, {day(date)}</h3>
     <ul>
       {#each solid(list) as i, n (n)}<li>{@render item(i)}</li>{/each}
       {#each guesses(list) as est, g (g)}

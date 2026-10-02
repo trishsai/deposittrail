@@ -62,7 +62,7 @@
 
 <svelte:window onpointerdown={skip} onkeydown={skip} />
 
-<div class="first">
+<main class="first">
   <Stage search={false} />
   <div class="focal" style:height="{stage.shelfY}px">
     {#if stage.w}<RouteIntro part="cards" {play} width={stage.w} height={stage.shelfY} clear={80 + sayH} />{/if}
@@ -105,7 +105,7 @@
       {/if}
     </div>
   </div>
-</div>
+</main>
 
 <style>
   .first {
