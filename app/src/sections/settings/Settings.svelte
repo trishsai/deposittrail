@@ -154,12 +154,10 @@
   <div class="say">
     <h1>Everything is on this computer</h1>
     <p>
-      {business.name}.
       {#if detail.data}{plural(n('Bank transactions'), 'bank transaction')} and {plural(n('Sales'), 'sale')} from {plural(
           n('Imported files'),
           'file',
-        )}.{/if}<br />
-      {!log.data ? '' : backup ? `Last backup ${stamp(backup.at)}.` : 'No backup has been made yet.'}
+        )}.{/if}
       {#if size.data}<span title={sizes}>{gigabytes(size.data.total_bytes)} on disk.</span>{/if}
     </p>
   </div>
@@ -168,10 +166,14 @@
     <b>Keep it safe</b>
     <Button size="s" tone="dark" onclick={backupSheet}>Back up now</Button>
     <Button size="s" onclick={backupSheet}>Restore</Button>
-    {#if isTauri}<Button size="s" tone="quiet" onclick={() => info.data && revealFile(info.data.data_dir)}>
+    {#if isTauri}<Button
+        size="s"
+        tone="quiet"
+        title={info.data?.data_dir}
+        onclick={() => info.data && revealFile(info.data.data_dir)}
+      >
         {finder}
-      </Button>{/if}
-    <p class="path" title={info.data?.data_dir}><bdi>{info.data?.data_dir ?? ''}</bdi></p>
+      </Button>{:else}<p class="path" title={info.data?.data_dir}><bdi>{info.data?.data_dir ?? ''}</bdi></p>{/if}
   </Panel>
 
   <ul class="shelved" style:height="{Math.max(64, Math.min(170, stage.shelfY - 244))}px" style:top="{stage.shelfY}px">
@@ -363,8 +365,7 @@
   h1 {
     font-size: var(--t-display);
     font-weight: 600;
-    letter-spacing: -0.036em;
-    word-spacing: 0.05em;
+    letter-spacing: -0.025em;
     line-height: 1.01;
     text-wrap: balance;
   }
@@ -452,7 +453,7 @@
   .rec b {
     font-size: var(--t-title);
     font-weight: 600;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
   }
   .topics {
     position: absolute;

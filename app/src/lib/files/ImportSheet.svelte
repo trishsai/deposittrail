@@ -664,7 +664,7 @@
   h1 {
     font-size: var(--t-big);
     font-weight: 600;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
     line-height: 1.15;
     overflow-wrap: anywhere;
   }

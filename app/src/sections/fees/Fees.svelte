@@ -389,8 +389,7 @@
   h1 {
     font-size: min(var(--t-display), 3.1rem, var(--fit, 3.1rem));
     font-weight: 600;
-    letter-spacing: -0.036em;
-    word-spacing: 0.05em;
+    letter-spacing: -0.025em;
     line-height: 1.02;
     text-wrap: balance;
   }

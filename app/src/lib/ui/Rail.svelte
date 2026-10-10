@@ -68,7 +68,9 @@
   </div>
   <div class="cap two">
     {#each b as it}{@render item(it)}{/each}
-    <div class="who" title={business}><Mark size={20} /><b>{business}</b></div>
+    <div class="who" title={business}>
+      <Mark size={20} /><b class={{ tight: business.split(/\s+/).some((w) => w.length > 8) }}>{business}</b>
+    </div>
   </div>
   <div class="foot">
     <ThemeToggle />
@@ -168,6 +170,11 @@
     line-clamp: 3;
     overflow-wrap: anywhere;
     overflow: hidden;
+  }
+  /* A long word would otherwise touch both sides of the rail. */
+  .who b.tight {
+    font-size: 10px;
+    letter-spacing: -0.02em;
   }
   .foot {
     margin-top: auto;

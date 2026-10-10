@@ -19,6 +19,7 @@ computer.
 - What do the card processors really charge, and what changed?
 - Which bills look doubled, which prices rose and which subscriptions cost more?
 - What is missing to answer this card dispute?
+- Can we pay this supplier on Friday? What if our biggest client pays two weeks late?
 
 ![The money trail of one deposit, from sales through fees to the bank](docs/images/money-trail.webp)
 
@@ -74,7 +75,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 python3 scripts/verify_sample.py
 python3 scripts/check_docs.py
-cd app && npm run check && npm run build
+cd app && npm run check && npm run build && npx playwright install chromium webkit && npm test
 ```
 
 See [testing](docs/TESTING.md).
@@ -94,7 +95,7 @@ A summary of [the full list](docs/FEATURES.md).
 | Supplier bills, prices and reorder costs | Done | |
 | Recurring charges and disputes | Done | |
 | Investigations | Done | The local model is optional; it was run on a Mac, not on Windows. |
-| Look, motion and accessibility | Partial | No automated interface tests yet. |
+| Look, motion and accessibility | Partial | Not yet tried with a screen reader by a person. |
 | Backup, export and deletion | Done | |
 | Installers | Partial | Unsigned; see [packaging](docs/PACKAGING.md). |
 
@@ -124,7 +125,7 @@ Details in [privacy](docs/PRIVACY.md) and [security](SECURITY.md).
 - [Sample business](docs/SAMPLE_BUSINESS.md)
 - [Import formats](docs/IMPORT_FORMATS.md)
 - [Architecture](docs/ARCHITECTURE.md), [database schema](docs/SCHEMA.md), [API and figure definitions](docs/API.md)
-- [Testing](docs/TESTING.md), [packaging](docs/PACKAGING.md), [design notes](docs/DESIGN.md)
+- [Testing](docs/TESTING.md), [performance](docs/PERFORMANCE.md), [packaging](docs/PACKAGING.md), [design notes](docs/DESIGN.md)
 - [Privacy](docs/PRIVACY.md), [security](SECURITY.md), [third-party software](THIRD_PARTY.md)
 - [Contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md)
 

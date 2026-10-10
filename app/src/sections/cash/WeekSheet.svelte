@@ -82,7 +82,7 @@
     margin: 0;
     font-size: var(--t-figure);
     font-weight: 600;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
   }
   .week {
     display: grid;

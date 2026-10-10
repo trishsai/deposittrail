@@ -319,8 +319,7 @@
   h1 {
     font-size: var(--t-display);
     font-weight: 600;
-    letter-spacing: -0.036em;
-    word-spacing: 0.05em;
+    letter-spacing: -0.025em;
     line-height: 1.01;
     text-wrap: balance;
   }
@@ -446,7 +445,7 @@
   .nest :global(.cred > b) {
     font-size: var(--t-figure);
     font-weight: 600;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
     margin-top: 6px;
   }
   .nest :global(.cred p) {

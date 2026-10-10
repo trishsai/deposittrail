@@ -51,7 +51,7 @@
   h1 {
     font-size: var(--t-display);
     font-weight: 600;
-    letter-spacing: -0.036em;
+    letter-spacing: -0.025em;
     line-height: 1.04;
     text-wrap: balance;
   }

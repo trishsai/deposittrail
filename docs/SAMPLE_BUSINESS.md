@@ -13,8 +13,8 @@ December 15, 2025.
 ## Open it
 
 Choose the sample on the welcome screen. The app writes the files into its data folder and
-imports them through the same steps your own files go through. This takes a while: there are 47
-files. The tour in the app walks through the seventeen situations below.
+imports them through the same steps your own files go through. This takes a while: there are 48
+files. The tour in the app walks through the situations below.
 
 ## What is planted, and where to see it
 
@@ -30,14 +30,14 @@ files. The tour in the app walks through the seventeen situations below.
 | S07b | Northbank Dairy bill ND-7716 ($642.80) was paid on Nov 24 and again on Dec 1. | Money out |
 | S07c | A $212 Cascade Flour credit, CM-118, was never used. | Money out |
 | S08 | Bread flour stays $28.50 a sack while the sack shrinks from 50 lb to 44 lb. | Money out |
-| S09 | Harborline charges 2.95% instead of 2.75% in November and adds a $24.95 fee. | Fees |
-| S10 | Loafly goes from $49 to $64. ProofBox turns a $1 trial into $19 a month. | Recurring |
-| S11 | Payroll, rent, suppliers and sales tax all fall between Dec 28 and Jan 3. | Cash |
+| S09 | Harborline charges 2.95% instead of 2.75% in November and adds a $24.95 fee. | Fee X-ray |
+| S10 | Loafly goes from $49 to $64. ProofBox turns a $1 trial into $19 a month. | Subscriptions |
+| S11 | Payroll, rent, suppliers and sales tax all fall between Dec 28 and Jan 3. | Cash calendar |
 | S12 | A $386 dispute due Dec 22 has no proof of delivery. An older dispute was won. | Disputes |
 | S13 | "T ROWAN" $480 fits two invoices, so you choose. | Money in |
-| S14 | The Nov 6 Square deposit is posted again on Nov 9. | Transactions |
+| S14 | The Nov 6 Square deposit is posted again on Nov 9. | Money in |
 | S15 | 40 sacks ordered, 38 received, 40 billed. | Money out |
-| S16 | Messy bank files: semicolons, Windows-1252 and day-first dates in savings; a broken row and a repeated row in checking. | Imports |
+| S16 | Messy bank files: semicolons, Windows-1252 and day-first dates in savings; a broken row and a repeated row in checking. | Records and imports |
 | S17 | A scanned Northbank bill for $1,418, due Dec 29. It needs text recognition. | Money out |
 
 ## The files

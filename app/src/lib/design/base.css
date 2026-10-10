@@ -10,6 +10,13 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
+/* Where scroll bars always show, as on Windows, they are thin and quiet. A Mac keeps its own. */
+@supports (scrollbar-color: auto) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink-3) 50%, transparent) transparent;
+  }
+}
 body {
   margin: 0;
   height: 100%;
@@ -161,8 +168,9 @@ small {
   width: min(62%, 480px);
   font-size: var(--t-display);
   font-weight: 600;
-  letter-spacing: -0.036em;
-  word-spacing: 0.05em;
+  /* No word-spacing here or on the other balanced headings: the Mac's web view counts it wrongly
+     and breaks the heading into one line too many. */
+  letter-spacing: -0.025em;
   line-height: 1.01;
   text-wrap: balance;
 }

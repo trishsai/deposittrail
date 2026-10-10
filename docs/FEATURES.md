@@ -16,8 +16,8 @@ functions in the file given.
 | Feature | Status | Note | Proof |
 |---|---|---|---|
 | Local app: Tauri, Rust, SQLite, Svelte; no Python, Docker, server or account | Done | One command, `call`, carries every operation to the engine. | `app/src-tauri/src/lib.rs` |
-| Mac and Windows installers | Partial | The workflow builds and launches both; no run is recorded here. See [packaging](PACKAGING.md). | `.github/workflows/build.yml` |
-| Signed and notarised installers | Not built | The Mac app is signed ad hoc, the Windows installer not at all. | `app/src-tauri/tauri.conf.json` |
+| Mac and Windows installers | Done | The workflow builds both, installs them on GitHub's machines and uses the app there. Windows was not tried on a real computer. See [packaging](PACKAGING.md). | `.github/workflows/build.yml` |
+| Signed and notarized installers | Not built | The Mac app is signed ad hoc, the Windows installer not at all. | `app/src-tauri/tauri.conf.json` |
 | Large tables stay responsive | Partial | Lists are paged in the engine and drawn in windows on screen; on-screen smoothness not checked here. | `app/src/lib/ui/VirtualList.svelte` |
 | Measured start-up time, memory and interaction speed | Partial | The command line tool times operations and large histories; no results are part of this list. | `crates/dt-cli/src/bench.rs` |
 
@@ -32,7 +32,7 @@ functions in the file given.
 | Encodings, delimiters, date and number formats | Done | Unclear day and month order waits for the owner. | `crates/dt-core/tests/ingest.rs` `savings_export_semicolons_windows_1252_day_first` |
 | Accepted, rejected and to-review rows shown | Done | Each rejected row carries a reason. | `app/src/lib/files/ReviewSheet.svelte` |
 | Fix, use or leave out a row that did not get in | Done | Any column can be typed, also those a short row lacks. The file's own text stays beside the correction, and each decision can be undone. | `crates/dt-core/tests/ingest.rs` `a_rejected_or_held_row_can_be_fixed_skipped_taken_and_undone` |
-| Duplicates, safe re-import and undo | Done | The same file is refused; undo removes only that import. | `crates/dt-core/tests/ingest.rs` `same_file_is_refused_and_overlapping_exports_do_not_double_count` |
+| Duplicates, safe re-import and undo | Done | The same file is refused; undo removes only that import; an import stopped or cut off by a crash leaves nothing. | `crates/dt-core/tests/ingest.rs` |
 | Reusable template for a local bank or POS export | Done | The sample's kiosk terminal is mapped once and reused. | `crates/dt-core/tests/ingest.rs` `an_unfamiliar_layout_imports_through_a_saved_template` |
 | Bank, invoice, bill, credit, order, receiving, product and stock files | Done | All are in the sample and import. | `crates/dt-core/tests/ingest.rs` `payables_stock_and_receivables_import` |
 | Square sales, items, transfers and fees | Partial | Imports the sample's files. Square publishes no column list, so no header is confirmed against a real export. | [import formats](IMPORT_FORMATS.md) |
@@ -85,7 +85,7 @@ functions in the file given.
 
 | Feature | Status | Note | Proof |
 |---|---|---|---|
-| Open, partial, overdue and disputed invoices, ageing and payment habits | Done | | `app/src/sections/receivables/Receivables.svelte` |
+| Open, partial, overdue and disputed invoices, aging and payment habits | Done | | `app/src/sections/receivables/Receivables.svelte` |
 | Matching when the payer's name differs or no reference is given | Done | Suggested first, learned after approval. | `crates/dt-core/tests/matching.rs` `several_invoices_are_suggested_then_learned_from_the_approval` |
 | Reminder drafts to edit and export; nothing is emailed | Done | | `crates/dt-core/tests/receivables.rs` `reminders_state_the_facts_and_only_ever_write_a_file` |
 | Promises to pay, kept or broken, and the effect of late payment on cash | Done | | `crates/dt-core/tests/receivables.rs` `s06_partial_late_and_broken_promise` |
@@ -127,9 +127,9 @@ functions in the file given.
 |---|---|---|---|
 | Visual style and motion of the reference video | Done | Judged by eye, side by side with stills from the film. | [design notes](DESIGN.md) |
 | Shared-element transitions from figure to evidence | Done | A sheet grows from the figure, card or row that opened it and returns to it. Stepped through frame by frame in WebKit. | `app/src/lib/design/motion.ts` |
-| Category colour carried through screens, and customisable | Done | Opening a category tints its chart, panel and rail marker in both themes. Status colours stay their own. | `app/src/sections/settings/CategoriesSheet.svelte` |
+| Category color carried through screens, and customizable | Done | Opening a category tints its chart, panel and rail marker in both themes. Status colors stay their own. | `app/src/sections/settings/CategoriesSheet.svelte` |
 | Light and dark, reduced motion, keyboard use, resizing | Done | Every section and sheet was opened by keyboard; with reduced motion nothing travels; the smallest window scrolls as one column. | `app/src/lib/design/keyboard.ts` |
-| Automated interface tests | Not built | | `app/package.json` |
+| Automated interface tests | Done | Chromium and WebKit, against the engine on a temporary database. The installed app is driven through every section by the installer workflow. | `app/tests/` |
 
 ## Data safety, sample, website
 
@@ -138,6 +138,6 @@ functions in the file given.
 | Account and card numbers masked before storage | Done | | `crates/dt-core/tests/ingest.rs` `card_and_account_numbers_never_reach_disk` |
 | Encrypted backup, restore, export and delete a business | Done | | `crates/dt-core/tests/portability.rs` |
 | Sample business with every planted problem, loaded through the normal import | Done | 48 files. | `crates/dt-core/tests/sample_business.rs` |
-| Sample tour | Done | Seventeen stops. | `app/src/lib/tour/Tour.svelte` |
+| Sample tour | Done | Nineteen stops. | `app/src/lib/tour/Tour.svelte` |
 | Figures checked apart from the engine | Done | See [testing](TESTING.md). | `scripts/verify_sample.py` |
 | Public explanation website | Partial | The source is here; a published address was not checked. | `site/README.md` |

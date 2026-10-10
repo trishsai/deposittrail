@@ -68,7 +68,11 @@ jobs:
           if (-not (Test-Path $exe)) { throw "Not installed where expected: $exe" }
           $env:DEPOSITTRAIL_DATA_DIR = "$env:RUNNER_TEMP\deposittrail-data"
           # Lets the script below reach the page inside the app's window. The app itself never sets this.
+          # This machine runs everything as an administrator, where the variable alone is not read.
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
+          $policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $policy -Force | Out-Null
+          Set-ItemProperty $policy -Name 'deposittrail.exe' -Value $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
           $p = Start-Process $exe -PassThru
           $clock = [Diagnostics.Stopwatch]::StartNew()
           while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and $clock.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 100; $p.Refresh() }
@@ -124,6 +128,8 @@ jobs:
           "$mac" "$pid" out/screens reopened
           kill "$pid"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # The pictures matter most when the app could not be used.
+        if: ${{ !cancelled() }}
         with:
           name: ${{ runner.os }}-installer
           path: out/

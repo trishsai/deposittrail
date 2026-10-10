@@ -199,7 +199,7 @@
     margin-top: 22px;
     font-size: var(--t-big);
     font-weight: 600;
-    letter-spacing: -0.036em;
+    letter-spacing: -0.025em;
     line-height: 1.12;
     text-wrap: balance;
   }
@@ -231,7 +231,7 @@
   .figs b {
     font-size: var(--t-figure);
     font-weight: 600;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
   }
   h2 {
     font-size: var(--t-lead);

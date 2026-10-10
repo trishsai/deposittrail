@@ -123,7 +123,7 @@
   h1 {
     font-size: clamp(2.25rem, 1rem + 2.6vw, 4.5rem);
     font-weight: 600;
-    letter-spacing: -0.036em;
+    letter-spacing: -0.025em;
     line-height: 1.02;
     max-width: 11em;
     text-wrap: balance;

@@ -44,6 +44,8 @@ export interface Item {
   after: RecordCount[];
   progress: { current: number; total: number | null; message: string } | null;
   jobId: number | null;
+  /** Stop was pressed, perhaps before there was a job to stop. */
+  stopped: boolean;
   error: string;
   undone: boolean;
 }
@@ -82,6 +84,7 @@ export function enqueue(sources: ImportSource[]) {
       after: [],
       progress: null,
       jobId: null,
+      stopped: false,
       error: '',
       undone: false,
     })),
@@ -174,15 +177,18 @@ export async function commit(item: Item) {
   if (!business || !item.inspection || item.phase === 'importing') return;
   item.phase = 'importing';
   item.error = '';
+  item.stopped = false;
   item.progress = { current: 0, total: null, message: 'Starting' };
   try {
     item.before = (await call('business_get', { business_id: business })).counts;
+    if (item.stopped) throw new Error('The import stopped. Nothing was kept.');
     const template = item.templateName.trim();
     const { job_id } = await call('import_commit', {
       ...plan(item, business),
       save_template_name: template || null,
     });
     item.jobId = job_id;
+    if (item.stopped) await cancel(item);
     for (;;) {
       const job = await call('job_get', { job_id });
       item.progress = { current: job.current, total: job.total, message: job.message ?? 'Working' };
@@ -208,6 +214,7 @@ export async function commit(item: Item) {
 }
 
 export async function cancel(item: Item) {
+  item.stopped = true;
   if (item.jobId != null) await call('job_cancel', { job_id: item.jobId }).catch(() => {});
 }
 

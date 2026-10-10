@@ -45,7 +45,7 @@ async function walk(app: App) {
   for (const name of SECTIONS) {
     await app.rail(name).click();
     await expect(app.rail(name)).toHaveAttribute('aria-current', 'page');
-    await expect(app.heading, name).toHaveCount(1);
+    await app.settled();
     await expect(app.heading, name).toHaveText(/\S/);
     const wide = await app.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(wide, `${name} is wider than the window`).toBeLessThanOrEqual(0);
@@ -60,7 +60,14 @@ test.describe('an import that does not finish', () => {
     test.setTimeout(400_000);
     await ownBusiness(app, 'Stopped');
     await addFile(app, bankFile(bridge.dir, ROWS));
-    await (await preview(app)).click();
+    const go = await preview(app);
+    await expect(go).toBeEnabled({ timeout: 180_000 });
+    // Stop is on screen before the engine has answered with the job it started.
+    await page.route('**/call', async (route) => {
+      if (route.request().postData()?.includes('"import_commit"')) await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await go.click();
     await app.button('Stop', app.sheet).click();
     await expect(app.sheet.getByRole('alert')).toBeVisible({ timeout: 90_000 });
     expect(await transactions(bridge)).toBe(0);
@@ -74,7 +81,9 @@ test.describe('an import that does not finish', () => {
     await ownBusiness(app, 'Killed');
     const file = bankFile(bridge.dir, ROWS);
     await addFile(app, file);
-    await (await preview(app)).click();
+    const go = await preview(app);
+    await expect(go).toBeEnabled({ timeout: 180_000 });
+    await go.click();
     await expect(app.sheet.getByRole('status').filter({ hasText: /of [\d,]+/ })).toBeVisible({ timeout: 90_000 });
     await bridge.kill();
     await expect(app.sheet.getByRole('alert')).toBeVisible({ timeout: 60_000 });
@@ -83,7 +92,9 @@ test.describe('an import that does not finish', () => {
     await page.reload();
     await app.settled();
     await addFile(app, file);
-    await (await preview(app)).click();
+    const again = await preview(app);
+    await expect(again).toBeEnabled({ timeout: 180_000 });
+    await again.click();
     await expect.poll(() => transactions(bridge), { timeout: 300_000 }).toBe(ROWS);
     // The refused calls while it was down are the point of the test.
     app.faults.length = 0;

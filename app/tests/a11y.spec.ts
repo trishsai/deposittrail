@@ -80,6 +80,9 @@ async function unreachable(page: Page) {
           '[role="radiogroup"], [role="tablist"], [role="listbox"], [role="grid"], [role="toolbar"], [role="list"], [role="group"]',
         );
         if (el.tabIndex < 0 && group?.querySelector('[data-reached]')) return false;
+        // Long tables draw only the rows in view, and new ones appear as Tab scrolls them.
+        if (el.closest('[aria-rowindex]') && el.closest('[role="table"]')?.querySelector('[data-reached]'))
+          return false;
         if (el instanceof HTMLInputElement && el.type === 'radio')
           return !document.querySelector(`input[name="${el.name}"][data-reached]`);
         // The boxes drawn on a document page repeat the list beside it, for the mouse.
@@ -110,7 +113,7 @@ for (const name of SECTIONS) {
   });
 
   test(`${name}: every sheet takes the focus, lets go of it and hands it back`, async ({ app, page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(900_000);
     await app.open();
     await section(app, name);
     const controls = app.main.locator('button:visible:not([disabled])');

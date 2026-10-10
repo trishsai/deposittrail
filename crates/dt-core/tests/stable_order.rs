@@ -51,7 +51,9 @@ impl Run {
             Err(e) => json!({ "error": e.to_string() }),
         };
         settle(&mut answer);
-        let text = answer.to_string().replace(&self.dir.path().display().to_string(), "(data)");
+        // As it is written inside a JSON string: a Windows path has its backslashes doubled there.
+        let dir = json!(self.dir.path().display().to_string()).to_string();
+        let text = answer.to_string().replace(dir.trim_matches('"'), "(data)");
         self.calls.push((asked, text));
         answer
     }

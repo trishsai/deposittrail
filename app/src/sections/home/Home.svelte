@@ -492,8 +492,7 @@
   }
   h1 {
     font-weight: 600;
-    letter-spacing: -0.036em;
-    word-spacing: 0.05em;
+    letter-spacing: -0.025em;
     line-height: 1.01;
     text-wrap: balance;
   }
@@ -701,7 +700,7 @@
   .low b {
     font-size: var(--t-figure);
     font-weight: 600;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
     line-height: 1.1;
   }
   .mo {
@@ -805,7 +804,7 @@
     left: 9px;
     bottom: 11px;
     font: 600 var(--t-body)/1 var(--sans);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
   }
   .sw span {
     display: -webkit-box;

@@ -52,7 +52,7 @@ There are four weights: 450 for text, 560 for controls, 600 for names, titles an
 
 ## Materials
 
-- **Satin** (light) is a base in three steps with bands of light over it. Three weaves, `gold`, `iris` and `tide`, keep neighbouring cards apart.
+- **Satin** (light) is a base in three steps with bands of light over it. Three weaves, `gold`, `iris` and `tide`, keep neighboring cards apart.
 - **Silk** (dark) is one brushed texture, rendered by `design/silk.py` in two exposures. Cards and rows are cut from the bright one, the shelf is the deep one, so they read as one lit cloth.
 - `--hair` is the straight, inset hairline between rows. It is painted as a background, so it never bends round a rounded row, and it goes while the row is under the pointer.
 - `.lbl`, `.well` and `.tile` hold text. Text never sits directly on silk unless it is `--on-mat`.
@@ -66,7 +66,7 @@ There are four weights: 450 for text, 560 for controls, 600 for names, titles an
 **Category light.** When a category is in focus the window takes its light, and gives it back afterwards. It has to look like light changing on one object, so three rules hold it together:
 
 1. Only hue and strength come from the category. Lightness is fixed by role in `light.css`. Every category therefore keeps the same contrast, and none looks louder than another.
-2. The light is three hues. The first is the category, the second is its neighbour 38° round the wheel, the third is halfway from there to the theme's own blue. The colors always run into one another and never meet as two flat patches.
+2. The light is three hues. The first is the category, the second is its neighbor 38° round the wheel, the third is halfway from there to the theme's own blue. The colors always run into one another and never meet as two flat patches.
 3. Warm categories travel to blue the way a sunset does, through coral and mauve. Straight across the wheel they would turn to mud. Dark gold reads as olive, so deep controls take a hue pulled toward bronze.
 
 In the light theme the glow lies under the cards on the shelf. In the dark theme it is blended into the silk as color only, so the brushed light and shade of the cloth stay exactly as they were. It follows a drill-down: the shelf, the chosen card, the rail marker, the chart marks and the head of the sheet carry it, everything else goes quiet. Equipment and Other are nearly gray, so their light lets more of the theme's blue through instead of graying the window.
@@ -129,7 +129,7 @@ Evidence surfaces: a satin lead panel (statement plus the object that was opened
 
 Investigations open inside the evidence surface in the right column, never as a full-page chat. They show steps as they run, records used as links, what is uncertain, and one proposed action that the owner must approve.
 
-Tables: 44 px rows, 13 px labels, tabular figures right aligned, a sticky head that fades into the shelf, hairline `--line` rules, selected row as a pearl pill. Virtualised past 100 rows. A row opens its evidence surface from its own rectangle.
+Tables: 44 px rows, 13 px labels, tabular figures right aligned, a sticky head that fades into the shelf, hairline `--line` rules, selected row as a pearl pill. Virtualized past 100 rows. A row opens its evidence surface from its own rectangle.
 
 ## Small windows
 
