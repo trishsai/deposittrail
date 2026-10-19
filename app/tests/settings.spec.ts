@@ -16,7 +16,7 @@ async function figures(app: App) {
 }
 const topic = (page: Page, name: string) => page.getByRole('radio', { name, exact: true }).click();
 
-test('theme and a category colour are kept', async ({ app, page }) => {
+test('theme and a category color are kept', async ({ app, page }) => {
   await app.open();
   await app.go('Settings');
   await topic(page, 'Appearance');
@@ -31,16 +31,16 @@ test('theme and a category colour are kept', async ({ app, page }) => {
 
   await app.go('Settings');
   await app.button(/^Edit all/).click();
-  await app.button('Change colour of Inventory', app.sheet).click();
-  const colours = app.sheet.getByRole('radiogroup', { name: 'Colour of Inventory' });
-  await colours.getByRole('radio', { name: 'rent' }).click();
-  await expect(colours.getByRole('radio', { name: 'rent' })).toBeChecked();
+  await app.button('Change color of Inventory', app.sheet).click();
+  const colors = app.sheet.getByRole('radiogroup', { name: 'Color of Inventory' });
+  await colors.getByRole('radio', { name: 'rent' }).click();
+  await expect(colors.getByRole('radio', { name: 'rent' })).toBeChecked();
   await page.reload();
   await app.settled();
   await app.go('Settings');
   await app.button(/^Edit all/).click();
-  await app.button('Change colour of Inventory', app.sheet).click();
-  await expect(colours.getByRole('radio', { name: 'rent' })).toBeChecked();
+  await app.button('Change color of Inventory', app.sheet).click();
+  await expect(colors.getByRole('radio', { name: 'rent' })).toBeChecked();
 });
 
 test('back up, delete the business by typing its name, restore: the same figures', async ({ app, page }) => {

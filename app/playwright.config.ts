@@ -7,9 +7,10 @@ const viewport = { width: 1440, height: 900 };
 
 export default defineConfig({
   testDir: 'tests',
-  // One bridge port, so one test at a time.
+  // One bridge port, so one test at a time. "Parallel" here only lets the check workflow divide the
+  // tests between machines evenly.
   workers: 1,
-  fullyParallel: false,
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
   timeout: 120_000,
   expect: { timeout: 20_000 },

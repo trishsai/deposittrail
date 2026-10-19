@@ -2,6 +2,8 @@
 //! reveal. All logic is in `dt-core`; the shell only limits which files the page can name.
 
 mod paths;
+#[cfg(feature = "perf")]
+mod perf;
 
 use std::path::{Path, PathBuf};
 
@@ -69,6 +71,11 @@ fn reveal_file(app: AppHandle, path: PathBuf) -> Result<(), String> {
 /// `dtfile://localhost/<relative path>`: page images and exports from the data directory.
 fn serve_file(app: &AppHandle, uri_path: &str) -> tauri::http::Response<Vec<u8>> {
     let relative = percent_decode(uri_path.trim_start_matches('/'));
+    #[cfg(feature = "perf")]
+    if let Some(line) = relative.strip_prefix("perf/") {
+        perf::record(line);
+        return tauri::http::Response::new(Vec::new());
+    }
     let file = app.try_state::<Ctx>().and_then(|ctx| resolve_file(&ctx.data_dir, &relative));
     let found = file.and_then(|p| std::fs::read(&p).ok().map(|bytes| (p, bytes)));
     let (status, kind, body) = match found {
@@ -145,7 +152,7 @@ fn owner_only(_dir: &Path) {
 }
 
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // Must be first: a second launch brings the running window forward and exits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -160,7 +167,10 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(feature = "perf")]
+    let builder = builder.plugin(perf::plugin());
+    let app = builder
         .manage(Picked::default())
         .on_window_event(|window, event| {
             // The system reports the drop; the page cannot make one up.
@@ -172,6 +182,11 @@ pub fn run() {
             serve_file(ctx.app_handle(), request.uri().path())
         })
         .setup(|app| {
+            // Measuring only: the runner's import file counts as one the owner dropped.
+            #[cfg(feature = "perf")]
+            if let Some(file) = std::env::var_os("DEPOSITTRAIL_PERF_FILE") {
+                app.state::<Picked>().allow(Path::new(&file));
+            }
             let dir = data_dir(app)?;
             let ctx = Ctx::open(&dir)?;
             owner_only(&dir);

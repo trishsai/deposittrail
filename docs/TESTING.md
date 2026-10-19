@@ -14,7 +14,8 @@ cd app && npx playwright install chromium webkit && npm test
 ```
 
 [The check workflow](../.github/workflows/check.yml) runs the Rust and interface checks on
-macOS and Windows, the document check on one of them, and the interface tests on Linux.
+macOS and Windows, the document check on one of them, and the interface tests in WebKit on macOS
+and in Chromium on Windows.
 
 The first build takes several minutes. `cargo test` needs no network and no local model.
 
@@ -65,7 +66,7 @@ real model is started. `DT_BRIDGE=<path>` uses a bridge that is already built.
 | `search.spec.ts`, `settings.spec.ts` | Search by keyboard; theme, color, backup, delete and restore. |
 | `investigator.spec.ts` | The questions with no model, invented or reversed statements left out, instructions planted in a bank line, stopping, and a model that dies. |
 | `rough.spec.ts` | An import stopped or cut off, hurried clicks, an empty business, extreme values and damaged files. A 200 MB file runs with `DT_BIG=1`. |
-| `a11y.spec.ts` | Each section, and the sheets one press from it: names, one heading, focus in and back, everything reached by Tab, and nothing travelling with reduced motion. |
+| `a11y.spec.ts` | Each section, and the sheets one press from it: names, one heading, focus in and back, everything reached by Tab, and nothing traveling with reduced motion. |
 
 ## The installed app
 
@@ -95,6 +96,7 @@ The Python check covers the CSV files, not the contents of the PDF files.
 | 50,000 transaction matching time | `cargo test --release -p dt-core --test matching_properties -- --ignored --nocapture` | |
 | Recurring detection time | `cargo test --release -p dt-core --test recurring_timing -- --ignored --nocapture` | |
 | 200,000 row import | `cargo test --release -p dt-core --test ingest -- --ignored --nocapture` | |
+| The desktop app's start, memory and frames | `python3 scripts/perf/run.py build`, then `measure` ([how](PERFORMANCE.md)) | A Mac and 3 GB free. |
 | Operation timings | `cargo run --release -p dt-cli -- bench-synthetic <work folder>` | Free disk space. |
 | Website | `cd site && npm ci && npm run build && npm run check` | Playwright's browsers. |
 
@@ -108,5 +110,5 @@ The Python check covers the CSV files, not the contents of the PDF files.
 - Installing and using the app by hand on a real Windows computer.
 - Real exports from Square, Stripe or a bank. The inputs are made for the tests.
 - A real local model, in the normal test run.
-- Text recognition quality beyond the sample's scan and the test pages, and on Windows.
+- Text recognition quality beyond the sample's scan and the test pages.
 - A security review by anyone outside the project.

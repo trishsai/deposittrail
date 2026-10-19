@@ -18,8 +18,8 @@ functions in the file given.
 | Local app: Tauri, Rust, SQLite, Svelte; no Python, Docker, server or account | Done | One command, `call`, carries every operation to the engine. | `app/src-tauri/src/lib.rs` |
 | Mac and Windows installers | Done | The workflow builds both, installs them on GitHub's machines and uses the app there. Windows was not tried on a real computer. See [packaging](PACKAGING.md). | `.github/workflows/build.yml` |
 | Signed and notarized installers | Not built | The Mac app is signed ad hoc, the Windows installer not at all. | `app/src-tauri/tauri.conf.json` |
-| Large tables stay responsive | Partial | Lists are paged in the engine and drawn in windows on screen; on-screen smoothness not checked here. | `app/src/lib/ui/VirtualList.svelte` |
-| Measured start-up time, memory and interaction speed | Partial | The command line tool times operations and large histories; no results are part of this list. | `crates/dt-cli/src/bench.rs` |
+| Large tables stay responsive | Done | Lists are paged in the engine and only the rows on screen are drawn. With 500,000 bank rows the list opens in 0.2 s and scrolls at the display's 60 frames a second. | [performance](PERFORMANCE.md) |
+| Measured start-up time, memory and interaction speed | Done | In full on one Mac, in part on GitHub's Windows machine. The home screen slows with very large histories: about 4 s with 500,000 bank rows. | [performance](PERFORMANCE.md) |
 
 ## Data foundation and import
 
@@ -38,7 +38,7 @@ functions in the file given.
 | Square sales, items, transfers and fees | Partial | Imports the sample's files. Square publishes no column list, so no header is confirmed against a real export. | [import formats](IMPORT_FORMATS.md) |
 | Stripe balance, payouts, refunds, disputes and fees | Partial | Balance columns follow Stripe's report; the other layouts are not confirmed against real exports. | [import formats](IMPORT_FORMATS.md) |
 | PDF invoices, processor statements and contracts, checked beside the page | Done | Values carry a page region and can be confirmed or corrected. | `crates/dt-core/tests/ingest_pdf.rs` |
-| On-device text recognition of scans | Partial | The sample's scanned bill was read on macOS. Windows recognition was not tried. | `crates/dt-core/src/ingest/ocr.rs` |
+| On-device text recognition of scans | Done | The sample's scanned bill is read on macOS, and on GitHub's Windows machine, with the same amounts. | `crates/dt-core/src/ingest/ocr.rs` |
 
 ## Home screen and exceptions
 

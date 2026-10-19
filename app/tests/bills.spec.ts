@@ -34,7 +34,7 @@ test('keep one of the three copies and undo', async ({ app, page }) => {
   await expect(unpaid).toHaveText(before, { useInnerText: true });
 });
 
-test('a category colours the chart, the panel, the rail marker and the rows, then gives the light back', async ({
+test('a category colors the chart, the panel, the rail marker and the rows, then gives the light back', async ({
   app,
   page,
 }) => {
@@ -49,7 +49,7 @@ test('a category colours the chart, the panel, the rail marker and the rows, the
         return `${s.backgroundImage} ${s.backgroundColor}`;
       };
       const row = document.querySelector('.rows .row');
-      // A row takes the category's satin under the pointer; this is the colour it would take.
+      // A row takes the category's satin under the pointer; this is the color it would take.
       const rows = row ? getComputedStyle(row).getPropertyValue('--row-2') : '';
       const bars = getComputedStyle(document.querySelector('.win')!).getPropertyValue('--bar-on');
       return { rail: of('.rail .ind'), rows, bars };

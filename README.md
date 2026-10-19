@@ -86,7 +86,7 @@ A summary of [the full list](docs/FEATURES.md).
 
 | Area | Status | What is missing or unchecked |
 |---|---|---|
-| Import (CSV and PDF) | Partial | Square and Stripe layouts not confirmed against real exports; Windows text recognition not tried. |
+| Import (CSV and PDF) | Partial | Square and Stripe layouts not confirmed against real exports. |
 | Home screen, brief and review queue | Done | |
 | Money in: trail, matching, approval, undo | Done | |
 | Processor fees and quotes | Done | |
@@ -97,7 +97,8 @@ A summary of [the full list](docs/FEATURES.md).
 | Investigations | Done | The local model is optional; it was run on a Mac, not on Windows. |
 | Look, motion and accessibility | Partial | Not yet tried with a screen reader by a person. |
 | Backup, export and deletion | Done | |
-| Installers | Partial | Unsigned; see [packaging](docs/PACKAGING.md). |
+| Speed and memory | Done | Large histories were measured on a Mac only; see [performance](docs/PERFORMANCE.md). |
+| Installers | Partial | Unsigned, and Windows not yet tried on a real computer; see [packaging](docs/PACKAGING.md). |
 
 ## Privacy
 

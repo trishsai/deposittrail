@@ -60,9 +60,16 @@ jobs:
         run: cargo fetch --locked && python3 scripts/third_party.py --check
 
   interface:
-    name: Interface tests (Linux)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    name: Interface tests (${{ matrix.browser }}, part ${{ matrix.part }} of 4)
+    # The app shows its interface in WebKit on a Mac and in Edge's Chromium on Windows. The engine
+    # also needs one of the two: it draws PDF pages and reads scans with the system's own tools.
+    runs-on: ${{ matrix.browser == 'webkit' && 'macos-15' || 'windows-2025' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -79,9 +86,10 @@ jobs:
       - name: Build the engine bridge
         run: cargo build --release --locked -p dt-bridge
       - name: Install the browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install ${{ matrix.browser }}
         working-directory: app
-      # Builds the interface and serves the built files to both browsers.
+      # Builds the interface and serves the built files. The tests run one at a time; the parts run
+      # side by side on separate machines.
       - name: Test the interface
-        run: npm test
+        run: npm test -- --project=${{ matrix.browser }} --shard=${{ matrix.part }}/4
         working-directory: app

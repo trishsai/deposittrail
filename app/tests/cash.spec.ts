@@ -64,8 +64,11 @@ test('the bridge adds up from one balance to the other', async ({ app }) => {
   await app.button('Why it moved').click();
   const rows = app.sheet.getByRole('listitem');
   await expect(rows.last()).toContainText(money(facts.balances.cash_available_minor));
+  const amount = /([+−]?)\$([\d,]+\.\d\d)/g;
+  // The rows arrive one after another; wait until each shows its amount.
+  await expect.poll(async () => (await rows.allInnerTexts()).every((t) => t.match(amount))).toBe(true);
   const amounts = (await rows.allInnerTexts()).map((t) => {
-    const found = [...t.matchAll(/([+−]?)\$([\d,]+\.\d\d)/g)].at(-1)!;
+    const found = [...t.matchAll(amount)].at(-1)!;
     return (found[1] === '−' ? -1 : 1) * Math.round(Number(found[2]!.replaceAll(',', '')) * 100);
   });
   const [start, ...steps] = amounts;

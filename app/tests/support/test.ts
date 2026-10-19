@@ -29,7 +29,7 @@ export const test = base.extend<{ data: 'sample' | 'empty'; bridge: Bridge; app:
     await bridge.start();
     await use(bridge);
     await bridge.kill();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
   },
   app: async ({ page, bridge: _ }, use) => {
     const faults: string[] = [];

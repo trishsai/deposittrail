@@ -25,6 +25,8 @@ serde_json.workspace = true
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+# Lets scripts/perf drive the window and read its timings. Never in a released build.
+perf = []
 
 [lints]
 workspace = true
