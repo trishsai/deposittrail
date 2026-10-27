@@ -27,7 +27,7 @@ SQLite, STRICT tables, WAL, foreign keys on. The source of truth is
 | `businesses` | name, currency, timezone, as_of_date, is_sample, created_at, updated_at |
 | `locations` | name, external_ref |
 | `accounts` | location_id, kind, name, institution, last4, currency, is_active |
-| `categories` | key, name, kind, color_key, custom_color, is_custom, sort_order |
+| `categories` | key, name, kind, colour_key, custom_colour, is_custom, sort_order |
 | `processors` | key, name, account_id, payout_lag_days |
 | `settings` | key, value_json |
 | `jobs` | kind, status, progress_current, progress_total, message, result_json, error, created_at, updated_at, finished_at |

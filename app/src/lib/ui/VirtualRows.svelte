@@ -1,8 +1,9 @@
 <script lang="ts" generics="T">
-  // Fixed-height rows; only those in view are in the page. Up and Down move between rows.
+  // Fixed-height rows; only those in view are in the page. One Tab stop; the arrows move between rows.
   import { tick } from 'svelte';
   import type { Snippet } from 'svelte';
   import { edges } from '../design/edges';
+  import { rowFor, tabRow } from './rows';
   let {
     items,
     rowH,
@@ -20,24 +21,21 @@
   } = $props();
   let box: HTMLElement | undefined = $state(),
     top = $state(0),
-    view = $state(400);
+    view = $state(400),
+    active = $state(0);
   const from = $derived(Math.max(0, Math.min(items.length, Math.floor(top / rowH)) - 5)),
-    to = $derived(Math.min(items.length, Math.ceil((top + view) / rowH) + 5));
+    to = $derived(Math.min(items.length, Math.ceil((top + view) / rowH) + 5)),
+    stop = $derived(tabRow(active, from, to, top, rowH));
   function scrolled() {
     top = box?.scrollTop ?? 0;
     if (to > items.length - 30) onend?.();
   }
   async function move(e: KeyboardEvent) {
-    const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
-    if (!d || !at || !box) return;
-    e.preventDefault();
-    const next = Math.max(0, Math.min(items.length - 1, Number(at.dataset.i) + d));
-    if (next * rowH < box.scrollTop) box.scrollTop = next * rowH;
-    else if ((next + 1) * rowH > box.scrollTop + view) box.scrollTop = (next + 1) * rowH - view;
+    const next = box && rowFor(e, box, rowH, items.length);
+    if (next == null) return;
     scrolled();
     await tick();
-    box.querySelector<HTMLElement>(`[data-i="${next}"] button`)?.focus();
+    box?.querySelector<HTMLElement>(`[data-i="${next}"] button`)?.focus();
   }
 </script>
 
@@ -57,6 +55,8 @@
         class="vr"
         role="listitem"
         data-i={from + i}
+        data-rest={from + i === stop ? undefined : ''}
+        onfocusin={() => (active = from + i)}
         aria-setsize={items.length}
         aria-posinset={from + i + 1}
         style:height="{rowH}px"

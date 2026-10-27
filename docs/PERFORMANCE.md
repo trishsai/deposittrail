@@ -42,15 +42,18 @@ One run that reported seven processes and 520 MB was set aside for that reason.
 
 ## Importing 200,000 bank rows
 
-A 7.9 MB CSV, imported through the same operation a dropped file uses. Load 2.0.
+A 7.9 MB CSV, imported through the same operation a dropped file uses. Load 3.2.
 
 | Measure | Result |
 |---|---|
-| Time | 79 seconds |
-| Peak memory (resident, all processes) | 226 MB |
-| Memory a minute afterwards | 180 MB resident, 182 MB footprint |
-| Frames while importing | median 17 ms, 95th percentile 34 ms, worst 48 ms; one in six over 25 ms |
-| Slowest answer to another request meanwhile | 17 ms |
+| Time | 27 seconds |
+| Peak memory (resident, all processes) | 268 MB |
+| Memory a minute afterwards | 268 MB resident, 160 MB footprint |
+| Frames while importing | median 17 ms, 95th percentile 18 ms, worst 27 ms |
+| Slowest answer to another request meanwhile | 4 ms |
+
+Rows are saved in transactions that grow from 1,000 to 10,000. With 1,000 throughout, the same
+import took 79 seconds. A file of 150,000 rows then wrote 8 GB to the disk; it now writes 1.6 GB.
 
 ## Larger histories
 

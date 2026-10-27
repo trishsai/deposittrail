@@ -37,7 +37,10 @@ use self::normalize::{Evidence, Normalizer, Parsed};
 use self::profiles::{kind_from_name, kind_name};
 use self::write::{Dedupe, Seen, Target, Writer};
 
-const BATCH_ROWS: usize = 1000;
+/// Rows saved in one transaction: the fewest and the most. See `commit_csv`.
+const BLOCK_ROWS: (usize, usize) = (1000, 10_000);
+/// How often a stop is looked for inside a transaction.
+const STOP_EVERY: usize = 200;
 const MAX_PDF_BYTES: u64 = 40 * 1024 * 1024;
 const MAX_BYTES_UPLOAD: usize = 64 * 1024 * 1024;
 
@@ -861,22 +864,38 @@ pub(crate) fn clear_unfinished(db: &crate::db::Db) -> ApiResult<()> {
     })
 }
 
-/// Save the rows in bounded transactions. `progress` is called between them.
+/// Save the rows in bounded transactions. `progress` is called between them, `stopped` within them.
+///
+/// Three indexes are ordered by a hash, so each transaction rewrites pages all over them. With
+/// blocks of one size a long file writes those pages again for every block: 150,000 rows wrote
+/// 8 GB. Blocks that grow with the rows already saved keep that to 1.6 GB.
 fn commit_csv(
     ctx: &Ctx,
     business: i64,
     plan: &Plan,
     save_template: Option<&str>,
+    stopped: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(u64, u64) -> ApiResult<()>,
 ) -> ApiResult<ImportSummary> {
     let mut session = ctx.db.write(|tx| begin(tx, plan, business, save_template))?;
     let total = u64::try_from(plan.total_rows).unwrap_or(0);
+    let go_on = || {
+        if stopped() {
+            return Err(ApiError::Conflict("The import was stopped; nothing was kept.".into()));
+        }
+        Result::Ok(())
+    };
     let result = (|| {
-        let mut pending: Vec<RawRow> = Vec::with_capacity(BATCH_ROWS);
+        let (fewest, most) = BLOCK_ROWS;
+        let mut pending: Vec<RawRow> = Vec::with_capacity(fewest);
+        let mut read = 0_usize;
         let mut done = 0_u64;
         let mut flush = |rows: &mut Vec<RawRow>, session: &mut Session| -> ApiResult<()> {
             ctx.db.write(|tx| {
-                for row in rows.iter() {
+                for (n, row) in rows.iter().enumerate() {
+                    if n % STOP_EVERY == 0 {
+                        go_on()?;
+                    }
                     process(tx, session, row)?;
                 }
                 Result::Ok(())
@@ -887,12 +906,14 @@ fn commit_csv(
         };
         csv::for_each_row(&plan.staged.path, &plan.dialect, &mut |row| {
             pending.push(row);
-            if pending.len() == BATCH_ROWS {
+            read += 1;
+            if pending.len() >= (read / 8).clamp(fewest, most) {
                 flush(&mut pending, &mut session)?;
             }
             Result::Ok(())
         })?;
         flush(&mut pending, &mut session)?;
+        go_on()?;
         keep_file(ctx, business, &plan.staged)?;
         ctx.db.write(|tx| finish(tx, &session, &plan.currency))
     })();
@@ -1238,14 +1259,8 @@ pub fn commit(ctx: &Ctx, req: ImportPlanReq) -> ApiResult<JobRef> {
                 business,
                 &plan,
                 req.save_template_name.as_deref(),
-                &mut |done, total| {
-                    if job.is_canceled() {
-                        return Err(ApiError::Conflict(
-                            "The import was stopped; nothing was kept.".into(),
-                        ));
-                    }
-                    job.progress(done, Some(total), "Importing rows")
-                },
+                &|| job.is_canceled(),
+                &mut |done, total| job.progress(done, Some(total), "Importing rows"),
             )?
         };
         job.progress(1, Some(1), "Checking matches")?;
@@ -1259,9 +1274,8 @@ pub fn commit(ctx: &Ctx, req: ImportPlanReq) -> ApiResult<JobRef> {
 pub(crate) fn commit_deferred(ctx: &Ctx, req: ImportPlanReq) -> ApiResult<()> {
     let staged = load_staged(ctx, req.business_id, &req.inspection_id)?;
     let plan = csv_plan(ctx, &req, staged)?;
-    commit_csv(ctx, req.business_id, &plan, req.save_template_name.as_deref(), &mut |_, _| {
-        Result::Ok(())
-    })?;
+    let template = req.save_template_name.as_deref();
+    commit_csv(ctx, req.business_id, &plan, template, &|| false, &mut |_, _| Result::Ok(()))?;
     Result::Ok(())
 }
 
@@ -1315,7 +1329,7 @@ pub(crate) fn import_file_deferred(
             save_template_name: None,
         };
         let plan = csv_plan(ctx, &req, staged)?;
-        commit_csv(ctx, business_id, &plan, None, &mut |_, _| Result::Ok(()))?
+        commit_csv(ctx, business_id, &plan, None, &|| false, &mut |_, _| Result::Ok(()))?
     };
     Result::Ok(summary)
 }

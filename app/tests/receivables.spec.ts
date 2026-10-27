@@ -19,7 +19,9 @@ test('the reminder in three tones, copied', async ({ app, page, context, browser
   await app.button('Copy text', app.sheet).click();
   await expect(page.getByRole('status').filter({ hasText: /Copied|Copying was blocked/ })).toBeVisible();
   if (browserName === 'chromium') {
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(await message.inputValue());
+    // Windows keeps its own line endings on the clipboard.
+    const copied = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
+    expect(copied).toContain(await message.inputValue());
   }
 });
 

@@ -5,6 +5,7 @@
   import type { BusinessDetail, Job } from '../../lib/api/types';
   import Stage from '../../lib/stage/Stage.svelte';
   import { goto as shape, stage } from '../../lib/stage/geometry.svelte';
+  import { openLayer } from '../../lib/stage/layers.svelte';
   import { count } from '../../lib/format';
   import { app, boot } from '../../lib/state/app.svelte';
   import { problem } from '../../lib/state/toast.svelte';
@@ -50,6 +51,16 @@
       job = null;
       starting = false;
       problem(e);
+    }
+  }
+  async function restore(e: Event) {
+    const from = e.currentTarget as HTMLElement;
+    own = false;
+    try {
+      const { default: sheet } = await import('../settings/BackupSheet.svelte');
+      openLayer(from, sheet, { fresh: true }, 'Restore a backup');
+    } catch (err) {
+      problem(err);
     }
   }
   const step = $derived(job?.message?.replace(/^Importing (.*\/)?/, 'Reading ') ?? 'Writing the sample files');
@@ -99,6 +110,7 @@
             <Button aria-expanded={own} onclick={() => (own = !own)}>Start with your own files</Button>
             {#if own}<div class="pop"><OwnFiles close={closeOwn} /></div>{/if}
           </span>
+          <Button tone="quiet" onclick={restore}>Restore a backup</Button>
         </div>
         <p>The sample is a fictional bakery with problems planted for you to find.</p>
         <p>Everything stays on this computer. No account, no upload, no subscription.</p>

@@ -9,7 +9,8 @@
   import SheetFrame from '../../lib/ui/SheetFrame.svelte';
   import { gigabytes } from './words';
 
-  let { close }: { close: () => void } = $props();
+  // The welcome screen opens this with `fresh`: nothing is here yet, so there is only restoring.
+  let { close, fresh = false }: { close: () => void; fresh?: boolean } = $props();
   let pass = $state(''),
     again = $state(''),
     made = $state.raw<ExportResult | null>(null),
@@ -68,27 +69,27 @@
 
 <SheetFrame
   size="medium"
-  title="Backup and restore"
+  title={fresh ? 'Restore a backup' : 'Backup and restore'}
   sub="A backup holds every business and the original files, locked with your passphrase."
 >
-  <form class="well fields" onsubmit={create}>
-    <h2>Make a backup</h2>
-    <label>
-      Passphrase<input type="password" bind:value={pass} autocomplete="new-password" aria-describedby="pass-hint" />
-    </label>
-    <label>Type it again<input type="password" bind:value={again} autocomplete="new-password" /></label>
-    <span class="hint" id="pass-hint">At least 8 characters. It cannot be recovered if you forget it.</span>
-    <div class="actions">
-      <Button type="submit" tone="dark" busy={busy === 'create'} disabled={!ready}>Back up</Button>
-      {#if again && pass !== again}<span class="hint">The two do not match yet.</span>{/if}
-    </div>
-    {#if made}
-      <p class="note path" role="status">{gigabytes(made.bytes)} written to {made.path}</p>
-      {#if isTauri}<div class="actions"><Button onclick={() => revealFile(made!.path)}>Show file</Button></div>{/if}
-    {/if}
-  </form>
+  {#if !fresh}<form class="well fields" onsubmit={create}>
+      <h2>Make a backup</h2>
+      <label>
+        Passphrase<input type="password" bind:value={pass} autocomplete="new-password" aria-describedby="pass-hint" />
+      </label>
+      <label>Type it again<input type="password" bind:value={again} autocomplete="new-password" /></label>
+      <span class="hint" id="pass-hint">At least 8 characters. It cannot be recovered if you forget it.</span>
+      <div class="actions">
+        <Button type="submit" tone="dark" busy={busy === 'create'} disabled={!ready}>Back up</Button>
+        {#if again && pass !== again}<span class="hint">The two do not match yet.</span>{/if}
+      </div>
+      {#if made}
+        <p class="note path" role="status">{gigabytes(made.bytes)} written to {made.path}</p>
+        {#if isTauri}<div class="actions"><Button onclick={() => revealFile(made!.path)}>Show file</Button></div>{/if}
+      {/if}
+    </form>{/if}
   <form class="well fields" onsubmit={inspect}>
-    <h2>Restore from a backup</h2>
+    <h2>{fresh ? 'Your backup' : 'Restore from a backup'}</h2>
     <label class="wide">
       Backup file
       <span class="file">
@@ -105,10 +106,14 @@
         Made {stamp(found.created_at)}. Holds {found.businesses.join(', ') || 'no business'}.
       </p>
       <p class="note">
-        Restoring replaces everything on this computer with this backup. A copy of what is here now is saved first.
+        {fresh
+          ? 'No business is on this computer yet, so nothing is replaced.'
+          : 'Restoring replaces everything on this computer with this backup. A copy of what is here now is saved first.'}
       </p>
       <div class="actions">
-        <Button tone="dark" busy={busy === 'restore'} onclick={restore}>Replace with this backup</Button>
+        <Button tone="dark" busy={busy === 'restore'} onclick={restore}>
+          {fresh ? 'Restore this backup' : 'Replace with this backup'}
+        </Button>
       </div>
     {/if}
   </form>

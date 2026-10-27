@@ -1,14 +1,15 @@
 /**
  * Tab order that works the same everywhere. WebKit on macOS skips buttons when Tab is pressed
  * unless a system setting is on, which would make most of this window unreachable. This walks
- * the page in document order, and stays inside the top sheet while one is open.
+ * the page in document order, and stays inside the top sheet while one is open. Rows marked
+ * `data-rest` are passed over: their list is one stop, and the arrows reach them.
  */
 const TABBABLE = 'a[href],button,input,select,textarea,summary,[tabindex]';
 
 const reachable = (el: HTMLElement) =>
   el.tabIndex >= 0 &&
   !el.hasAttribute('disabled') &&
-  !el.closest('[inert],[hidden],[aria-hidden="true"]') &&
+  !el.closest('[inert],[hidden],[aria-hidden="true"],[data-rest]') &&
   el.getClientRects().length > 0 &&
   getComputedStyle(el).visibility !== 'hidden';
 

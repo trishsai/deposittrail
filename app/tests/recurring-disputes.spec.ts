@@ -1,6 +1,19 @@
-import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, facts, money, test } from './support/test';
+
+/** File names from a zip's own directory, since Windows has no `unzip`. */
+function zipNames(path: string): string[] {
+  const zip = readFileSync(path);
+  const end = zip.lastIndexOf(Buffer.from('PK\x05\x06'));
+  let at = zip.readUInt32LE(end + 16);
+  return Array.from({ length: zip.readUInt16LE(end + 10) }, () => {
+    const [name, extra, comment] = [28, 30, 32].map((n) => zip.readUInt16LE(at + n)) as [number, number, number];
+    const text = zip.toString('utf8', at + 46, at + 46 + name);
+    at += 46 + name + extra + comment;
+    return text;
+  });
+}
 
 test('classify a repeating charge and undo', async ({ app, page }) => {
   await app.open();
@@ -36,7 +49,7 @@ test('attach a record, remove it, export the packet and open the zip', async ({ 
   const saved = await app.main.getByText(/^Saved to .*\.zip$/).innerText();
   const zip = saved.replace('Saved to ', '');
   expect(zip.startsWith(join(bridge.dir, 'exports'))).toBe(true);
-  const names = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' });
+  const names = zipNames(zip);
   // A cover page, the list of what is on file and the attached documents themselves.
   expect(names).toContain('index.html');
   expect(names).toContain('evidence-list.csv');

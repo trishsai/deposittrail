@@ -119,7 +119,8 @@
         openLayer(
           from,
           (await import('../../lib/files/ReviewSheet.svelte')).default,
-          { batch: b.batch_id },
+          // Opened from a filtered list, the file starts on the rows it was listed for.
+          { batch: b.batch_id, show: show !== 'all' && b.counts[show] ? show : 'all' },
           b.file_name,
         );
     } catch (e) {

@@ -6,34 +6,47 @@ export const ease = {
 };
 export const dur = { press: 110, quick: 180, move: 340, open: 520, camera: 760 };
 
+/**
+ * Calls `draw` with 0 to 1 on every frame for `ms`, and returns a way to stop.
+ * The clock starts at the first frame's own time: a frame can carry a time from before it was asked for, when the
+ * computer is busy, and progress must never be less than nothing.
+ */
+export function play(ms: number, draw: (p: number) => void) {
+  let raf = 0,
+    t0: number | undefined;
+  const step = (t: number) => {
+    t0 ??= t;
+    const p = Math.min(1, Math.max(0, (t - t0) / ms));
+    draw(p);
+    if (p < 1) raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(raf);
+}
+
 /** Runs a value toward a target; a new target continues from the current value. */
 export function tween(set: (v: number) => void, start = 0) {
   let v = start,
-    raf = 0;
+    stop = () => {};
   return {
     get value() {
       return v;
     },
     to(target: number, ms = 900) {
-      cancelAnimationFrame(raf);
+      stop();
       if (reduced() || ms === 0) {
         v = target;
         set(v);
         return;
       }
-      const from = v,
-        t0 = performance.now();
-      const step = (t: number) => {
-        const p = Math.min(1, (t - t0) / ms),
-          e = 1 - Math.pow(1 - p, 3.2);
-        v = from + (target - from) * e;
+      const from = v;
+      stop = play(ms, (p) => {
+        v = from + (target - from) * (1 - Math.pow(1 - p, 3.2));
         set(v);
-        if (p < 1) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
+      });
     },
     stop() {
-      cancelAnimationFrame(raf);
+      stop();
     },
   };
 }

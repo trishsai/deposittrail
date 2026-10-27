@@ -65,18 +65,13 @@ test('back up, delete the business by typing its name, restore: the same figures
   await app.sheet.getByRole('textbox', { name: /to confirm/ }).fill(name);
   await remove.click();
 
-  // With no business left there is only the welcome screen, and it has no way to restore, so a
-  // business is made first. Restoring then replaces it.
-  await app.button('Start with your own files').click();
-  await page.getByLabel('Business name').fill('Stand-in');
-  await app.button('Create business').click();
-  await app.go('Settings');
-  await app.button('Restore').click();
+  // With no business left there is only the welcome screen, as on a new computer.
+  await app.button('Restore a backup').click();
   await app.sheet.getByRole('textbox', { name: 'Backup file' }).fill(file);
   await app.sheet.getByRole('textbox', { name: 'Its passphrase' }).fill(passphrase);
   await app.button('Look inside', app.sheet).click();
   await expect(app.sheet).toContainText(name);
-  await app.button('Replace with this backup', app.sheet).click();
+  await app.button('Restore this backup', app.sheet).click();
   await expect(page.getByRole('navigation', { name: 'Sections' })).toContainText(name, { timeout: 90_000 });
   expect(await figures(app)).toBe(before);
 });

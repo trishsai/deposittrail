@@ -79,7 +79,7 @@ async function unreachable(page: Page) {
         const group = el.closest(
           '[role="radiogroup"], [role="tablist"], [role="listbox"], [role="grid"], [role="toolbar"], [role="list"], [role="group"]',
         );
-        if (el.tabIndex < 0 && group?.querySelector('[data-reached]')) return false;
+        if ((el.tabIndex < 0 || el.closest('[data-rest]')) && group?.querySelector('[data-reached]')) return false;
         // Long tables draw only the rows in view, and new ones appear as Tab scrolls them.
         if (el.closest('[aria-rowindex]') && el.closest('[role="table"]')?.querySelector('[data-reached]'))
           return false;
@@ -244,4 +244,22 @@ test.describe('reduced motion', () => {
     await app.button(/^Switch to (dark|light)$/).click();
     expect.soft(await travelling(page), 'the theme changing').toEqual([]);
   });
+});
+
+test('a long list is one Tab stop, and the arrows move between its rows', async ({ app, page }) => {
+  await app.open();
+  await section(app, 'Fee X-ray');
+  await app.button(/ in fees$/).click();
+  const table = app.sheet.getByRole('table');
+  await table.getByRole('button').first().focus();
+  const at = () => page.evaluate(() => document.activeElement?.closest('[data-i]')?.getAttribute('data-i') ?? null);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await expect.poll(at).toBe('3');
+  await page.keyboard.press('PageDown');
+  await expect.poll(async () => Number(await at())).toBeGreaterThan(8);
+  const row = await at();
+  await page.keyboard.press('Tab');
+  await expect(app.button('Save as CSV', app.sheet)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  expect(await at()).toBe(row);
 });

@@ -4,7 +4,7 @@
   import type { Outlook } from '../../lib/api/types';
   import { day, money, weekday } from '../../lib/format';
   import { axis } from '../../lib/format';
-  import { reduced } from '../../lib/design/motion';
+  import { play, reduced } from '../../lib/design/motion';
   import Segmented from '../../lib/ui/Segmented.svelte';
   import VirtualRows from '../../lib/ui/VirtualRows.svelte';
 
@@ -28,26 +28,19 @@
   // The lines glide from where they were to where they are now.
   type Lines = { e: number[]; l: number[] };
   let lines = $state.raw<Lines>({ e: [], l: [] });
-  let raf = 0;
   $effect(() => {
     const to = { e: shown.days.map((d) => d.expected.minor), l: shown.days.map((d) => d.low.minor) };
     // Not a dependency: this effect writes `lines`, and reading it here would start it again on every frame.
     const from = untrack(() => lines);
-    cancelAnimationFrame(raf);
     if (reduced() || from.e.length !== to.e.length) {
       queueMicrotask(() => (lines = to));
       return;
     }
-    const t0 = performance.now();
-    const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / 240),
-        k = 1 - Math.pow(1 - p, 3);
+    return play(240, (p) => {
+      const k = 1 - Math.pow(1 - p, 3);
       const mix = (a: number[], b: number[]) => b.map((v, i) => a[i]! + (v - a[i]!) * k);
       lines = { e: mix(from.e, to.e), l: mix(from.l, to.l) };
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    });
   });
 
   const all = $derived([...base.days, ...shown.days].flatMap((d) => [d.expected.minor, d.low.minor]));

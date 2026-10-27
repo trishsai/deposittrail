@@ -128,6 +128,25 @@ fn readers_cannot_write_and_bad_input_is_rejected() {
     ));
 }
 
+/// A long log is quick to write, but a job leaves its work in the database file itself.
+#[test]
+fn a_job_leaves_no_log_behind() {
+    let (dir, ctx) = open();
+    let log = dir.path().join("deposittrail.sqlite-wal");
+    let id = ctx
+        .jobs
+        .spawn(&ctx, None, "test", |ctx, _| {
+            new_business(ctx);
+            Ok(Value::Null)
+        })
+        .unwrap();
+    ctx.jobs.wait(id);
+    assert_eq!(std::fs::metadata(log).unwrap().len(), 0);
+    let file = Connection::open(dir.path().join("deposittrail.sqlite")).unwrap();
+    let kept: i64 = file.query_row("SELECT count(*) FROM businesses", [], |r| r.get(0)).unwrap();
+    assert_eq!(kept, 1);
+}
+
 #[test]
 fn jobs_report_progress_and_outcomes() {
     let (_dir, ctx) = open();

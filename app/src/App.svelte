@@ -46,8 +46,10 @@
           </main>
         </div>
       </div>
-      {#each layers.list as l, i (l.id)}<Sheet layer={l} depth={i} />{/each}
-    {:else if app.phase !== 'loading'}<Welcome />{/if}
+    {:else if app.phase !== 'loading'}
+      <div class={['first', receded && 'back']} inert={layers.list.length > 0}><Welcome /></div>
+    {/if}
+    {#each layers.list as l, i (l.id)}<Sheet layer={l} depth={i} />{/each}
   </div>
   <DropTarget />
   <Toast />
@@ -74,18 +76,21 @@
       inset 0 0 0 1.5px var(--ring);
   }
   .deck {
-    position: absolute;
-    inset: 0;
     padding: 16px 12px 12px 17px;
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
     gap: 18px;
+  }
+  .deck,
+  .first {
+    position: absolute;
+    inset: 0;
     transform-origin: 50% 46%;
     transition:
       transform var(--d-open) var(--drawer),
       opacity var(--d-open) ease;
   }
-  .deck.back {
+  .back {
     transform: scale(0.972);
     opacity: 0.38;
   }

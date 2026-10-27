@@ -1,5 +1,6 @@
 <script lang="ts">
   // The exact rows behind a figure. The total printed here equals the figure that was opened.
+  import { tick } from 'svelte';
   import { ApiError, follow } from '../api/client';
   import type { Drill, EvidenceRow, RowPage, RowSet } from '../api/types';
   import { day, money, plural, words } from '../format';
@@ -12,6 +13,7 @@
   import Sources from './Sources.svelte';
   import { openRef } from './open';
   import { edges } from '../design/edges';
+  import { rowFor, tabRow } from '../ui/rows';
   let { drill, label }: { drill: Drill; label: string } = $props();
 
   let page = $state.raw<RowPage | null>(null),
@@ -20,7 +22,8 @@
     more = $state(false);
   let box: HTMLElement | undefined = $state(),
     top = $state(0),
-    view = $state(600);
+    view = $state(600),
+    active = $state(0);
   const ROW = 56;
 
   async function load(cursor: string | null) {
@@ -60,10 +63,18 @@
 
   // Only the rows in view are in the page, so a hundred thousand of them scroll like ten.
   const from = $derived(Math.max(0, Math.floor(top / ROW) - 6)),
-    to = $derived(Math.min(rows.length, Math.ceil((top + view) / ROW) + 6));
+    to = $derived(Math.min(rows.length, Math.ceil((top + view) / ROW) + 6)),
+    stop = $derived(tabRow(active, from, to, top, ROW));
   function scrolled() {
     top = box?.scrollTop ?? 0;
     if (page?.next_cursor && to > rows.length - 40) void load(page.next_cursor);
+  }
+  async function move(e: KeyboardEvent) {
+    const next = box && rowFor(e, box, ROW, rows.length);
+    if (next == null) return;
+    scrolled();
+    await tick();
+    box?.querySelector<HTMLElement>(`[data-i="${next}"] button`)?.focus({ preventScroll: true });
   }
 </script>
 
@@ -78,21 +89,29 @@
 >
   {#if error}<p class="note" role="alert">{error}</p>
   {:else if page && !rows.length}<p class="note">No records in this period.</p>{/if}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_interactive_supports_focus -->
   <div
     class="list"
     {@attach edges}
     bind:this={box}
     bind:clientHeight={view}
     onscroll={scrolled}
-    tabindex="0"
+    onkeydown={move}
     role="table"
     aria-label={page?.title ?? label}
     aria-rowcount={page?.total_count}
   >
     <div style:height="{rows.length * ROW}px" class="pad" role="rowgroup">
       {#each rows.slice(from, to) as r, i (r.ref.kind + r.ref.id + '-' + (from + i))}
-        <div role="row" class="r hov" aria-rowindex={from + i + 1} style:transform="translateY({(from + i) * ROW}px)">
+        <div
+          role="row"
+          class="r hov"
+          aria-rowindex={from + i + 1}
+          data-i={from + i}
+          data-rest={from + i === stop ? undefined : ''}
+          onfocusin={() => (active = from + i)}
+          style:transform="translateY({(from + i) * ROW}px)"
+        >
           <span role="cell" class="d num">{r.date ? day(r.date, app.business?.as_of_date ?? undefined) : ''}</span>
           <span role="cell" class="tc">
             <button class="t" onclick={(e) => openRef(e.currentTarget.closest('.r'), r.ref, r.description)}>

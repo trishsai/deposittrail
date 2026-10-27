@@ -17,9 +17,10 @@
   import Virtual from './Virtual.svelte';
   import { breakable, isPdfKind, kinds, outcomes } from './labels';
 
-  let { batch, focus }: { batch: number; focus?: number } = $props();
+  let { batch, focus, show = 'all' }: { batch: number; focus?: number; show?: 'all' | RowOutcome } = $props();
 
-  let filter = $state('all'),
+  // svelte-ignore state_referenced_locally
+  let filter = $state<string>(show),
     search = $state('');
   let info = $state.raw<ImportDetail | null>(null),
     rows = $state.raw<ImportRow[]>([]),

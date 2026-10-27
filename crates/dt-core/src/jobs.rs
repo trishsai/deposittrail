@@ -100,6 +100,7 @@ impl Jobs {
             if let Err(e) = saved {
                 eprintln!("job {}: could not record the outcome: {e}", handle.id);
             }
+            handle.db.settle();
         })?;
         running.retain(|_, r| r.thread.as_ref().is_none_or(|t| !t.is_finished()));
         running.insert(id, Running { cancel, thread: Some(thread) });

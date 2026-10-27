@@ -41,10 +41,7 @@ test('a new business, a bank file, a corrected column, the rows, the rejected on
   await app.go('Records and imports');
   await app.button('Rejected 1').click();
   await app.button('checking-4417.csv: open the rows').click();
-  await app.sheet
-    .getByRole('radio', { name: /^Rejected/ })
-    .or(app.sheet.getByRole('button', { name: /^Rejected/ }))
-    .click();
+  await expect(app.sheet.getByRole('radio', { name: /^Rejected/ })).toBeChecked();
   await expect(app.sheet).toContainText('This line has 4 values but the header has 8 columns.');
   await app.closeSheets();
   await app.main
@@ -53,6 +50,7 @@ test('a new business, a bank file, a corrected column, the rows, the rejected on
     .click();
   await expect(app.sheet).toContainText(new RegExp(`All\\s*${read}`));
   await expect(app.sheet).toContainText(new RegExp(`Accepted\\s*${n}`));
+  await app.sheet.getByRole('radio', { name: /^All/ }).click();
   await expect(app.sheet).toContainText('DOCKSIDE PIER LEASE ACH');
 
   await app.button(/^Undo/, app.sheet).click();

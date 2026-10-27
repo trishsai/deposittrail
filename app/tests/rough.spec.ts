@@ -117,6 +117,31 @@ test('a sheet closed while it is still opening can be opened again', async ({ ap
   await expect(opener).toBeFocused();
 });
 
+test('a busy computer never makes the gauge show a wrong share', async ({ app, page }) => {
+  // When the page is held up, a frame can carry a time from before the animation was asked for.
+  await page.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { shares: string[] }).shares = []);
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) =>
+      frame((t) => {
+        draw(t - 400);
+        const share = document.querySelector('main .v.num')?.textContent;
+        if (share && share !== seen.at(-1)) seen.push(share);
+      });
+  });
+  await app.open();
+  const share = page.getByRole('main').locator('.v.num');
+  for (let i = 0; i < 2; i++) {
+    await app.go('Money in');
+    await app.go('Overview');
+    await expect(share).toHaveText('79%');
+  }
+  const shares = await page.evaluate(() => (window as unknown as { shares: string[] }).shares.map(parseFloat));
+  expect(shares.length).toBeGreaterThan(5);
+  expect(Math.min(...shares)).toBe(0);
+  expect(Math.max(...shares)).toBeLessThanOrEqual(100);
+});
+
 test('thirty quick presses on the rail, then ten on the theme', async ({ app, page }) => {
   await app.open();
   for (let i = 0; i < 30; i++) await app.rail(SECTIONS[(i * 7) % SECTIONS.length]!).click({ delay: 0 });

@@ -1,4 +1,4 @@
-import { reduced } from '../design/motion';
+import { play, reduced } from '../design/motion';
 /** Geometry of the sculpted surface. One stage persists for the life of the
  *  window; sections only change its numbers, so its curve reshapes in place. */
 export interface StageSpec {
@@ -34,7 +34,7 @@ export const stage = $state({
   tour: false,
   tint: null as string | null,
 });
-let raf = 0;
+let stop = () => {};
 const target = () => {
   const s = specs[stage.section] ?? HOME;
   return {
@@ -48,21 +48,17 @@ export function layout(animate = false) {
   const to = target(),
     from = { shelfY: stage.shelfY, nestW: stage.nestW, nestH: stage.nestH };
   stage.notch = { cx: Math.round(stage.w * 0.5), half: 80, depth: 54, run: Math.min(92, stage.w * 0.1) };
-  cancelAnimationFrame(raf);
+  stop();
   if (!animate || reduced() || !from.nestW) {
     Object.assign(stage, to);
     return;
   }
-  const t0 = performance.now();
-  const step = (t: number) => {
-    const p = Math.min(1, (t - t0) / 460),
-      e = 1 - Math.pow(1 - p, 4);
+  stop = play(460, (p) => {
+    const e = 1 - Math.pow(1 - p, 4);
     stage.shelfY = from.shelfY + (to.shelfY - from.shelfY) * e;
     stage.nestW = from.nestW + (to.nestW - from.nestW) * e;
     stage.nestH = from.nestH + (to.nestH - from.nestH) * e;
-    if (p < 1) raf = requestAnimationFrame(step);
-  };
-  raf = requestAnimationFrame(step);
+  });
 }
 export function goto(section: string) {
   if (section === stage.section) return;
