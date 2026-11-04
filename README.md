@@ -49,8 +49,8 @@ The installers are not signed, so your system warns you the first time.
 ## Try the sample business
 
 On the welcome screen, choose the sample: a made-up bakery with a year of records and seventeen
-planted problems. It imports 48 files, so give it a few minutes on a slow computer. The tour
-shows where to look. More in [the sample business](docs/SAMPLE_BUSINESS.md).
+planted problems. It imports 48 files, which can take up to a minute on a slow computer. The
+tour shows where to look. More in [the sample business](docs/SAMPLE_BUSINESS.md).
 
 ## Build from source
 

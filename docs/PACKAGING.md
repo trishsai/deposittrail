@@ -10,7 +10,7 @@ started by hand or when a tag beginning with `v` is pushed.
 |---|---|---|
 | File | disk image (`.dmg`) | NSIS setup program (`.exe`) |
 | Command, from `app/` | `npm run tauri -- build --target universal-apple-darwin --bundles dmg` | `npm run tauri -- build --bundles nsis` |
-| Built on | `macos-15` | `windows-2025` |
+| Built on | `macos-15`, or `macos-15-intel` when chosen | `windows-2025` |
 | Processors | Apple silicon and Intel, in one app | 64-bit x86 |
 | Oldest system set | macOS 13.0 | not set by the project |
 | Web view | the system's WebKit | Microsoft Edge WebView2; if it is missing, the setup program downloads it |
@@ -64,11 +64,21 @@ systems warn on first open; the steps are in the [README](../README.md#get-it).
 
 ## What was built and where it ran
 
-"A real computer" means a person installed and used it on their own machine. "GitHub's machine"
-means the workflow's build and the scripted use described above. The second does not replace the first.
+Version 0.1.0. "Someone's own computer" is not a build machine. "GitHub's machine" means the installed
+app was used there by the scripts described above. The second does not replace the first.
 
-| Platform | Installer built | Ran on a real computer | Ran only on GitHub's machines |
+| Platform | Installer built | On someone's own computer | On GitHub's machine |
 |---|---|---|---|
-| macOS, Apple silicon | pending | pending | pending |
-| macOS, Intel | pending | pending | pending |
-| Windows x64 | pending | pending | pending |
+| macOS, Apple silicon | Yes | One MacBook Air (M2, macOS 15.6), by script; see below | Yes, macOS 15 |
+| macOS, Intel | Yes, in the same file | Not tried | Yes, macOS 15 |
+| Windows, 64-bit x86 | Yes | Not tried | Yes, Windows Server 2025 |
+
+On the MacBook Air, a script pressed the controls of a build made on that computer: it loaded the
+sample, opened every section in light and dark, opened and canceled file dialogs, used the
+menus, resized the window down to its smallest size, quit, and found the records after opening
+again. The released disk image was then opened there, checked, and seen to start and close.
+
+Nobody has yet tried these by hand on any computer: dropping files from Finder or File Explorer,
+printing, moving the window by its top edge, or the warnings the system shows for an app
+that is not signed. Windows 10 and 11 were not tried; Windows Server 2025 shares its base with
+Windows 11.

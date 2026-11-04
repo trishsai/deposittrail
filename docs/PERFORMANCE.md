@@ -95,10 +95,10 @@ Taken by the [installer workflow](PACKAGING.md) from the installed app on GitHub
 | Measure | Result |
 |---|---|
 | Start to the window | 0.1 s |
-| Loading the sample business (48 files) | 32 s |
-| Memory at the welcome screen | 340 MB resident: 32 MB for the app, 308 MB for WebView2 |
-| Memory with the sample open | 587 MB resident: 115 MB for the app, 472 MB for WebView2 |
-| Frames while opening sections and changing theme | median 15.6 ms, 95th percentile 15.7 ms, over 2,865 frames |
+| Loading the sample business (48 files) | 12 to 19 s over five runs |
+| Memory at the welcome screen | 353 MB resident: 35 MB for the app, 318 MB for WebView2 |
+| Memory with the sample open | 638 MB resident: 126 MB for the app, 512 MB for WebView2 |
+| Frames while opening sections and changing theme | median 15.6 ms, 95th percentile 15.7 ms, over 2,759 frames |
 
 ## Known to be slow
 

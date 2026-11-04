@@ -41,7 +41,7 @@ const size = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
 const when = (iso) =>
   new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 const platforms = {
-  mac: { name: 'Mac', what: 'Disk image for Apple silicon and Intel', about: 'about 13 MB', check: 'shasum -a 256' },
+  mac: { name: 'Mac', what: 'Disk image for Apple silicon and Intel', about: 'about 17 MB', check: 'shasum -a 256' },
   windows: { name: 'Windows', what: 'Installer for Windows 10 and 11, x64', about: 'about 6 MB', check: 'Get-FileHash' },
 };
 const published = (p) => release.version && p.file && p.sha256 && p.bytes;
@@ -112,7 +112,7 @@ ${script ? `<script src="${base}head.js"></script>` : ''}
 ${body}
 <footer class="foot">
 <p>Every screen on this site shows Juniper Street Bakehouse, a fictional business.</p>
-<p><a href="${base}docs/getting-started.html">Getting started</a><a href="${base}docs/import-formats.html">Import formats</a><a href="${base}docs/how-matching-works.html">How matching works</a><a href="${base}docs/privacy.html">Privacy</a><a href="${REPO}">Source, MIT licence</a></p>
+<p><a href="${base}docs/getting-started.html">Getting started</a><a href="${base}docs/import-formats.html">Import formats</a><a href="${base}docs/how-matching-works.html">How matching works</a><a href="${base}docs/privacy.html">Privacy</a><a href="${REPO}">Source, MIT license</a></p>
 </footer>
 ${script ? `<script type="module" src="../src/main.ts"></script>` : ''}
 </body>

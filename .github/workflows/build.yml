@@ -2,6 +2,12 @@ name: Installers
 
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: The Mac that builds and tries the disk image
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
   push:
     tags: ["v*"]
 
@@ -24,7 +30,7 @@ jobs:
             args: --bundles nsis
             out: target/release/bundle/nsis/*.exe
           - name: macOS disk image
-            os: macos-15
+            os: ${{ inputs.mac || 'macos-15' }}
             args: --target universal-apple-darwin --bundles dmg
             out: target/universal-apple-darwin/release/bundle/dmg/*.dmg
     runs-on: ${{ matrix.os }}

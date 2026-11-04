@@ -45,6 +45,8 @@ const heading = () => page.getByRole('main').getByRole('heading', { level: 1 }).
 const photo = (name) => page.screenshot({ path: join(out, `${name}.png`) });
 
 try {
+  // The window can be found before its page has loaded.
+  await rail('Overview').or(button('Look around the sample bakery')).first().waitFor({ timeout: 60_000 });
   say('web view', await page.evaluate(() => navigator.userAgent.match(/Edg\/[\d.]+/)?.[0] ?? navigator.userAgent));
   say('address', page.url());
 

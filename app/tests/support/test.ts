@@ -33,7 +33,8 @@ export const test = base.extend<{ data: 'sample' | 'empty'; bridge: Bridge; app:
   },
   app: async ({ page, bridge: _ }, use) => {
     const faults: string[] = [];
-    page.on('pageerror', (e) => faults.push(e.message));
+    // Browsers report a size that changed twice in one frame this way, then deliver it in the next frame.
+    page.on('pageerror', (e) => !/^ResizeObserver loop/.test(e.message) && faults.push(e.message));
     // Chromium and WebKit word a refused call without saying which; the response says.
     page.on(
       'console',

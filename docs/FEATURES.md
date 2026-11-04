@@ -16,7 +16,7 @@ functions in the file given.
 | Feature | Status | Note | Proof |
 |---|---|---|---|
 | Local app: Tauri, Rust, SQLite, Svelte; no Python, Docker, server or account | Done | One command, `call`, carries every operation to the engine. | `app/src-tauri/src/lib.rs` |
-| Mac and Windows installers | Done | The workflow builds both, installs them on GitHub's machines and uses the app there. Windows was not tried on a real computer. See [packaging](PACKAGING.md). | `.github/workflows/build.yml` |
+| Mac and Windows installers | Done | The workflow builds both, installs them on GitHub's machines (Apple silicon, Intel and Windows) and uses the app there. Windows was not tried on anyone's own computer. See [packaging](PACKAGING.md). | `.github/workflows/build.yml` |
 | Signed and notarized installers | Not built | The Mac app is signed ad hoc, the Windows installer not at all. | `app/src-tauri/tauri.conf.json` |
 | Large tables stay responsive | Done | Lists are paged in the engine and only the rows on screen are drawn. With 500,000 bank rows the list opens in 0.2 s and scrolls at the display's 60 frames a second. | [performance](PERFORMANCE.md) |
 | Measured start-up time, memory and interaction speed | Done | In full on one Mac, in part on GitHub's Windows machine. The home screen slows with very large histories: about 4 s with 500,000 bank rows. | [performance](PERFORMANCE.md) |
