@@ -13,6 +13,11 @@ npm run check      # size budgets, both browser engines, four widths, keyboard, 
 Set `SITE_URL=https://…/` when building for publication, so that the social image, canonical
 links and the 404 page use full addresses.
 
+## Publishing
+
+The site is at https://deposittrail.vercel.app. Deploy the contents of `dist/`, which include
+`vercel.json` with the headers.
+
 ## Release step
 
 Fill `src/release.json` and build again. While it is empty the site says "Not published yet".

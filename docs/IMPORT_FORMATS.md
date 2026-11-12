@@ -13,7 +13,7 @@ column can be remapped by hand, and a mapping can be saved as a template.
 |---|---|
 | Stripe balance and payout reports | https://docs.stripe.com/reports/report-types/balance, https://docs.stripe.com/reports/payout-reconciliation |
 | Stripe payments export (dashboard) | https://support.stripe.com/questions/exporting-payment-data; header list seen in https://github.com/davdiv/comptesperance/pull/40 |
-| Square transactions | https://community.squareup.com/t5/General-Discussion/Exporting-ALL-data-from-reports/td-p/651428, https://github.com/ksfraser/FA_ImportSquareUp |
+| Square transactions | https://github.com/ksfraser/FA_ImportSquareUp |
 | Square transfers and deposits | https://squareup.com/help/us/en/article/3813-view-and-correlate-deposits |
 | Square reports in general | https://squareup.com/help/us/en/article/8362-print-export-or-email-your-reports |
 

@@ -140,4 +140,4 @@ functions in the file given.
 | Sample business with every planted problem, loaded through the normal import | Done | 48 files. | `crates/dt-core/tests/sample_business.rs` |
 | Sample tour | Done | Nineteen stops. | `app/src/lib/tour/Tour.svelte` |
 | Figures checked apart from the engine | Done | See [testing](TESTING.md). | `scripts/verify_sample.py` |
-| Public explanation website | Partial | The source is here; a published address was not checked. | `site/README.md` |
+| Public explanation website | Done | At [deposittrail.vercel.app](https://deposittrail.vercel.app), checked there in two browser engines at desktop and phone widths. | `site/README.md` |

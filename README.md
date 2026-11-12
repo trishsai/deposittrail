@@ -3,7 +3,8 @@
 A desktop app for Mac and Windows that follows a small business's money from each sale to the
 bank, and shows what needs attention. It is for owners of local businesses who take cards,
 invoice customers and pay suppliers, and are not accountants. Your records stay on your
-computer.
+computer. The [website](https://deposittrail.vercel.app) shows it in pictures, and the
+[release](https://github.com/trishsai/deposittrail/releases/tag/v0.1.0) has an 82-second film.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">
